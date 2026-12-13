@@ -39,6 +39,21 @@ int run_st_create_empty_unit_tests();
 int run_st_extract_numbers_unit_tests();
 
 /**
+ * Run unit tests for the st_next_token() function.
+ *
+ * This function tests that st_next_token() scans to the end of the string
+ * without reading past it: a single character and a string of spaces only,
+ * scanned from position 0, and a word scanned from its last character. Each
+ * scan crosses the closing NUL and must stop one past the string's end, at
+ * position length + 1. Under AddressSanitizer, a read past the string
+ * fails the run.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
+ */
+int run_st_next_token_unit_tests();
+
+/**
  * Run unit tests for the st_starts_with() function.
  *
  * This function walks the JSON snippets {"a":true} and [null,false] through

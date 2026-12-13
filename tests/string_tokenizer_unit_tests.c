@@ -125,6 +125,81 @@ int run_st_extract_numbers_unit_tests() {
 }
 
 /**
+ * Check that st_next_token() scans to the end of the string and stops.
+ *
+ * The check creates a tokenizer over the string, sets the position to the
+ * start position, and steps once with st_next_token(). The scan crosses
+ * the characters at most 32, the whitespace and the closing NUL, and must
+ * stop one past the string's end, at length + 1, without reading past the
+ * buffer: under AddressSanitizer, a read past the string fails the run.
+ *
+ * @param char *string_value
+ *   The string to scan; a mutable array on the caller's stack, which the
+ *   scan only reads.
+ * @param const size_t start_position
+ *   The position the scan starts from.
+ * @param const size_t expected_position
+ *   The position the scan must stop at, one past the string's end.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the scan stops as expected, otherwise EXIT_FAILURE.
+ */
+static int check_stops_at_end(char *string_value, const size_t start_position, const size_t expected_position) {
+  // Create the tokenizer over the test string.
+  struct StringTokenizer *tokenizer = st_create(string_value);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_next_token(\"%s\") failed: the tokenizer could not be created.\n", string_value);
+    return EXIT_FAILURE;
+  }
+  // Set the position the scan starts from.
+  tokenizer->position = start_position;
+  // Step to the next token: the scan reaches the end of the string.
+  st_next_token(tokenizer);
+  // The scan must stop one past the string's end.
+  if (tokenizer->position != expected_position) {
+    printf("[Failed] st_next_token(\"%s\") from position %zu failed: expected %zu, got %zu.\n",
+           string_value, start_position, expected_position, tokenizer->position);
+    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] st_next_token(\"%s\") from position %zu stops at position %zu, one past the end.\n",
+         string_value, start_position, expected_position);
+  // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
+ * {@inheritdoc}
+ */
+int run_st_next_token_unit_tests() {
+  // Show friendly message.
+  printf("------------------- st_next_token(x) -------------------\n");
+  // A string with a single character, scanned from position 0: the scan
+  // crosses the character and the closing NUL, and stops one past the end.
+  char single_character[] = "a";
+  int single_character_status = check_stops_at_end(single_character, 0, 2);
+  // A string of spaces only, scanned from position 0: the scan crosses every
+  // character and the closing NUL, and stops one past the end.
+  char spaces_only[] = "   ";
+  int spaces_only_status = check_stops_at_end(spaces_only, 0, 4);
+  // A word scanned from its last character, the position an extraction leaves
+  // the cursor on: the scan crosses the closing NUL and stops one past the end.
+  char word[] = "abc";
+  int word_status = check_stops_at_end(word, 2, 4);
+  printf("\n");
+  // Return exit status.
+  if (single_character_status == EXIT_FAILURE || spaces_only_status == EXIT_FAILURE || word_status == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
  * Check the value that starts at the tokenizer's position, as the JSON
  * decoder checks it.
  *
@@ -331,6 +406,10 @@ int run_string_tokenizer_tests() {
   }
   // Run st_extract_numbers(x) unit tests.
   if (run_st_extract_numbers_unit_tests() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  // Run st_next_token(x) unit tests.
+  if (run_st_next_token_unit_tests() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   // Run st_starts_with(x) unit tests.
