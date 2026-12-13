@@ -2,7 +2,8 @@ name: Release
 
 on:
   release:
-    types: [published]
+    types:
+      - published
 
 permissions:
   contents: write
@@ -11,22 +12,26 @@ defaults:
   run:
     shell: bash
 
-env:
-  MARCH: x86-64-v2   # Portable target: the release files run on any CPU at this level or later.
-
 jobs:
-  build:
-    name: Build and Attach Release Files
+  build-and-attach:
+    name: Build and attach the release files
     runs-on: ubuntu-latest
+    env:
+      MARCH: x86-64-v2
     steps:
+      - name: Set ownership
+        run: |
+          chown -R $(id -u):$(id -g) $PWD
+
       - name: Checkout Repo
         uses: actions/checkout@v4
 
-      - name: Build the release libraries
-        run: .github/release.sh
+      - name: Build the library
+        run: |
+          .github/build.sh
 
       - name: Attach the release files
-        run: gh release upload "$TAG_NAME" bin/libstr.so bin/libstr.a
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" bin/libstr.so bin/libstr.a --clobber
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.event.release.tag_name }}
