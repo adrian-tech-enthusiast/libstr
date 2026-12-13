@@ -125,6 +125,203 @@ int run_st_extract_numbers_unit_tests() {
 }
 
 /**
+ * Check the value that starts at the tokenizer's position, as the JSON
+ * decoder checks it.
+ *
+ * The value must match with st_starts_with(). After the match, the position
+ * must stay on the value's last character, as st_extract_numbers() and
+ * st_sub_string() leave it, and the next st_next_token() must land on the
+ * structural character that follows the value, so the value's end does not
+ * hide it. Each check prints its result, and the walk stops at the first
+ * failed check: the checks after it walk on from the position this one
+ * checks.
+ *
+ * @param struct StringTokenizer* tokenizer
+ *   Pointer to the tokenizer instance, on the value's first character.
+ * @param const char *snippet
+ *   The JSON snippet being walked, for the messages.
+ * @param const char *value
+ *   The value the tokenizer must match, for the messages.
+ * @param const size_t last_position
+ *   The index of the value's last character in the snippet.
+ * @param const char next_token
+ *   The character the next st_next_token() must land on.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if all the checks pass, otherwise EXIT_FAILURE.
+ */
+static int check_decoded_value(struct StringTokenizer *tokenizer, const char *snippet,
+                               const char *value, const size_t last_position, const char next_token) {
+  // The value must match at the tokenizer's position.
+  int match_status = st_starts_with(tokenizer, value);
+  if (match_status != 1) {
+    printf("[Failed] st_starts_with(\"%s\") in %s failed: expected 1, got %d.\n", value, snippet, match_status);
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] st_starts_with(\"%s\") matches in %s.\n", value, snippet);
+  // The position must stay on the value's last character.
+  if (tokenizer->position != last_position) {
+    printf("[Failed] The position after \"%s\" in %s failed: expected %zu, the value's last character, got %zu.\n",
+           value, snippet, last_position, tokenizer->position);
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] The position after \"%s\" in %s stays on the value's last character, index %zu.\n",
+         value, snippet, last_position);
+  // Step to the next token: the character that follows the value must not be
+  // skipped.
+  st_next_token(tokenizer);
+  char token = st_current_token(tokenizer);
+  if (token != next_token) {
+    printf("[Failed] The next token after \"%s\" in %s failed: expected '%c', got '%c'.\n", value, snippet, next_token, token);
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] The next token after \"%s\" in %s is '%c'.\n", value, snippet, next_token);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Walk the object snippet {"a":true} through the tokenizer, as the JSON
+ * decoder walks it: past the opening brace, the key with st_sub_string(),
+ * the colon, and the value with check_decoded_value().
+ *
+ * The snippet holds the indices:
+ * {  "  a  "  :  t  r  u  e  }
+ * 0  1  2  3  4  5  6  7  8  9
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if every step holds, otherwise EXIT_FAILURE.
+ */
+static int walk_true_in_object() {
+  // The snippet. st_create() takes a char *, so the snippet is a mutable
+  // array; the walk only reads it.
+  char snippet[] = "{\"a\":true}";
+  // Create the tokenizer over the snippet. The snippet is on the stack, so
+  // the tokenizer does not own it.
+  struct StringTokenizer *tokenizer = st_create(snippet);
+  if (tokenizer == NULL) {
+    printf("[Failed] Walk of {\"a\":true}: the tokenizer could not be created.\n");
+    return EXIT_FAILURE;
+  }
+  // The walk starts on the object's opening brace.
+  char first_token = st_current_token(tokenizer);
+  if (first_token != '{') {
+    printf("[Failed] Walk of {\"a\":true}: expected '{' at position 0, got '%c'.\n", first_token);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] Walk of {\"a\":true}: starts on '{'.\n");
+  // Step to the key and check it. st_sub_string() leaves the position on the
+  // key's closing double quote.
+  st_next_token(tokenizer);
+  char *key = st_sub_string(tokenizer, '"', '"');
+  if (key == NULL) {
+    printf("[Failed] Walk of {\"a\":true}: the key could not be extracted.\n");
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  if (strcmp(key, "a") != 0) {
+    printf("[Failed] Walk of {\"a\":true}: expected the key 'a', got '%s'.\n", key);
+    free(key);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] Walk of {\"a\":true}: the key is 'a'.\n");
+  // The caller owns the extracted key: free it.
+  free(key);
+  // Step to the colon that follows the key and check it.
+  st_next_token(tokenizer);
+  char colon_token = st_current_token(tokenizer);
+  if (colon_token != ':') {
+    printf("[Failed] Walk of {\"a\":true}: expected ':' after the key, got '%c'.\n", colon_token);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] Walk of {\"a\":true}: the key is followed by ':'.\n");
+  // Step to the value and check it; the next token must be the object's
+  // closing brace.
+  st_next_token(tokenizer);
+  if (check_decoded_value(tokenizer, snippet, "true", 8, '}') == EXIT_FAILURE) {
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Destroy the tokenizer; the snippet is on the stack, so it is not freed.
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Walk the array snippet [null,false] through the tokenizer, as the JSON
+ * decoder walks it: past the opening bracket, the two values with
+ * check_decoded_value(), and the comma between them.
+ *
+ * The snippet holds the indices:
+ * [  n  u  l  l  ,  f  a  l  s  e  ]
+ * 0  1  2  3  4  5  6  7  8  9  10 11
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if every step holds, otherwise EXIT_FAILURE.
+ */
+static int walk_null_and_false_in_array() {
+  // The snippet. st_create() takes a char *, so the snippet is a mutable
+  // array; the walk only reads it.
+  char snippet[] = "[null,false]";
+  // Create the tokenizer over the snippet. The snippet is on the stack, so
+  // the tokenizer does not own it.
+  struct StringTokenizer *tokenizer = st_create(snippet);
+  if (tokenizer == NULL) {
+    printf("[Failed] Walk of [null,false]: the tokenizer could not be created.\n");
+    return EXIT_FAILURE;
+  }
+  // The walk starts on the array's opening bracket.
+  char first_token = st_current_token(tokenizer);
+  if (first_token != '[') {
+    printf("[Failed] Walk of [null,false]: expected '[' at position 0, got '%c'.\n", first_token);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] Walk of [null,false]: starts on '['.\n");
+  // Step to the first value and check it; the next token must be the comma.
+  st_next_token(tokenizer);
+  if (check_decoded_value(tokenizer, snippet, "null", 4, ',') == EXIT_FAILURE) {
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Step past the comma to the second value and check it; the next token must
+  // be the array's closing bracket.
+  st_next_token(tokenizer);
+  if (check_decoded_value(tokenizer, snippet, "false", 10, ']') == EXIT_FAILURE) {
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Destroy the tokenizer; the snippet is on the stack, so it is not freed.
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
+ * {@inheritdoc}
+ */
+int run_st_starts_with_unit_tests() {
+  // Show friendly message.
+  printf("------------------- st_starts_with(x) -------------------\n");
+  // Walk the object snippet; the walk fails on its first failed check.
+  int object_walk_status = walk_true_in_object();
+  // Walk the array snippet, even if the object walk failed, so one run
+  // reports every walk that fails.
+  int array_walk_status = walk_null_and_false_in_array();
+  printf("\n");
+  // Return exit status.
+  if (object_walk_status == EXIT_FAILURE || array_walk_status == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_string_tokenizer_tests() {
@@ -134,6 +331,10 @@ int run_string_tokenizer_tests() {
   }
   // Run st_extract_numbers(x) unit tests.
   if (run_st_extract_numbers_unit_tests() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  // Run st_starts_with(x) unit tests.
+  if (run_st_starts_with_unit_tests() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   // Return success status.

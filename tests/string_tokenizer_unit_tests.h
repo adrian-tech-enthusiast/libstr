@@ -38,4 +38,19 @@ int run_st_create_empty_unit_tests();
  */
 int run_st_extract_numbers_unit_tests();
 
+/**
+ * Run unit tests for the st_starts_with() function.
+ *
+ * This function walks the JSON snippets {"a":true} and [null,false] through
+ * the tokenizer, as the JSON decoder walks them: st_sub_string() for the key,
+ * st_next_token() between the tokens, and st_starts_with() for each value.
+ * For every value it checks that the value matches, that the position stays
+ * on the value's last character, and that the next st_next_token() lands on
+ * the character that follows the value: the ',' , the '}' or the ']'.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
+ */
+int run_st_starts_with_unit_tests();
+
 #endif // STRING_TOKENIZER_UNIT_TESTS_H
