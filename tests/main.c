@@ -3,6 +3,7 @@
 #include "../include/strutils.h"
 #include "numeric_string_unit_tests.h"
 #include "string_tokenizer_unit_tests.h"
+#include "is_numeric_unit_tests.h"
 #include "string_tokenizer_allocation_unit_tests.h"
 
 /**
@@ -28,6 +29,10 @@ int main(int argc, char const *argv[]) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
+  if (run_is_numeric_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
   // The allocation failure checks need the wrapper around malloc and realloc,
   // which only the build that defines LIBSTR_TEST_MALLOC_WRAPPER provides (see
   // tests/malloc_wrapper.c).
@@ -37,8 +42,6 @@ int main(int argc, char const *argv[]) {
     return EXIT_FAILURE;
   }
 #endif
-  // @todo: Implement unit testing for the remaining StringTokenizer functions and the is_numeric function.
-  printf("@todo: Implement unit tests for the remaining StringTokenizer functions and the is_numeric function.\n");
   // Unit tests succeeded.
   return EXIT_SUCCESS;
 }
