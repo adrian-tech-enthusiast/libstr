@@ -70,4 +70,17 @@ int run_st_next_token_unit_tests();
  */
 int run_st_starts_with_unit_tests();
 
+/**
+ * Run unit tests for the st_append_double() function.
+ *
+ * This function tests that st_append_double() appends a value in the full
+ * precision of a double: for every case it appends the value to an empty
+ * tokenizer, then checks that the appended text is the value's exact decimal
+ * text and that the text reads back as the same value through strtod().
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
+ */
+int run_st_append_double_unit_tests();
+
 #endif // STRING_TOKENIZER_UNIT_TESTS_H

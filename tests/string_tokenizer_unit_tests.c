@@ -1,11 +1,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <float.h>
 #include "../include/strutils.h"
 #include "string_tokenizer_unit_tests.h"
 
 // Room for the longest test string below, "12.5,", plus its NUL terminator.
 #define STRING_VALUE_WIDTH 6
+// Room for the longest text st_append_double() appends in the tests below,
+// the 23 characters of DBL_MAX's conversion, plus the NUL terminator: 32
+// covers the 24 the longest conversion needs.
+#define APPEND_BUFFER_WIDTH 32
 
 /**
  * {@inheritdoc}
@@ -546,6 +551,98 @@ int run_st_starts_with_unit_tests() {
 }
 
 /**
+ * Check that st_append_double() appends a value in the full precision of a
+ * double.
+ *
+ * The check creates a tokenizer over an empty buffer, appends the value, and
+ * checks the appended text two ways: it must be the expected decimal text,
+ * and it must read back as the same value through strtod(), the exact round
+ * trip. It frees the buffer and destroys the instance before returning.
+ *
+ * @param const double value
+ *   The double value to append.
+ * @param const char *expected_text
+ *   The decimal text the value must append, for the check and the messages.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the value appends in full precision, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_appended_double(const double value, const char *expected_text) {
+  // Create the tokenizer over an empty buffer wide enough for the text.
+  struct StringTokenizer *tokenizer = st_create_empty(APPEND_BUFFER_WIDTH);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_append_double(%.17g) failed: the tokenizer could not be created.\n", value);
+    return EXIT_FAILURE;
+  }
+  // Append the value: the call must report success.
+  int append_status = st_append_double(tokenizer, &value);
+  if (append_status != 1) {
+    printf("[Failed] st_append_double(%.17g) failed: expected 1, got %d.\n", value, append_status);
+    // Free the buffer and destroy the instance before the next case.
+    free(tokenizer->string);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // The appended text must be the value's decimal text, in full precision.
+  if (strcmp(tokenizer->string, expected_text) != 0) {
+    printf("[Failed] st_append_double(%.17g) failed: expected '%s', got '%s'.\n", value, expected_text, tokenizer->string);
+    // Free the buffer and destroy the instance before the next case.
+    free(tokenizer->string);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // The text must read back as the same value: the round trip is exact.
+  double read_back_value = strtod(tokenizer->string, NULL);
+  if (read_back_value != value) {
+    printf("[Failed] st_append_double(%.17g) failed: the text '%s' reads back as %.17g.\n", value, tokenizer->string, read_back_value);
+    // Free the buffer and destroy the instance before the next case.
+    free(tokenizer->string);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] st_append_double(%.17g) is '%s', and reads back exact.\n", value, tokenizer->string);
+  // The caller owns the buffer: free it before destroying the instance,
+  // because st_destroy() frees the instance only.
+  free(tokenizer->string);
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
+ * {@inheritdoc}
+ */
+int run_st_append_double_unit_tests() {
+  // The double values to append and the text expected from them, row by row:
+  // 0.123456789 is the issue's value, which gcvt() cut to "0.123457"; 0.1
+  // and 1.0/3.0 need all the digits to read back exact; -123.4561295663786
+  // is the ldtos() test value, negative; 1234567.0 holds 7 digits, past
+  // gcvt()'s 6; DBL_MAX and 5e-324 give the longest conversions, 23
+  // characters; and -0.0625 is exact in few digits, which the fix must not
+  // change.
+  const double double_values[] = {0.123456789, 0.1, 1.0 / 3.0, -123.4561295663786, 1234567.0, DBL_MAX, 5e-324, -0.0625};
+  const char *expected_texts[] = {"0.123456789", "0.10000000000000001", "0.33333333333333331",
+                                  "-123.45612956637861", "1234567", "1.7976931348623157e+308",
+                                  "4.9406564584124654e-324", "-0.0625"};
+  // Calculate the number of cases to test.
+  int num_tests = sizeof(double_values) / sizeof(double_values[0]);
+  // Show friendly message.
+  printf("------------------- st_append_double(x) -------------------\n");
+  // Test the cases; one failed case does not hide the ones after it.
+  int exit_status = EXIT_SUCCESS;
+  for (int i = 0; i < num_tests; i++) {
+    if (check_appended_double(double_values[i], expected_texts[i]) == EXIT_FAILURE) {
+      exit_status = EXIT_FAILURE;
+    }
+  }
+  printf("\n");
+  // Return exit status.
+  return exit_status;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_string_tokenizer_tests() {
@@ -563,6 +660,10 @@ int run_string_tokenizer_tests() {
   }
   // Run st_starts_with(x) unit tests.
   if (run_st_starts_with_unit_tests() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
+  }
+  // Run st_append_double(x) unit tests.
+  if (run_st_append_double_unit_tests() == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
   // Return success status.

@@ -1,6 +1,13 @@
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <float.h>
 #include "../include/strutils.h"
+
+// Room for the longest st_append_double() conversion: the sign, the
+// DBL_DECIMAL_DIG significant digits, the decimal point, the exponent, and
+// the NUL terminator; 25 bytes at most, so 32 covers every double.
+#define DOUBLE_STRING_MAX_SIZE 32
 
 /**
  * {@inheritdoc}
@@ -338,10 +345,14 @@ int st_append_quoted_string(struct StringTokenizer *tokenizer, const char *strin
  */
 int st_append_double(struct StringTokenizer *tokenizer, const double *value) {
   // Buffer to hold the converted double value as a string.
-  char string[32];
-  // Convert double to string with 6 decimal places precision.
-  char *result = gcvt(*value, 6, string);
-  if (result == NULL) {
+  char string[DOUBLE_STRING_MAX_SIZE];
+  // Convert the double to its decimal text. DBL_DECIMAL_DIG significant
+  // digits always read back as the same value through strtod(): the text
+  // keeps the full precision of a double.
+  int written = snprintf(string, sizeof(string), "%.*g", DBL_DECIMAL_DIG, *value);
+  // Check the conversion: a negative count is an encoding error, and a count
+  // of the buffer size or more means the text was truncated.
+  if (written < 0 || written >= (int)sizeof(string)) {
     return 0;
   }
   // Append the string to the tokenizer.

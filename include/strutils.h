@@ -231,9 +231,12 @@ int st_append_string(struct StringTokenizer *tokenizer, const char *string);
 int st_append_quoted_string(struct StringTokenizer *tokenizer, const char *string);
 
 /**
- * String tokenizer, appends the given double value to the tokenizer buffer, wrapped in double quotes.
+ * String tokenizer, appends the given double value to the tokenizer buffer.
  *
- * This function wraps the given string in double-quotes.
+ * The value is appended as its decimal text, without quotes, so callers that
+ * encode numbers, such as a JSON encoder, can write it as a number. The text
+ * keeps the full precision of a double: DBL_DECIMAL_DIG significant digits
+ * read back as the same value through strtod().
  *
  * @param struct StringTokenizer* tokenizer
  *   Pointer to the tokenizer instance.
@@ -241,7 +244,7 @@ int st_append_quoted_string(struct StringTokenizer *tokenizer, const char *strin
  *   The double value to append.
  *
  * @return int
- *   Returns 1 when the string was append, otherwise 0.
+ *   Returns 1 when the value was appended, otherwise 0.
  */
 int st_append_double(struct StringTokenizer *tokenizer, const double *value);
 
