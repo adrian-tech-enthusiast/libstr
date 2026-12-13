@@ -76,6 +76,10 @@ void st_destroy(struct StringTokenizer *tokenizer);
 /**
  * String tokenizer, Moves the cursor forward to the next valid character.
  *
+ * At the end of the string the cursor stops on the closing NUL: the
+ * position never goes past length, and st_current_token() then returns
+ * '\0', the character callers test for the end of the input.
+ *
  * @param struct StringTokenizer* tokenizer
  *   Pointer to the tokenizer instance.
  */
@@ -84,11 +88,16 @@ void st_next_token(struct StringTokenizer *tokenizer);
 /**
  * String tokenizer, returns the current token element.
  *
+ * When the position is past the end of the string, it returns '\0' instead
+ * of reading past the buffer: the position is a public field, and a caller
+ * can set it anywhere.
+ *
  * @param struct StringTokenizer* tokenizer
  *   Pointer to the tokenizer instance.
  *
  * @return char
- *   The current token character.
+ *   The current token character, or '\0' when the position is past the end
+ *   of the string.
  */
 char st_current_token(struct StringTokenizer *tokenizer);
 
