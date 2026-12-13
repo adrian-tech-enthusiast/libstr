@@ -198,7 +198,7 @@ int st_starts_with(struct StringTokenizer *tokenizer, const char *needle);
  *   The requested string size to check.
  *
  * @return int
- *   Returns 1 if the tokenizer has enough space for the requested size, otherwise 0.
+ *   Returns 0 if the tokenizer has enough space for the requested size, otherwise 1.
  */
 int st_expand_string(struct StringTokenizer *tokenizer, const size_t size);
 
@@ -211,7 +211,7 @@ int st_expand_string(struct StringTokenizer *tokenizer, const size_t size);
  *   The string to append.
  *
  * @return int
- *   Returns 1 when the string was append, otherwise 0.
+ *   Returns 0 when the string was appended, otherwise 1.
  */
 int st_append_string(struct StringTokenizer *tokenizer, const char *string);
 
@@ -226,7 +226,7 @@ int st_append_string(struct StringTokenizer *tokenizer, const char *string);
  *   The string to append.
  *
  * @return int
- *   Returns 1 when the string was append, otherwise 0.
+ *   Returns 0 when the string was appended, otherwise 1.
  */
 int st_append_quoted_string(struct StringTokenizer *tokenizer, const char *string);
 
@@ -244,7 +244,7 @@ int st_append_quoted_string(struct StringTokenizer *tokenizer, const char *strin
  *   The double value to append.
  *
  * @return int
- *   Returns 1 when the value was appended, otherwise 0.
+ *   Returns 0 when the value was appended, otherwise 1.
  */
 int st_append_double(struct StringTokenizer *tokenizer, const double *value);
 

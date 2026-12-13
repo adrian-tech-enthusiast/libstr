@@ -299,7 +299,7 @@ int st_expand_string(struct StringTokenizer *tokenizer, const size_t size) {
   // Check if we have enough space in the tokenizer buffer to append the requested string.
   if ((tokenizer->position + size) < tokenizer->length) {
     // The buffer already has enough space for the requested string size.
-    return 1;
+    return 0;
   }
   // Determine the size to add to the buffer.
   size_t add_size = size > tokenizer->incremental_factor ? size : tokenizer->incremental_factor;
@@ -308,14 +308,14 @@ int st_expand_string(struct StringTokenizer *tokenizer, const size_t size) {
   char *string = (char *)realloc(tokenizer->string, new_length);
   if (string == NULL) {
     // Failed to add more space.
-    return 0;
+    return 1;
   }
   // Update the buffer string and the length.
   tokenizer->string = string;
   tokenizer->length = new_length;
   tokenizer->incremental_factor = add_size;
   // String size expansion completed.
-  return 1;
+  return 0;
 }
 
 /**
@@ -325,8 +325,8 @@ int st_append_string(struct StringTokenizer *tokenizer, const char *string) {
   // Get the length of the string to append.
   size_t length = strlen(string);
   // Check if we have enough space in the tokenizer buffer to append the given string.
-  if (st_expand_string(tokenizer, length) == 0) {
-    return 0;
+  if (st_expand_string(tokenizer, length) != 0) {
+    return 1;
   }
   // Copy values to the tokenizer buffer.
   size_t index = 0;
@@ -339,23 +339,23 @@ int st_append_string(struct StringTokenizer *tokenizer, const char *string) {
   // Zero/null terminate the tokenizer string.
   tokenizer->string[tokenizer->position] = '\0';
   // Append string completed.
-  return 1;
+  return 0;
 }
 
 /**
  * {@inheritdoc}
  */
 int st_append_quoted_string(struct StringTokenizer *tokenizer, const char *string) {
-  if (st_append_string(tokenizer, "\"") == 0) {
-    return 0;
+  if (st_append_string(tokenizer, "\"") != 0) {
+    return 1;
   }
-  if (st_append_string(tokenizer, string) == 0) {
-    return 0;
+  if (st_append_string(tokenizer, string) != 0) {
+    return 1;
   }
-  if (st_append_string(tokenizer, "\"") == 0) {
-    return 0;
+  if (st_append_string(tokenizer, "\"") != 0) {
+    return 1;
   }
-  return 1;
+  return 0;
 }
 
 /**
@@ -371,7 +371,7 @@ int st_append_double(struct StringTokenizer *tokenizer, const double *value) {
   // Check the conversion: a negative count is an encoding error, and a count
   // of the buffer size or more means the text was truncated.
   if (written < 0 || written >= (int)sizeof(string)) {
-    return 0;
+    return 1;
   }
   // Append the string to the tokenizer.
   return st_append_string(tokenizer, string);
