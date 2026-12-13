@@ -157,7 +157,7 @@ char *st_extract_numbers(struct StringTokenizer *tokenizer) {
   char *numbers = (char *)malloc(length + sizeof(""));
   // Extract the string.
   size_t index = 0;
-  for (int i = start; i <= end; i++) {
+  for (int i = start; i < end; i++) {
     numbers[index] = tokenizer->string[i];
     index++;
   }
