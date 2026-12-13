@@ -27,11 +27,13 @@ int run_st_create_empty_unit_tests();
  * Run unit tests for the st_extract_numbers() function.
  *
  * This function tests the st_extract_numbers function with a set of tokenized
- * strings and the numbers expected from them. Each string starts at the first
- * character; the extraction must stop at the first character that is not
- * numeric, without including it. It compares the output of st_extract_numbers
- * with the expected string values (or NULL when the string holds no numbers)
- * and prints the results.
+ * strings, their start positions, the numbers expected from them and the
+ * positions expected after them. The extraction must stop at the first
+ * character that is not numeric, without including it, and leave the position
+ * on the run's last character; a call that finds no number must return NULL
+ * and leave the position unchanged. It compares the output of
+ * st_extract_numbers with the expected string values (or NULL when the string
+ * holds no numbers) and prints the results.
  *
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
