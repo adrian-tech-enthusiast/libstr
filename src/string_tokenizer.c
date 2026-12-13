@@ -63,10 +63,14 @@ void st_destroy(struct StringTokenizer *tokenizer) {
  * {@inheritdoc}
  */
 void st_next_token(struct StringTokenizer *tokenizer) {
+  // Step the cursor forward over the characters at most 32, the whitespace
+  // and the closing NUL. The bounds check comes first: at the end of the
+  // string the position passes the closing NUL, and the read of
+  // string[position] must not run past the buffer.
   do {
     // Move the cursor to the next position.
     tokenizer->position++;
-  } while (tokenizer->string[tokenizer->position] <= 32 && tokenizer->position <= tokenizer->length);
+  } while (tokenizer->position <= tokenizer->length && tokenizer->string[tokenizer->position] <= 32);
 }
 
 /**
