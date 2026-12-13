@@ -131,7 +131,7 @@ char *st_slice_string(struct StringTokenizer *tokenizer, const int length) {
   // Extract the sub string.
   size_t index = 0;
   size_t end = tokenizer->position + slice_length;
-  while (tokenizer->position <= end) {
+  while (tokenizer->position < end) {
     sub_string[index] = tokenizer->string[tokenizer->position];
     tokenizer->position++;
     index++;
@@ -195,6 +195,9 @@ double *st_extract_double(struct StringTokenizer *tokenizer) {
   return value;
 }
 
+/**
+ * {@inheritdoc}
+ */
 int st_starts_with(struct StringTokenizer *tokenizer, const char *needle) {
   // Save current tokenizer position.
   size_t original_position = tokenizer->position;
@@ -215,6 +218,14 @@ int st_starts_with(struct StringTokenizer *tokenizer, const char *needle) {
   }
   // Free the memory used for the extracted string.
   free(extracted_string);
+  // Step back so the position stays on the value's last character, as
+  // st_extract_numbers() and st_sub_string() leave it: the slice moved the
+  // position one past the value, and the next st_next_token() would then skip
+  // the character that follows the value. An empty needle matches without
+  // moving the position, so step back only on a non-empty match.
+  if (length > 0) {
+    tokenizer->position--;
+  }
   // Returns a success response.
   return 1;
 }

@@ -163,6 +163,11 @@ int *st_extract_boolean(struct StringTokenizer *tokenizer, const char *bool_valu
 /**
  * String tokenizer, Checks if the tokenizer starts with a given substring.
  *
+ * When it matches, the position stays on the matched value's last character,
+ * like st_extract_numbers() and st_sub_string() leave it, so the next
+ * st_next_token() moves to the character that follows the value. When it does
+ * not match, the position does not change.
+ *
  * @param struct StringTokenizer* tokenizer
  *   Pointer to the tokenizer instance.
  * @param const char *needle
