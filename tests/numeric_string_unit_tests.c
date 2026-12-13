@@ -3,7 +3,9 @@
 #include <string.h>
 #include <math.h>
 #include <errno.h>
+#include <float.h>
 #include "../include/strutils.h"
+#include "numeric_string_unit_tests.h"
 
 /**
  * {@inheritdoc}
@@ -43,12 +45,73 @@ int run_itos_unit_tests() {
 }
 
 /**
+ * Checks that ldtos converts the largest long double in full.
+ *
+ * The conversion of LDBL_MAX holds 4933 integer digits, the point and 13
+ * decimals: 4947 characters. The library formatted it into a 100-byte buffer
+ * before and truncated it; the whole conversion must come back. The negative
+ * value adds the sign: 4948 characters.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if both conversions are complete, otherwise
+ *   EXIT_FAILURE.
+ */
+static int check_ldtos_largest_values() {
+  int exit_status = EXIT_SUCCESS;
+  // Check the largest long double.
+  char *max_string = ldtos(LDBL_MAX);
+  if (max_string == NULL) {
+    printf("[Failed] ldtos(LDBL_MAX) failed: returned NULL.\n");
+    exit_status = EXIT_FAILURE;
+  } else {
+    size_t max_length = strlen(max_string);
+    // The point and the 13 decimals end the conversion: 14 characters, so the
+    // point sits at 4933, the 4947 characters minus the 14.
+    size_t decimals_start = 4933;
+    if (max_length != 4947) {
+      printf("[Failed] ldtos(LDBL_MAX) failed: expected 4947 characters, got %zu.\n", max_length);
+      exit_status = EXIT_FAILURE;
+    } else if (strncmp(max_string, "118973149535723", 15) != 0) {
+      printf("[Failed] ldtos(LDBL_MAX) failed: expected it to begin with '118973149535723'.\n");
+      exit_status = EXIT_FAILURE;
+    } else if (strcmp(&max_string[decimals_start], ".0000000000000") != 0) {
+      printf("[Failed] ldtos(LDBL_MAX) failed: expected it to end with '.0000000000000'.\n");
+      exit_status = EXIT_FAILURE;
+    } else {
+      printf("[Passed] ldtos(LDBL_MAX) is the whole conversion, %zu characters.\n", max_length);
+    }
+    // Free the converted string; the caller owns it.
+    free(max_string);
+  }
+  // Check the negative of the largest long double: the sign adds one character.
+  char *min_string = ldtos(-LDBL_MAX);
+  if (min_string == NULL) {
+    printf("[Failed] ldtos(-LDBL_MAX) failed: returned NULL.\n");
+    exit_status = EXIT_FAILURE;
+  } else {
+    size_t min_length = strlen(min_string);
+    if (min_length != 4948) {
+      printf("[Failed] ldtos(-LDBL_MAX) failed: expected 4948 characters, got %zu.\n", min_length);
+      exit_status = EXIT_FAILURE;
+    } else if (min_string[0] != '-') {
+      printf("[Failed] ldtos(-LDBL_MAX) failed: expected it to begin with '-'.\n");
+      exit_status = EXIT_FAILURE;
+    } else {
+      printf("[Passed] ldtos(-LDBL_MAX) is the whole conversion, %zu characters.\n", min_length);
+    }
+    // Free the converted string; the caller owns it.
+    free(min_string);
+  }
+  return exit_status;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_ldtos_unit_tests() {
   // Define long double and expected string values used for testing.
   long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648, -118.0472176809648};
-  char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648"};
+  const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648"};
   // Calculate the number of values to test.
   int num_tests = sizeof(ld_values) / sizeof(ld_values[0]);
   // Show friendly message.
@@ -73,6 +136,10 @@ int run_ldtos_unit_tests() {
     // Print success message.
     printf("[Passed] ldtos(%.13Lf) is '%s'.\n", ld_value, result);
     free(result);
+  }
+  // Check the largest long double and its negative convert in full.
+  if (check_ldtos_largest_values() == EXIT_FAILURE) {
+    return EXIT_FAILURE;
   }
   printf("\n");
   // Return exist status
