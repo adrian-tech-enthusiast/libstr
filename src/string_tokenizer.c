@@ -123,6 +123,9 @@ char *st_sub_string(struct StringTokenizer *tokenizer, const char start_delim, c
   size_t length = end - start;
   // Allocate enough space for the sub string.
   char *sub_string = (char *)malloc(length + sizeof(""));
+  if (sub_string == NULL) {
+    return NULL;
+  }
   // Extract the sub string.
   size_t index = 0;
   for (size_t i = start; i < end; i++) {
@@ -156,6 +159,9 @@ char *st_slice_string(struct StringTokenizer *tokenizer, const int length) {
   }
   // Allocate enough space for the requested string.
   char *sub_string = (char *)malloc(slice_length + sizeof(""));
+  if (sub_string == NULL) {
+    return NULL;
+  }
   // Extract the sub string.
   size_t index = 0;
   size_t end = tokenizer->position + slice_length;
@@ -192,6 +198,9 @@ char *st_extract_numbers(struct StringTokenizer *tokenizer) {
   }
   // Allocate enough space for the string value.
   char *numbers = (char *)malloc(length + sizeof(""));
+  if (numbers == NULL) {
+    return NULL;
+  }
   // Extract the string.
   size_t index = 0;
   for (size_t i = start; i < end; i++) {
@@ -216,6 +225,12 @@ double *st_extract_double(struct StringTokenizer *tokenizer) {
   // Convert the string numbers into a double value.
   size_t size = sizeof(double);
   double *value = (double *)malloc(size);
+  if (value == NULL) {
+    // The failed step frees everything allocated so far: the numbers string
+    // must not leak on the failure path.
+    free(numbers);
+    return NULL;
+  }
   *value = strtod(numbers, NULL);
   // Free the memory used for the string numbers.
   free(numbers);
@@ -268,6 +283,9 @@ int *st_extract_boolean(struct StringTokenizer *tokenizer, const char *bool_valu
   }
   // Allocate space for the bool value as int.
   int *value = (int *)malloc(sizeof(int));
+  if (value == NULL) {
+    return NULL;
+  }
   // Set the int value.
   *value = int_value;
   // Return the int pointer.

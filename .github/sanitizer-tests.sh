@@ -50,8 +50,11 @@ files_to_compile=$(get_files_to_compile "$CODE_SEARCH_PATHS");
 # Go to the build path, so the -save-temps files stay inside it.
 cd "$BUILD_PATH" || exit;
 
-# Compile the library and the test app with the sanitizers.
-gcc -O3 -march="$MARCH" -ffp-contract=off -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_WARNING_FLAGS $SANITIZER_FLAGS -o "$BASE_NAME.app" $files_to_compile;
+# Compile the library and the test app with the sanitizers. The app wraps
+# malloc (-Wl,--wrap=malloc) and defines LIBSTR_TEST_MALLOC_WRAPPER, so the
+# allocation failure tests run here too, and LeakSanitizer sees any leak on
+# their failure paths (issue #14); see tests/malloc_wrapper.c.
+gcc -O3 -march="$MARCH" -ffp-contract=off -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_WARNING_FLAGS $SANITIZER_FLAGS -DLIBSTR_TEST_MALLOC_WRAPPER -Wl,--wrap=malloc -o "$BASE_NAME.app" $files_to_compile;
 if [ $? -ne 0 ]; then
   echo "Sanitizer Compile Failed!";
   exit 1;
