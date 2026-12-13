@@ -4,6 +4,7 @@
 #include <math.h>
 #include <errno.h>
 #include "../include/strutils.h"
+#include "numeric_string_unit_tests.h"
 
 /**
  * {@inheritdoc}
@@ -48,7 +49,7 @@ int run_itos_unit_tests() {
 int run_ldtos_unit_tests() {
   // Define long double and expected string values used for testing.
   long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648, -118.0472176809648};
-  char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648"};
+  const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648"};
   // Calculate the number of values to test.
   int num_tests = sizeof(ld_values) / sizeof(ld_values[0]);
   // Show friendly message.

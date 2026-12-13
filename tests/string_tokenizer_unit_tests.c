@@ -2,6 +2,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../include/strutils.h"
+#include "string_tokenizer_unit_tests.h"
+
+// Room for the longest test string below, "12.5,", plus its NUL terminator.
+#define STRING_VALUE_WIDTH 6
 
 /**
  * {@inheritdoc}
@@ -11,7 +15,7 @@ int run_st_extract_numbers_unit_tests() {
   // "123," stops at the comma and yields "123" (#5); "123" ends at the string's
   // last character; "12.5," keeps the decimal point; "-7," keeps the sign;
   // "abc" holds no numbers, so the extraction returns NULL.
-  char *string_values[] = {"123,", "123", "12.5,", "-7,", "abc"};
+  char string_values[][STRING_VALUE_WIDTH] = {"123,", "123", "12.5,", "-7,", "abc"};
   const char *expected_values[] = {"123", "123", "12.5", "-7", NULL};
   // Calculate the number of cases to test.
   int num_tests = sizeof(string_values) / sizeof(string_values[0]);
@@ -31,7 +35,7 @@ int run_st_extract_numbers_unit_tests() {
     }
     // Extract the numbers from the tokenized string.
     char *numbers = st_extract_numbers(tokenizer);
-    // Destroy the tokenizer; the test string is a literal, so it is not freed.
+    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
     st_destroy(tokenizer);
     // Check the extraction against the expected value.
     if (expected_value == NULL) {

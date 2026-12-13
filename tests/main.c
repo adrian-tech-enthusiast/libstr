@@ -16,6 +16,9 @@
  *   The constant that represent the exit status.
  */
 int main(int argc, char const *argv[]) {
+  // The test app takes no arguments.
+  (void)argc;
+  (void)argv;
   if (run_numeric_string_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;

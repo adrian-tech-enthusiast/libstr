@@ -99,7 +99,7 @@ char *st_sub_string(struct StringTokenizer *tokenizer, const char start_delim, c
   char *sub_string = (char *)malloc(length + sizeof(""));
   // Extract the sub string.
   size_t index = 0;
-  for (int i = start; i < end; i++) {
+  for (size_t i = start; i < end; i++) {
     sub_string[index] = tokenizer->string[i];
     index++;
   }
@@ -113,15 +113,21 @@ char *st_sub_string(struct StringTokenizer *tokenizer, const char start_delim, c
  * {@inheritdoc}
  */
 char *st_slice_string(struct StringTokenizer *tokenizer, const int length) {
-  // Ensure the requested lenght is under the limit.
-  if (length > (tokenizer->length - tokenizer->position)) {
+  // A negative length asks for no slice; reject it before the size arithmetic.
+  if (length < 0) {
+    return NULL;
+  }
+  // The requested length as an unsigned size, for the size arithmetic below.
+  size_t slice_length = (size_t)length;
+  // Ensure the requested length is under the limit.
+  if (slice_length > (tokenizer->length - tokenizer->position)) {
     return NULL;
   }
   // Allocate enough space for the requested string.
-  char *sub_string = (char *)malloc(length + sizeof(""));
+  char *sub_string = (char *)malloc(slice_length + sizeof(""));
   // Extract the sub string.
   size_t index = 0;
-  size_t end = tokenizer->position + length;
+  size_t end = tokenizer->position + slice_length;
   while (tokenizer->position <= end) {
     sub_string[index] = tokenizer->string[tokenizer->position];
     tokenizer->position++;
@@ -157,7 +163,7 @@ char *st_extract_numbers(struct StringTokenizer *tokenizer) {
   char *numbers = (char *)malloc(length + sizeof(""));
   // Extract the string.
   size_t index = 0;
-  for (int i = start; i < end; i++) {
+  for (size_t i = start; i < end; i++) {
     numbers[index] = tokenizer->string[i];
     index++;
   }
@@ -191,8 +197,8 @@ int st_starts_with(struct StringTokenizer *tokenizer, const char *needle) {
   size_t original_position = tokenizer->position;
   // Get the maximum number of characters to be extracted.
   size_t length = strlen(needle);
-  // Extract the slice.
-  char *extracted_string = st_slice_string(tokenizer, length);
+  // Extract the slice; the API takes the length as an int, so narrow it.
+  char *extracted_string = st_slice_string(tokenizer, (int)length);
   // Check if the extraction succeeded.
   if (extracted_string == NULL) {
     tokenizer->position = original_position;
