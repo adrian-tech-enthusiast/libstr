@@ -35,8 +35,10 @@ char *ldtos(long double value) {
   char buffer[NUMERIC_STRING_MAX_SIZE];
   // Convert the value; the return value counts the characters written.
   int written = snprintf(buffer, sizeof(buffer), "%.*Lf", NUMERIC_STRING_PRECISION, value);
-  if (written < 0) {
-    return NULL; // Conversion error occurred
+  // The buffer covers the worst case of today's long double, but the copy below
+  // must never read past it: reject a conversion that failed or did not fit.
+  if (written < 0 || written >= (int)sizeof(buffer)) {
+    return NULL;
   }
   // Allocate the exact room the conversion needs, its NUL terminator included.
   size_t size = (size_t)written + 1;
