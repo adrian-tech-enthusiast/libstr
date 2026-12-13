@@ -7,7 +7,8 @@
 
 // These checks need the allocation wrapper, which only the build that defines
 // LIBSTR_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc
-// provides (see tests/malloc_wrapper.c); every other build compiles them away.
+// -Wl,--wrap=realloc provides (see tests/malloc_wrapper.c); every other build
+// compiles them away.
 #ifdef LIBSTR_TEST_MALLOC_WRAPPER
 
 /**
@@ -365,6 +366,178 @@ static int check_st_extract_boolean_allocation_failures(void) {
 }
 
 /**
+ * Check that st_expand_string() returns 0 when its realloc fails.
+ *
+ * The check counts the reallocs of one successful call, then fails each of
+ * those calls in turn and requires 0 back: st_expand_string() grows the
+ * buffer with realloc and returns 0 on failure (#15). It also checks that
+ * the tokenizer keeps its old buffer on the failed call: a failed realloc
+ * leaves the block untouched, and the old block must stay valid, which the
+ * free() below shows under Valgrind and LeakSanitizer. Each failed call runs
+ * on a fresh tokenizer, because the successful call grew the buffer.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if every failing realloc returns 0 and the successful
+ *   call grows the buffer, otherwise EXIT_FAILURE.
+ */
+static int check_st_expand_string_allocation_failures(void) {
+  // The buffer size to create the empty tokenizer with: the growth below
+  // needs more than this size.
+  const size_t string_size = 4;
+  // The size to expand to: past the buffer, so the call reallocates.
+  const size_t expand_size = 100;
+  // Create the tokenizer over an empty buffer of the test size.
+  struct StringTokenizer *tokenizer = st_create_empty(string_size);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_expand_string allocation check: the tokenizer could not be created.\n");
+    return EXIT_FAILURE;
+  }
+  // Count the reallocs of one successful call, no failing call armed.
+  malloc_wrapper_reset();
+  int expand_status = st_expand_string(tokenizer, expand_size);
+  int realloc_count = malloc_wrapper_realloc_call_count();
+  // The successful call must report success.
+  if (expand_status != 1) {
+    printf("[Failed] st_expand_string allocation check: the successful call returned %d.\n", expand_status);
+    // Free the buffer and destroy the instance before returning.
+    free(tokenizer->string);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // The caller owns the buffer: free it before destroying the instance,
+  // because st_destroy() frees the instance only.
+  free(tokenizer->string);
+  st_destroy(tokenizer);
+
+  // Fail each realloc in turn; the expansion must return 0 every time.
+  for (int call_to_fail = 1; call_to_fail <= realloc_count; ++call_to_fail) {
+    // A fresh tokenizer per failed call: the failed call starts at the
+    // original size.
+    struct StringTokenizer *failed_tokenizer = st_create_empty(string_size);
+    if (failed_tokenizer == NULL) {
+      printf("[Failed] st_expand_string allocation check: the tokenizer could not be created.\n");
+      return EXIT_FAILURE;
+    }
+    // Arm the failure on the call under test.
+    malloc_wrapper_reset();
+    malloc_wrapper_fail_realloc_call_number(call_to_fail);
+    int failed_status = st_expand_string(failed_tokenizer, expand_size);
+    // Disarm the wrapper before reporting, so nothing else runs failed.
+    malloc_wrapper_reset();
+    // The expansion must return 0: the failed realloc is checked.
+    if (failed_status != 0) {
+      printf("[Failed] st_expand_string allocation check: returned %d with its %d-th realloc failing.\n", failed_status, call_to_fail);
+      // Free the buffer and destroy the instance before returning.
+      free(failed_tokenizer->string);
+      st_destroy(failed_tokenizer);
+      return EXIT_FAILURE;
+    }
+    // The tokenizer must keep its old buffer: the failed realloc left it
+    // untouched.
+    if (failed_tokenizer->length != string_size) {
+      printf("[Failed] st_expand_string allocation check: the length changed to %zu with its %d-th realloc failing.\n", failed_tokenizer->length, call_to_fail);
+      // Free the buffer and destroy the instance before returning.
+      free(failed_tokenizer->string);
+      st_destroy(failed_tokenizer);
+      return EXIT_FAILURE;
+    }
+    // Free the buffer and destroy the instance: the old block must still be
+    // valid, which Valgrind and LeakSanitizer check.
+    free(failed_tokenizer->string);
+    st_destroy(failed_tokenizer);
+  }
+  // Print success message.
+  printf("[Passed] st_expand_string returned 0 for each of its %d reallocs failing in turn, and kept its buffer.\n", realloc_count);
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check that st_append_string() returns 0 when the growth it needs fails.
+ *
+ * The check counts the reallocs of one successful call, then fails each of
+ * those calls in turn and requires 0 back: st_append_string() grows the
+ * buffer through st_expand_string() and returns 0 when the growth fails
+ * (#15). It also checks that the buffer keeps its content on the failed
+ * call: the copy never runs, and the old block must stay valid, which the
+ * free() below shows under Valgrind and LeakSanitizer. Each failed call runs
+ * on a fresh tokenizer, because the successful call grew the buffer.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if every failing realloc returns 0 and the successful
+ *   call appends the string, otherwise EXIT_FAILURE.
+ */
+static int check_st_append_string_allocation_failures(void) {
+  // The buffer size to create the empty tokenizer with: the string below is
+  // longer, so the append needs a growth.
+  const size_t string_size = 4;
+  // The string to append: longer than the buffer, so it needs the growth.
+  const char *append_value = "0123456789";
+  // Create the tokenizer over an empty buffer of the test size. st_create_empty()
+  // fills the buffer with spaces and closes it with the NUL.
+  struct StringTokenizer *tokenizer = st_create_empty(string_size);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_append_string allocation check: the tokenizer could not be created.\n");
+    return EXIT_FAILURE;
+  }
+  // Count the reallocs of one successful call, no failing call armed.
+  malloc_wrapper_reset();
+  int append_status = st_append_string(tokenizer, append_value);
+  int realloc_count = malloc_wrapper_realloc_call_count();
+  // The successful call must report success and hold the appended string.
+  if (append_status != 1 || strcmp(tokenizer->string, append_value) != 0) {
+    printf("[Failed] st_append_string allocation check: the successful call returned %d and holds '%s'.\n", append_status, tokenizer->string);
+    // Free the buffer and destroy the instance before returning.
+    free(tokenizer->string);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // The caller owns the buffer: free it before destroying the instance,
+  // because st_destroy() frees the instance only.
+  free(tokenizer->string);
+  st_destroy(tokenizer);
+
+  // Fail each realloc in turn; the append must return 0 every time.
+  for (int call_to_fail = 1; call_to_fail <= realloc_count; ++call_to_fail) {
+    // A fresh tokenizer per failed call: the failed call starts at the
+    // original size and content.
+    struct StringTokenizer *failed_tokenizer = st_create_empty(string_size);
+    if (failed_tokenizer == NULL) {
+      printf("[Failed] st_append_string allocation check: the tokenizer could not be created.\n");
+      return EXIT_FAILURE;
+    }
+    // Arm the failure on the call under test.
+    malloc_wrapper_reset();
+    malloc_wrapper_fail_realloc_call_number(call_to_fail);
+    int failed_status = st_append_string(failed_tokenizer, append_value);
+    // Disarm the wrapper before reporting, so nothing else runs failed.
+    malloc_wrapper_reset();
+    // The append must return 0: the failed growth is checked.
+    if (failed_status != 0) {
+      printf("[Failed] st_append_string allocation check: returned %d with its %d-th realloc failing.\n", failed_status, call_to_fail);
+      // Free the buffer and destroy the instance before returning.
+      free(failed_tokenizer->string);
+      st_destroy(failed_tokenizer);
+      return EXIT_FAILURE;
+    }
+    // The buffer must keep its content and size: the copy never ran.
+    if (failed_tokenizer->length != string_size || strcmp(failed_tokenizer->string, "    ") != 0) {
+      printf("[Failed] st_append_string allocation check: the buffer changed with its %d-th realloc failing.\n", call_to_fail);
+      // Free the buffer and destroy the instance before returning.
+      free(failed_tokenizer->string);
+      st_destroy(failed_tokenizer);
+      return EXIT_FAILURE;
+    }
+    // Free the buffer and destroy the instance: the old block must still be
+    // valid, which Valgrind and LeakSanitizer check.
+    free(failed_tokenizer->string);
+    st_destroy(failed_tokenizer);
+  }
+  // Print success message.
+  printf("[Passed] st_append_string returned 0 for each of its %d reallocs failing in turn, and kept the buffer.\n", realloc_count);
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_string_tokenizer_allocation_unit_tests(void) {
@@ -385,6 +558,12 @@ int run_string_tokenizer_allocation_unit_tests(void) {
     exit_status = EXIT_FAILURE;
   }
   if (check_st_extract_boolean_allocation_failures() == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
+  if (check_st_expand_string_allocation_failures() == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
+  if (check_st_append_string_allocation_failures() == EXIT_FAILURE) {
     exit_status = EXIT_FAILURE;
   }
   printf("\n");

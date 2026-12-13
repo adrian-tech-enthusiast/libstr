@@ -28,8 +28,8 @@ int main(int argc, char const *argv[]) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
-  // The allocation failure checks need the wrapper around malloc, which only
-  // the build that defines LIBSTR_TEST_MALLOC_WRAPPER provides (see
+  // The allocation failure checks need the wrapper around malloc and realloc,
+  // which only the build that defines LIBSTR_TEST_MALLOC_WRAPPER provides (see
   // tests/malloc_wrapper.c).
 #ifdef LIBSTR_TEST_MALLOC_WRAPPER
   if (run_string_tokenizer_allocation_unit_tests() == EXIT_FAILURE) {
