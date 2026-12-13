@@ -46,7 +46,9 @@ int run_st_extract_numbers_unit_tests();
  * scanned from position 0, and a word scanned from its last character. Each
  * scan crosses the closing NUL and must stop one past the string's end, at
  * position length + 1. Under AddressSanitizer, a read past the string
- * fails the run.
+ * fails the run. It also checks the end of each string on a heap copy of
+ * it: after the scan, and with the position set past the end, the current
+ * token must be the closing NUL and a slice must return NULL.
  *
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.

@@ -173,30 +173,178 @@ static int check_stops_at_end(char *string_value, const size_t start_position, c
 }
 
 /**
+ * Check the current token and a one-character slice at a position of the
+ * string where no character is left: the current token must be the closing
+ * NUL and the slice must return NULL, never a read past the block.
+ *
+ * @param const char *string_value
+ *   The string under test, for the messages.
+ * @param const char *where
+ *   Where the position sits, "at the end of" or "past the end of", for the
+ *   messages.
+ * @param struct StringTokenizer* tokenizer
+ *   Pointer to the tokenizer instance, on the position to check.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the checks pass, otherwise EXIT_FAILURE.
+ */
+static int check_no_character_left(const char *string_value, const char *where, struct StringTokenizer *tokenizer) {
+  // The current token must be the closing NUL, not a read past the buffer.
+  char token = st_current_token(tokenizer);
+  if (token != '\0') {
+    printf("[Failed] The current token %s \"%s\" failed: expected '\\0', got '%c'.\n", where, string_value, token);
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] The current token %s \"%s\" is '\\0'.\n", where, string_value);
+  // A slice of one character must return NULL: no character is left.
+  char *slice = st_slice_string(tokenizer, 1);
+  if (slice != NULL) {
+    printf("[Failed] st_slice_string(x, 1) %s \"%s\" failed: expected NULL, got '%s'.\n", where, string_value, slice);
+    // Free the slice; the caller owns it.
+    free(slice);
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] st_slice_string(x, 1) %s \"%s\" is NULL.\n", where, string_value);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check the end of the string after a scan, on a heap copy of the string:
+ * the copy lets the sanitizers and Valgrind see the block's end, so a read
+ * past the buffer fails the run. The scan from the start position reaches
+ * the end of the string, where the current token must be the closing NUL
+ * and a slice must return NULL.
+ *
+ * @param const char *string_value
+ *   The string to test; the check copies it to the heap.
+ * @param const size_t start_position
+ *   The position the scan starts from; the scan must reach the end of the
+ *   string.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the end of the string holds, otherwise EXIT_FAILURE.
+ */
+static int check_end_after_scan(const char *string_value, const size_t start_position) {
+  // Copy the string to the heap, so the checks run on a block whose end the
+  // sanitizers and Valgrind can see.
+  char *string_copy = strdup(string_value);
+  if (string_copy == NULL) {
+    printf("[Failed] End of string \"%s\": the heap copy could not be made.\n", string_value);
+    return EXIT_FAILURE;
+  }
+  // Create the tokenizer over the heap copy.
+  struct StringTokenizer *tokenizer = st_create(string_copy);
+  if (tokenizer == NULL) {
+    printf("[Failed] End of string \"%s\": the tokenizer could not be created.\n", string_value);
+    free(string_copy);
+    return EXIT_FAILURE;
+  }
+  // Set the position the scan starts from and step: the scan reaches the end
+  // of the string.
+  tokenizer->position = start_position;
+  st_next_token(tokenizer);
+  // Check the current token and a slice at the end of the string.
+  int end_status = check_no_character_left(string_value, "at the end of", tokenizer);
+  // The caller owns the copy: free it, then destroy the instance, because
+  // st_destroy() frees the instance only.
+  free(string_copy);
+  st_destroy(tokenizer);
+  // Return exit status.
+  return end_status;
+}
+
+/**
+ * Check the string with the position set past its end, on a heap copy of
+ * the string: the position is a public field and a caller can set it
+ * anywhere, so the current token must be the closing NUL and a slice must
+ * return NULL, never a read past the block.
+ *
+ * @param const char *string_value
+ *   The string to test; the check copies it to the heap.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the end of the string holds, otherwise EXIT_FAILURE.
+ */
+static int check_position_past_the_end(const char *string_value) {
+  // Copy the string to the heap, so the checks run on a block whose end the
+  // sanitizers and Valgrind can see.
+  char *string_copy = strdup(string_value);
+  if (string_copy == NULL) {
+    printf("[Failed] End of string \"%s\": the heap copy could not be made.\n", string_value);
+    return EXIT_FAILURE;
+  }
+  // Create the tokenizer over the heap copy.
+  struct StringTokenizer *tokenizer = st_create(string_copy);
+  if (tokenizer == NULL) {
+    printf("[Failed] End of string \"%s\": the tokenizer could not be created.\n", string_value);
+    free(string_copy);
+    return EXIT_FAILURE;
+  }
+  // Set the position past the end of the string.
+  tokenizer->position = tokenizer->length + 5;
+  // Check the current token and a slice past the end of the string.
+  int end_status = check_no_character_left(string_value, "past the end of", tokenizer);
+  // The caller owns the copy: free it, then destroy the instance, because
+  // st_destroy() frees the instance only.
+  free(string_copy);
+  st_destroy(tokenizer);
+  // Return exit status.
+  return end_status;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_st_next_token_unit_tests() {
   // Show friendly message.
   printf("------------------- st_next_token(x) -------------------\n");
+  // The exit status of the checks below.
+  int exit_status = EXIT_SUCCESS;
   // A string with a single character, scanned from position 0: the scan
   // crosses the character and the closing NUL, and stops one past the end.
   char single_character[] = "a";
-  int single_character_status = check_stops_at_end(single_character, 0, 2);
+  if (check_stops_at_end(single_character, 0, 2) == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
   // A string of spaces only, scanned from position 0: the scan crosses every
   // character and the closing NUL, and stops one past the end.
   char spaces_only[] = "   ";
-  int spaces_only_status = check_stops_at_end(spaces_only, 0, 4);
+  if (check_stops_at_end(spaces_only, 0, 4) == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
   // A word scanned from its last character, the position an extraction leaves
   // the cursor on: the scan crosses the closing NUL and stops one past the end.
   char word[] = "abc";
-  int word_status = check_stops_at_end(word, 2, 4);
+  if (check_stops_at_end(word, 2, 4) == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
+  // The end of each string, on a heap copy of it: after the scan reaches the
+  // end, the current token must be the closing NUL and a slice must return
+  // NULL.
+  if (check_end_after_scan("a", 0) == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
+  if (check_end_after_scan("   ", 0) == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
+  if (check_end_after_scan("abc", 2) == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
+  // The same at a position set past the end: the position is a public field,
+  // and a caller can set it anywhere.
+  if (check_position_past_the_end("a") == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
+  if (check_position_past_the_end("   ") == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
+  if (check_position_past_the_end("abc") == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
   printf("\n");
   // Return exit status.
-  if (single_character_status == EXIT_FAILURE || spaces_only_status == EXIT_FAILURE || word_status == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  // Return success status.
-  return EXIT_SUCCESS;
+  return exit_status;
 }
 
 /**
