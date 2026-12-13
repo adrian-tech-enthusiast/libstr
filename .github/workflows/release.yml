@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  MARCH: x86-64-v2   # Portable target: the release files run on any CPU at this level or later.
+
+jobs:
+  build:
+    name: Build and Attach Release Files
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Build the release libraries
+        run: .github/release.sh
+
+      - name: Attach the release files
+        run: gh release upload "$TAG_NAME" bin/libstr.so bin/libstr.a
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
