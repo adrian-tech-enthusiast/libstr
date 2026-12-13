@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include "../include/strutils.h"
 #include "numeric_string_unit_tests.h"
+#include "string_tokenizer_unit_tests.h"
 
 /**
  * Main Unit Testing controller function.
@@ -19,8 +20,12 @@ int main(int argc, char const *argv[]) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
-  // @todo: Implement unit testing for string tokenizer functions and is_numeric function.
-  printf("@todo: Implement unit tests for the StringTokenizer functions and the is_numeric function.\n");
+  if (run_string_tokenizer_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  // @todo: Implement unit testing for the remaining StringTokenizer functions and the is_numeric function.
+  printf("@todo: Implement unit tests for the remaining StringTokenizer functions and the is_numeric function.\n");
   // Unit tests succeeded.
   return EXIT_SUCCESS;
 }
