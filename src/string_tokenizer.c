@@ -63,16 +63,32 @@ void st_destroy(struct StringTokenizer *tokenizer) {
  * {@inheritdoc}
  */
 void st_next_token(struct StringTokenizer *tokenizer) {
+  // Put the cursor on the closing NUL when it is at or past the end of the
+  // string: the position never goes past the end.
+  if (tokenizer->position >= tokenizer->length) {
+    tokenizer->position = tokenizer->length;
+    return;
+  }
+  // Step the cursor forward over the whitespace, the characters at most 32,
+  // until it lands on a character above 32 or the scan reaches the end of
+  // the string. Check the bounds before the read: the read of
+  // string[position] must not run past the buffer.
   do {
     // Move the cursor to the next position.
     tokenizer->position++;
-  } while (tokenizer->string[tokenizer->position] <= 32 && tokenizer->position <= tokenizer->length);
+  } while (tokenizer->position < tokenizer->length && tokenizer->string[tokenizer->position] <= 32);
 }
 
 /**
  * {@inheritdoc}
  */
 char st_current_token(struct StringTokenizer *tokenizer) {
+  // The position is a public field: a caller can set it past the end of the
+  // string, and the read below must not run past the buffer. Past the end,
+  // return the closing NUL, the character callers test for the end.
+  if (tokenizer->position > tokenizer->length) {
+    return '\0';
+  }
   return tokenizer->string[tokenizer->position];
 }
 
@@ -122,6 +138,11 @@ char *st_slice_string(struct StringTokenizer *tokenizer, const int length) {
   }
   // The requested length as an unsigned size, for the size arithmetic below.
   size_t slice_length = (size_t)length;
+  // The position must be on the string: past the end, the subtraction in the
+  // check below would underflow.
+  if (tokenizer->position > tokenizer->length) {
+    return NULL;
+  }
   // Ensure the requested length is under the limit.
   if (slice_length > (tokenizer->length - tokenizer->position)) {
     return NULL;
