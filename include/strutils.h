@@ -144,7 +144,10 @@ char *st_extract_numbers(struct StringTokenizer *tokenizer);
  * String tokenizer, extracts a double value from the string.
  *
  * Extract numbers from string and converts them into to a floating-point
- * number (type double).
+ * number (type double). The run of numeric characters must be one number:
+ * a run that is not one number, such as "1.2.3" or "-", or that overflows
+ * a double, such as "1e999", returns NULL. A value that underflows toward
+ * 0 stays accepted, as the conversion returns it.
  *
  * @param struct StringTokenizer* tokenizer
  *   Pointer to the tokenizer instance.
