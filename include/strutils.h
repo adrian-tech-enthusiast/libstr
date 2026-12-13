@@ -10,6 +10,10 @@ struct StringTokenizer {
 
   /**
    * Pointer to the raw string.
+   *
+   * The tokenizer does not own the string: st_destroy() frees the instance
+   * only. The caller owns it and frees it; see st_create() and
+   * st_create_empty().
    */
   char *string;
 
@@ -32,6 +36,8 @@ struct StringTokenizer {
 /**
  * Create a new StringTokenizer instance.
  *
+ * The tokenizer does not own the string: the caller keeps it and frees it.
+ *
  * @param char *string
  *   The string to be tokenized.
  *
@@ -43,6 +49,11 @@ struct StringTokenizer *st_create(char *string);
 /**
  * Create a StringTokenizer instance from an empty string of the given size.
  *
+ * The function allocates the buffer that holds the string. st_destroy()
+ * frees the tokenizer instance only, not the buffer: the caller owns the
+ * buffer and frees it. Save the tokenizer->string pointer before calling
+ * st_destroy(), which frees the instance.
+ *
  * @param const size_t string_size
  *   The size of the string.
  *
@@ -53,6 +64,9 @@ struct StringTokenizer *st_create_empty(const size_t string_size);
 
 /**
  * Frees the memory associated with a StringTokenizer instance.
+ *
+ * It frees the instance only, not the string: the caller owns the string and
+ * frees it; see st_create() and st_create_empty().
  *
  * @param struct StringTokenizer* tokenizer
  *   Pointer to the tokenizer instance.

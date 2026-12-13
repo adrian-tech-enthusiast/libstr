@@ -36,6 +36,9 @@ struct StringTokenizer *st_create_empty(const size_t string_size) {
   }
   // Init an empty JSON string.
   memset(string, ' ', string_size);
+  // Write the closing NUL. st_create() reads the buffer with strlen(), which
+  // must stop inside the allocation.
+  string[string_size] = '\0';
   // Do the normal create.
   struct StringTokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {

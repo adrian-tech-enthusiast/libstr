@@ -10,6 +10,20 @@
 int run_string_tokenizer_tests();
 
 /**
+ * Run unit tests for the st_create_empty() function.
+ *
+ * This function tests that st_create_empty() creates a tokenizer over an
+ * empty string of the requested size: the tokenizer must be created, its
+ * length must equal the requested size, and the buffer must end with the
+ * closing NUL at that position. For every case it frees the buffer the
+ * function allocated and destroys the instance.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
+ */
+int run_st_create_empty_unit_tests();
+
+/**
  * Run unit tests for the st_extract_numbers() function.
  *
  * This function tests the st_extract_numbers function with a set of tokenized
