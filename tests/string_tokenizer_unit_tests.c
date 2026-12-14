@@ -1471,9 +1471,13 @@ int run_st_append_quoted_string_unit_tests() {
 #define RANDOM_FIRST_CHARACTER 32
 #define RANDOM_CHARACTER_COUNT 95
 
-// The random state of the linear congruential generator below: the seed is
-// fixed, so the same run always walks the same random strings.
-static unsigned long long random_state = 1;
+// The seed of the random run: the seed is fixed, and the failure lines
+// print it, so the same run always walks the same random strings and a
+// failed case replays from the seed on every platform and every run.
+#define RANDOM_SEED 1ULL
+// The random state of the linear congruential generator below: it starts at
+// the fixed seed.
+static unsigned long long random_state = RANDOM_SEED;
 
 /**
  * Advance the random state and return the next random value.
@@ -1536,11 +1540,10 @@ static char next_random_character(void) {
  *
  * The current token must be the string's first character. st_next_token()
  * must stop on the first character that is not a space — the space is the
- * alphabet's only whitespace — at or after position 1, or one past the
- * string's end when every character from 1 is a space; the scan must not
- * read past the buffer, which AddressSanitizer checks. The walk does not
- * read the token at the stop: one past the string's end the read would run
- * past the buffer.
+ * alphabet's only whitespace — at or after position 1, or on the closing
+ * NUL at the string's end when every character from 1 is a space; the scan
+ * must not read past the buffer, which AddressSanitizer checks. The cursor
+ * stops on the closing NUL and never steps past the string's end.
  *
  * @param char *string
  *   The random string, a mutable array on the caller's stack.
@@ -1566,9 +1569,9 @@ static int check_random_token_walk(char *string) {
     return EXIT_FAILURE;
   }
   // The expected stop: the first character that is not a space from
-  // position 1, or one past the string's end when there is none. The
-  // closing NUL is not a stop: the scan steps over it.
-  size_t expected_stop = length + 1;
+  // position 1, or the closing NUL at the string's end when there is none.
+  // The scan stops on the closing NUL and never steps past it.
+  size_t expected_stop = length;
   for (size_t i = 1; i < length; i++) {
     if (string[i] != ' ') {
       expected_stop = i;
@@ -2039,9 +2042,10 @@ int run_tokenizer_random_input_unit_tests() {
       failed_cases++;
     }
   }
-  // Report the summary.
+  // Report the summary: the seed prints with it, so a failed run replays the
+  // same random strings from the fixed seed.
   if (failed_cases != 0) {
-    printf("[Failed] %d of %d random cases failed.\n", failed_cases, RANDOM_STRING_COUNT);
+    printf("[Failed] %d of %d random cases failed with seed %llu.\n", failed_cases, RANDOM_STRING_COUNT, RANDOM_SEED);
     printf("\n");
     return EXIT_FAILURE;
   }
