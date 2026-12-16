@@ -69,12 +69,17 @@ int run_st_create_empty_unit_tests() {
  * {@inheritdoc}
  */
 int run_st_extract_numbers_unit_tests() {
-  // The string to tokenize and the number expected from it, row by row:
+  // The strings to tokenize, their start positions, the numbers expected from
+  // them and the positions expected after them, row by row:
   // "123," stops at the comma and yields "123" (#5); "123" ends at the string's
   // last character; "12.5," keeps the decimal point; "-7," keeps the sign;
-  // "abc" holds no numbers, so the extraction returns NULL.
-  char string_values[][STRING_VALUE_WIDTH] = {"123,", "123", "12.5,", "-7,", "abc"};
-  const char *expected_values[] = {"123", "123", "12.5", "-7", NULL};
+  // "abc" holds no numbers, so the extraction returns NULL and the position
+  // stays at 0; "x,5" from position 1 starts on the comma: the extraction
+  // returns NULL, and the position stays at 1 (#20).
+  char string_values[][STRING_VALUE_WIDTH] = {"123,", "123", "12.5,", "-7,", "abc", "x,5"};
+  const size_t start_positions[] = {0, 0, 0, 0, 0, 1};
+  const char *expected_values[] = {"123", "123", "12.5", "-7", NULL, NULL};
+  const size_t expected_positions[] = {2, 2, 3, 1, 0, 1};
   // Calculate the number of cases to test.
   int num_tests = sizeof(string_values) / sizeof(string_values[0]);
   // Show friendly message.
@@ -83,7 +88,9 @@ int run_st_extract_numbers_unit_tests() {
   int exit_status = EXIT_SUCCESS;
   for (int i = 0; i < num_tests; i++) {
     char *string_value = string_values[i];
+    const size_t start_position = start_positions[i];
     const char *expected_value = expected_values[i];
+    const size_t expected_position = expected_positions[i];
     // Create the tokenizer over the test string.
     struct StringTokenizer *tokenizer = st_create(string_value);
     if (tokenizer == NULL) {
@@ -91,36 +98,40 @@ int run_st_extract_numbers_unit_tests() {
       exit_status = EXIT_FAILURE;
       continue;
     }
+    // Move the position to the tested start position.
+    tokenizer->position = start_position;
     // Extract the numbers from the tokenized string.
     char *numbers = st_extract_numbers(tokenizer);
+    // Save the position the extraction left; the destroy below frees it.
+    size_t final_position = tokenizer->position;
     // Destroy the tokenizer; the test string is on the stack, so it is not freed.
     st_destroy(tokenizer);
     // Check the extraction against the expected value.
     if (expected_value == NULL) {
-      // The string holds no numbers: the extraction must return NULL.
-      if (numbers != NULL) {
-        printf("[Failed] st_extract_numbers(\"%s\") failed: expected NULL, got '%s'.\n", string_value, numbers);
-        free(numbers);
+      // The string holds no numbers: the extraction must return NULL, and the
+      // position must stay where it started.
+      if (numbers != NULL || final_position != start_position) {
+        printf("[Failed] st_extract_numbers(\"%s\") from %zu failed: expected NULL and position %zu, got '%s' and position %zu.\n", string_value, start_position, start_position, (numbers != NULL) ? numbers : "NULL", final_position);
+        if (numbers != NULL) {
+          free(numbers);
+        }
         exit_status = EXIT_FAILURE;
         continue;
       }
       // Print success message.
-      printf("[Passed] st_extract_numbers(\"%s\") is NULL.\n", string_value);
+      printf("[Passed] st_extract_numbers(\"%s\") from %zu is NULL, position %zu.\n", string_value, start_position, final_position);
       continue;
     }
-    if (numbers == NULL) {
-      printf("[Failed] st_extract_numbers(\"%s\") failed: expected '%s', got NULL.\n", string_value, expected_value);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    if (strcmp(numbers, expected_value) != 0) {
-      printf("[Failed] st_extract_numbers(\"%s\") failed: expected '%s', got '%s'.\n", string_value, expected_value, numbers);
-      free(numbers);
+    if (numbers == NULL || strcmp(numbers, expected_value) != 0 || final_position != expected_position) {
+      printf("[Failed] st_extract_numbers(\"%s\") from %zu failed: expected '%s' at position %zu, got %s at position %zu.\n", string_value, start_position, expected_value, expected_position, (numbers != NULL) ? numbers : "NULL", final_position);
+      if (numbers != NULL) {
+        free(numbers);
+      }
       exit_status = EXIT_FAILURE;
       continue;
     }
     // Print success message.
-    printf("[Passed] st_extract_numbers(\"%s\") is '%s'.\n", string_value, numbers);
+    printf("[Passed] st_extract_numbers(\"%s\") is '%s', position %zu.\n", string_value, numbers, final_position);
     // Free the extracted numbers; the caller owns them.
     free(numbers);
   }
@@ -1728,8 +1739,8 @@ static int check_random_slice(char *string) {
  *
  * The extraction must return the run of numeric characters at the start of
  * the string, and the position must stay on the run's last character; a
- * string with no numeric characters must return NULL. The scan below uses
- * is_numeric(), which its own tests check.
+ * string with no numeric characters must return NULL, and the position must
+ * not move. The scan below uses is_numeric(), which its own tests check.
  *
  * @param char *string
  *   The random string, a mutable array on the caller's stack.
@@ -1758,13 +1769,14 @@ static int check_random_extract_numbers(char *string) {
   }
   // Extract the numbers.
   char *numbers = st_extract_numbers(tokenizer);
-  // No numeric characters: the extraction must return NULL. The position
-  // steps back below 0 here; issue #20 tracks that, so this check does not
-  // use the position after the call.
+  // No numeric characters: the extraction must return NULL, and the position
+  // must not move (#20).
   if (run_length == 0) {
-    if (numbers != NULL) {
-      printf("[Failed] random st_extract_numbers('%s'): expected NULL, got '%s'.\n", string, numbers);
-      free(numbers);
+    if (numbers != NULL || tokenizer->position != 0) {
+      printf("[Failed] random st_extract_numbers('%s'): expected NULL and position 0, got '%s' at position %zu.\n", string, (numbers != NULL) ? numbers : "NULL", tokenizer->position);
+      if (numbers != NULL) {
+        free(numbers);
+      }
       st_destroy(tokenizer);
       return EXIT_FAILURE;
     }

@@ -190,12 +190,14 @@ char *st_extract_numbers(struct StringTokenizer *tokenizer) {
   }
   size_t end = tokenizer->position;
   size_t length = end - start;
-  // Set the pointer to the previous valid numeric character.
-  tokenizer->position--;
   // Check if the string indeed contains numbers.
   if (length == 0) {
+    // No number at the position: return NULL and leave the position where it
+    // was, so the next read starts at the same character (#20).
     return NULL;
   }
+  // Set the pointer to the previous valid numeric character.
+  tokenizer->position--;
   // Allocate enough space for the string value.
   char *numbers = (char *)malloc(length + sizeof(""));
   if (numbers == NULL) {
