@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <float.h>
+#include <errno.h>
+#include <math.h>
 #include "../include/strutils.h"
 
 // Room for the longest st_append_double() conversion: the sign, the
@@ -224,7 +226,26 @@ double *st_extract_double(struct StringTokenizer *tokenizer) {
   if (numbers == NULL) {
     return NULL;
   }
-  // Convert the string numbers into a double value.
+  // Convert the string numbers into a double value. strtod() reads as much
+  // of the run as forms one number, and its end pointer says where the
+  // number stops. Clear errno first: the call sets it only on a range
+  // error, and a stale ERANGE would reject a valid value.
+  char *end = NULL;
+  errno = 0;
+  double converted = strtod(numbers, &end);
+  // The run must be one number, and the number must fit a double. The end
+  // pointer must reach the run's closing NUL: a run that is not one number,
+  // such as "1.2.3" or "-", would stop short of it. A result that overflows
+  // a double sets ERANGE with HUGE_VAL or -HUGE_VAL; a value that
+  // underflows toward 0 stays accepted, as the conversion returns it.
+  size_t numbers_length = strlen(numbers);
+  if (end != numbers + numbers_length || (errno == ERANGE && (converted == HUGE_VAL || converted == -HUGE_VAL))) {
+    // Not one number, or an overflow: free the run and return NULL. The
+    // position stays where the scan left it, as on the allocation failure
+    // path (#14).
+    free(numbers);
+    return NULL;
+  }
   size_t size = sizeof(double);
   double *value = (double *)malloc(size);
   if (value == NULL) {
@@ -233,7 +254,7 @@ double *st_extract_double(struct StringTokenizer *tokenizer) {
     free(numbers);
     return NULL;
   }
-  *value = strtod(numbers, NULL);
+  *value = converted;
   // Free the memory used for the string numbers.
   free(numbers);
   // Return the double pointer.

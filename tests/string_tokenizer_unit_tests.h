@@ -158,9 +158,10 @@ int run_st_slice_string_unit_tests();
  * Run unit tests for the st_extract_double() function.
  *
  * This function tests st_extract_double() with well-formed numbers and with
- * malformed numeric runs: the extracted value must be the run's value
- * through strtod(), and a string with no numeric characters must return
- * NULL.
+ * numeric runs that are not one number or that overflow a double: the
+ * extracted value must be the run's value, and a run that is not one
+ * number, that overflows a double, or that the string does not hold at all
+ * must return NULL.
  *
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.

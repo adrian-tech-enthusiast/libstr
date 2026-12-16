@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <float.h>
+#include <errno.h>
+#include <math.h>
 #include "../include/strutils.h"
 #include "string_tokenizer_unit_tests.h"
 
@@ -1026,18 +1028,29 @@ int run_st_extract_double_unit_tests() {
   // The strings and the values expected from them, row by row:
   // - "12.5," and "12.5" keep the decimal point, with and without the
   //   delimiter that stops the scan;
-  // - "-7," keeps the sign;
-  // - "1e3," keeps the exponent, which the conversion reads as 1000;
-  // - "0," and ".5," are the boundary forms of a number;
-  // - "12.," is a malformed run: the point with no decimals reads as 12
-  //   through the conversion the function uses;
-  // - "-," is a malformed run: the sign with no digits reads as 0;
+  // - "-7," and "-7" keep the sign, with and without the delimiter;
+  // - "1e3," and "1e5" keep the exponent, which the conversion reads as
+  //   1000 and 100000;
+  // - "2E-3" keeps a negative exponent in the uppercase form;
+  // - "0," and ".5," are the boundary forms of a number, and ".5" keeps
+  //   the point form at the string's end;
+  // - "12.," is a malformed run that is still one number: the point with
+  //   no decimals reads as 12 through the conversion the function uses;
+  // - "-", "+", "-," and "e5" are runs that hold no number at all: the
+  //   extraction returns NULL;
+  // - "1.2.3" and "1-2" are runs with a point or a sign in the middle: the
+  //   conversion stops before the run's end, and the extraction returns
+  //   NULL;
+  // - "1e" and "1e+" are incomplete exponents: the conversion stops before
+  //   the run's end, and the extraction returns NULL;
+  // - "1e999" overflows a double: the extraction returns NULL;
   // - "abc," holds no numeric characters: the extraction returns NULL.
-  char string_values[][6] = {"12.5,", "-7,", "1e3,", "0,", ".5,", "12.,", "-,", "abc,", "12.5"};
-  const double expected_values[] = {12.5, -7.0, 1000.0, 0.0, 0.5, 12.0, 0.0, 0.0, 12.5};
+  char string_values[][6] = {"12.5,", "-7,", "-7", "1e3,", "1e5", "2E-3", "0,", ".5,", ".5", "12.,", "-", "+", "-,", "e5", "1.2.3", "1-2", "1e", "1e+", "1e999", "abc,", "12.5"};
+  const double expected_values[] = {12.5, -7.0, -7.0, 1000.0, 100000.0, 0.002, 0.0, 0.5, 0.5, 12.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12.5};
   // Whether the string holds a numeric run and the extraction returns a
-  // value: every row but "abc," does.
-  const int value_flags[] = {1, 1, 1, 1, 1, 1, 1, 0, 1};
+  // value: the rows whose run is not one number, or that overflow a double,
+  // return NULL.
+  const int value_flags[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
   // Calculate the number of cases to test.
   int num_tests = sizeof(string_values) / sizeof(string_values[0]);
   // Test the cases.
@@ -1807,9 +1820,11 @@ static int check_random_extract_numbers(char *string) {
  * Walk a random string through st_extract_double().
  *
  * The extraction must return the value of the run of numeric characters at
- * the start of the string, through the same conversion the function uses,
- * and NULL when the string holds no numeric characters. The scan below uses
- * is_numeric(), which its own tests check.
+ * the start of the string, and NULL when the string holds no numeric
+ * characters, when the run is not one number, or when the run overflows a
+ * double; a value that underflows toward 0 stays accepted. The scan below
+ * uses is_numeric(), which its own tests check, and the conversion's end
+ * pointer and errno, which the contract defines.
  *
  * @param char *string
  *   The random string, a mutable array on the caller's stack.
@@ -1830,9 +1845,16 @@ static int check_random_extract_double(char *string) {
   char expected_run[RANDOM_STRING_MAX_LENGTH + 1];
   memcpy(expected_run, string, run_length);
   expected_run[run_length] = '\0';
-  // The value the conversion of the run gives: the extraction uses the same
-  // conversion, so the value must match it exactly.
-  double expected_value = strtod(expected_run, NULL);
+  // The value the run converts to, and whether the run is one number: the
+  // extraction reads the run with the same conversion, so the value must
+  // match it exactly. The conversion's end pointer and errno decide the
+  // rest: the end pointer must reach the run's closing NUL, and a result
+  // that overflows a double sets ERANGE with HUGE_VAL or -HUGE_VAL. A value
+  // that underflows toward 0 stays accepted, as the conversion returns it.
+  char *end = NULL;
+  errno = 0;
+  double expected_value = strtod(expected_run, &end);
+  int run_is_number = (end == expected_run + run_length) && !(errno == ERANGE && (expected_value == HUGE_VAL || expected_value == -HUGE_VAL));
   // Create the tokenizer over the random string.
   struct StringTokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
@@ -1845,6 +1867,20 @@ static int check_random_extract_double(char *string) {
   if (run_length == 0) {
     if (value != NULL) {
       printf("[Failed] random st_extract_double('%s'): expected NULL, got a value.\n", string);
+      free(value);
+      st_destroy(tokenizer);
+      return EXIT_FAILURE;
+    }
+    // Destroy the tokenizer; the random string is on the stack, so it is not freed.
+    st_destroy(tokenizer);
+    // Return success status.
+    return EXIT_SUCCESS;
+  }
+  // The run is not one number, or it overflows a double: the extraction
+  // must return NULL.
+  if (run_is_number == 0) {
+    if (value != NULL) {
+      printf("[Failed] random st_extract_double('%s'): expected NULL for the run '%s', got a value.\n", string, expected_run);
       free(value);
       st_destroy(tokenizer);
       return EXIT_FAILURE;
