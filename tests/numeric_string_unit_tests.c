@@ -110,10 +110,8 @@ static int check_ldtos_largest_values() {
  */
 int run_ldtos_unit_tests() {
   // Define long double and expected string values used for testing.
-  long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648,
-    -118.0472176809648};
-  const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648",
-    "-118.0472176809648"};
+  long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648, -118.0472176809648};
+  const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648"};
   // Calculate the number of values to test.
   int num_tests = sizeof(ld_values) / sizeof(ld_values[0]);
   // Show friendly message.
@@ -173,10 +171,8 @@ static int compare_floats(long double a, long double b, long double epsilon) {
  */
 int run_stold_unit_tests() {
   // Define string and expected long double values used for testing.
-  const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648",
-    "-118.0472176809648", "invalid"};
-  long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648,
-    -118.0472176809648, 0.0L};
+  const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648", "invalid"};
+  long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648, -118.0472176809648, 0.0L};
   // Calculate the number of values to test.
   int num_tests = sizeof(string_values) / sizeof(string_values[0]);
   // Show friendly message.
@@ -189,14 +185,12 @@ int run_stold_unit_tests() {
     long double result = stold(string_value);
     if (errno != 0 && i != 5) {
       // Only "invalid" should set errno.
-      printf("[Failed]  stold(\"%s\") failed: expected %.13Lf, got %.13Lf, and errno set to %d.\n", string_value,
-        ld_value, result, errno);
+      printf("[Failed]  stold(\"%s\") failed: expected %.13Lf, got %.13Lf, and errno set to %d.\n", string_value, ld_value, result, errno);
       exit_status = EXIT_FAILURE;
       continue;
     }
     if (i == 5 && errno == 0) {
-      printf("[Failed]  stold(\"%s\") failed: expected %.13Lf, got %.13Lf, and expected errno to be set.\n",
-        string_value, ld_value, result);
+      printf("[Failed]  stold(\"%s\") failed: expected %.13Lf, got %.13Lf, and expected errno to be set.\n", string_value, ld_value, result);
       exit_status = EXIT_FAILURE;
       continue;
     }

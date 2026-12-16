@@ -93,8 +93,7 @@ int run_is_numeric_unit_tests(void) {
   }
   // Print the sweep summary when every value holds.
   if (failed_value_count == 0) {
-    printf("[Passed] is_numeric() returns 1 for the contract's %d characters and 0 for the other %d byte values.\n",
-      (int)NUMERIC_TOKEN_VALUE_COUNT, BYTE_VALUE_COUNT - (int)NUMERIC_TOKEN_VALUE_COUNT);
+    printf("[Passed] is_numeric() returns 1 for the contract's %d characters and 0 for the other %d byte values.\n", (int)NUMERIC_TOKEN_VALUE_COUNT, BYTE_VALUE_COUNT - (int)NUMERIC_TOKEN_VALUE_COUNT);
   }
   printf("\n");
   // Return exit status.

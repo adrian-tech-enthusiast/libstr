@@ -69,8 +69,7 @@ static int check_st_sub_string_allocation_failures(void) {
     malloc_wrapper_reset();
     // The extraction must return NULL: the failed allocation is checked.
     if (failed_sub_string != NULL) {
-      printf("[Failed] st_sub_string allocation check: returned a sub string with its %d-th allocation failing.\n",
-        call_to_fail);
+      printf("[Failed] st_sub_string allocation check: returned a sub string with its %d-th allocation failing.\n", call_to_fail);
       free(failed_sub_string);
       st_destroy(failed_tokenizer);
       return EXIT_FAILURE;
@@ -140,8 +139,7 @@ static int check_st_slice_string_allocation_failures(void) {
     malloc_wrapper_reset();
     // The slice must return NULL: the failed allocation is checked.
     if (failed_slice != NULL) {
-      printf("[Failed] st_slice_string allocation check: returned a slice with its %d-th allocation failing.\n",
-        call_to_fail);
+      printf("[Failed] st_slice_string allocation check: returned a slice with its %d-th allocation failing.\n", call_to_fail);
       free(failed_slice);
       st_destroy(failed_tokenizer);
       return EXIT_FAILURE;
@@ -211,8 +209,7 @@ static int check_st_extract_numbers_allocation_failures(void) {
     malloc_wrapper_reset();
     // The extraction must return NULL: the failed allocation is checked.
     if (failed_numbers != NULL) {
-      printf("[Failed] st_extract_numbers allocation check: returned numbers with its %d-th allocation failing.\n",
-        call_to_fail);
+      printf("[Failed] st_extract_numbers allocation check: returned numbers with its %d-th allocation failing.\n", call_to_fail);
       free(failed_numbers);
       st_destroy(failed_tokenizer);
       return EXIT_FAILURE;
@@ -221,8 +218,7 @@ static int check_st_extract_numbers_allocation_failures(void) {
     st_destroy(failed_tokenizer);
   }
   // Print success message.
-  printf("[Passed] st_extract_numbers returned NULL for each of its %d allocations failing in turn.\n",
-    allocation_count);
+  printf("[Passed] st_extract_numbers returned NULL for each of its %d allocations failing in turn.\n", allocation_count);
   return EXIT_SUCCESS;
 }
 
@@ -285,8 +281,7 @@ static int check_st_extract_double_allocation_failures(void) {
     malloc_wrapper_reset();
     // The extraction must return NULL: the failed allocation is checked.
     if (failed_value != NULL) {
-      printf("[Failed] st_extract_double allocation check: returned a value with its %d-th allocation failing.\n",
-        call_to_fail);
+      printf("[Failed] st_extract_double allocation check: returned a value with its %d-th allocation failing.\n", call_to_fail);
       free(failed_value);
       st_destroy(failed_tokenizer);
       return EXIT_FAILURE;
@@ -295,8 +290,7 @@ static int check_st_extract_double_allocation_failures(void) {
     st_destroy(failed_tokenizer);
   }
   // Print success message.
-  printf("[Passed] st_extract_double returned NULL for each of its %d allocations failing in turn.\n",
-    allocation_count);
+  printf("[Passed] st_extract_double returned NULL for each of its %d allocations failing in turn.\n", allocation_count);
   return EXIT_SUCCESS;
 }
 
@@ -358,8 +352,7 @@ static int check_st_extract_boolean_allocation_failures(void) {
     malloc_wrapper_reset();
     // The extraction must return NULL: the failed allocation is checked.
     if (failed_value != NULL) {
-      printf("[Failed] st_extract_boolean allocation check: returned a value with its %d-th allocation failing.\n",
-        call_to_fail);
+      printf("[Failed] st_extract_boolean allocation check: returned a value with its %d-th allocation failing.\n", call_to_fail);
       free(failed_value);
       st_destroy(failed_tokenizer);
       return EXIT_FAILURE;
@@ -368,8 +361,7 @@ static int check_st_extract_boolean_allocation_failures(void) {
     st_destroy(failed_tokenizer);
   }
   // Print success message.
-  printf("[Passed] st_extract_boolean returned NULL for each of its %d allocations failing in turn.\n",
-    allocation_count);
+  printf("[Passed] st_extract_boolean returned NULL for each of its %d allocations failing in turn.\n", allocation_count);
   return EXIT_SUCCESS;
 }
 
@@ -434,8 +426,7 @@ static int check_st_expand_string_allocation_failures(void) {
     malloc_wrapper_reset();
     // The expansion must return 1: the failed realloc is checked.
     if (failed_status != 1) {
-      printf("[Failed] st_expand_string allocation check: returned %d with its %d-th realloc failing.\n", failed_status,
-        call_to_fail);
+      printf("[Failed] st_expand_string allocation check: returned %d with its %d-th realloc failing.\n", failed_status, call_to_fail);
       // Free the buffer and destroy the instance before returning.
       free(failed_tokenizer->string);
       st_destroy(failed_tokenizer);
@@ -444,8 +435,7 @@ static int check_st_expand_string_allocation_failures(void) {
     // The tokenizer must keep its old buffer: the failed realloc left it
     // untouched.
     if (failed_tokenizer->length != string_size) {
-      printf("[Failed] st_expand_string allocation check: the length changed to %zu with its %d-th realloc failing.\n",
-        failed_tokenizer->length, call_to_fail);
+      printf("[Failed] st_expand_string allocation check: the length changed to %zu with its %d-th realloc failing.\n", failed_tokenizer->length, call_to_fail);
       // Free the buffer and destroy the instance before returning.
       free(failed_tokenizer->string);
       st_destroy(failed_tokenizer);
@@ -457,8 +447,7 @@ static int check_st_expand_string_allocation_failures(void) {
     st_destroy(failed_tokenizer);
   }
   // Print success message.
-  printf("[Passed] st_expand_string returned 1 for each of its %d reallocs failing in turn, and kept its buffer.\n",
-    realloc_count);
+  printf("[Passed] st_expand_string returned 1 for each of its %d reallocs failing in turn, and kept its buffer.\n", realloc_count);
   return EXIT_SUCCESS;
 }
 
@@ -496,8 +485,7 @@ static int check_st_append_string_allocation_failures(void) {
   int realloc_count = malloc_wrapper_realloc_call_count();
   // The successful call must report success and hold the appended string.
   if (append_status != 0 || strcmp(tokenizer->string, append_value) != 0) {
-    printf("[Failed] st_append_string allocation check: the successful call returned %d and holds '%s'.\n",
-      append_status, tokenizer->string);
+    printf("[Failed] st_append_string allocation check: the successful call returned %d and holds '%s'.\n", append_status, tokenizer->string);
     // Free the buffer and destroy the instance before returning.
     free(tokenizer->string);
     st_destroy(tokenizer);
@@ -525,8 +513,7 @@ static int check_st_append_string_allocation_failures(void) {
     malloc_wrapper_reset();
     // The append must return 1: the failed growth is checked.
     if (failed_status != 1) {
-      printf("[Failed] st_append_string allocation check: returned %d with its %d-th realloc failing.\n", failed_status,
-        call_to_fail);
+      printf("[Failed] st_append_string allocation check: returned %d with its %d-th realloc failing.\n", failed_status, call_to_fail);
       // Free the buffer and destroy the instance before returning.
       free(failed_tokenizer->string);
       st_destroy(failed_tokenizer);
@@ -534,8 +521,7 @@ static int check_st_append_string_allocation_failures(void) {
     }
     // The buffer must keep its content and size: the copy never ran.
     if (failed_tokenizer->length != string_size || strcmp(failed_tokenizer->string, "    ") != 0) {
-      printf("[Failed] st_append_string allocation check: the buffer changed with its %d-th realloc failing.\n",
-        call_to_fail);
+      printf("[Failed] st_append_string allocation check: the buffer changed with its %d-th realloc failing.\n", call_to_fail);
       // Free the buffer and destroy the instance before returning.
       free(failed_tokenizer->string);
       st_destroy(failed_tokenizer);
@@ -547,8 +533,7 @@ static int check_st_append_string_allocation_failures(void) {
     st_destroy(failed_tokenizer);
   }
   // Print success message.
-  printf("[Passed] st_append_string returned 1 for each of its %d reallocs failing in turn, and kept the buffer.\n",
-    realloc_count);
+  printf("[Passed] st_append_string returned 1 for each of its %d reallocs failing in turn, and kept the buffer.\n", realloc_count);
   return EXIT_SUCCESS;
 }
 
