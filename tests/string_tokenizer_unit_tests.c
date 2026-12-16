@@ -392,8 +392,7 @@ int run_st_next_token_unit_tests() {
  * @return int
  *   Returns EXIT_SUCCESS if all the checks pass, otherwise EXIT_FAILURE.
  */
-static int check_decoded_value(struct StringTokenizer *tokenizer, const char *snippet,
-                               const char *value, const size_t last_position, const char next_token) {
+static int check_decoded_value(struct StringTokenizer *tokenizer, const char *snippet, const char *value, const size_t last_position, const char next_token) {
   // The value must match at the tokenizer's position.
   int match_status = st_starts_with(tokenizer, value);
   if (match_status != 1) {
