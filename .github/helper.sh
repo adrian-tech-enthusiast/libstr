@@ -55,10 +55,11 @@ clean_directory() {
 
 # Function to build the project.
 #
-# The test app is linked with the malloc wrapper (-Wl,--wrap=malloc) and
-# defines LIBSTR_TEST_MALLOC_WRAPPER, so the allocation failure tests can
-# fail each malloc call in turn and check that every failure path returns
-# NULL (issue #14); see tests/malloc_wrapper.c.
+# The test app is linked with the malloc wrapper (-Wl,--wrap=malloc
+# -Wl,--wrap=realloc) and defines LIBSTR_TEST_MALLOC_WRAPPER, so the
+# allocation failure tests can fail each malloc and realloc call in turn and
+# check that every failure path returns NULL or 0 (issues #14 and #15);
+# see tests/malloc_wrapper.c.
 #
 # Arguments:
 #   $1 - Space-separated list of files to compile.
@@ -85,10 +86,11 @@ build_app() {
   # Go to the build path.
   cd "$build_path" || exit;
 
-  # Compile the given files. The app wraps malloc (-Wl,--wrap=malloc) and
-  # defines LIBSTR_TEST_MALLOC_WRAPPER, so the allocation failure tests can
-  # fail each call in turn (issue #14); see tests/malloc_wrapper.c.
-  gcc -O3 -march="$MARCH" -ffp-contract=off -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_WARNING_FLAGS -DLIBSTR_TEST_MALLOC_WRAPPER -Wl,--wrap=malloc -o "$app_name" $files_to_compile $dependencies;
+  # Compile the given files. The app wraps malloc and realloc
+  # (-Wl,--wrap=malloc -Wl,--wrap=realloc) and defines LIBSTR_TEST_MALLOC_WRAPPER,
+  # so the allocation failure tests can fail each call in turn (issues #14 and
+  # #15); see tests/malloc_wrapper.c.
+  gcc -O3 -march="$MARCH" -ffp-contract=off -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_WARNING_FLAGS -DLIBSTR_TEST_MALLOC_WRAPPER -Wl,--wrap=malloc -Wl,--wrap=realloc -o "$app_name" $files_to_compile $dependencies;
   if [ $? -ne 0 ]; then
     echo "Compile Failed!";
     exit 1;
