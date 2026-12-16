@@ -58,7 +58,7 @@ clean_directory() {
 # The test app is linked with the malloc wrapper (-Wl,--wrap=malloc
 # -Wl,--wrap=realloc) and defines LIBSTR_TEST_MALLOC_WRAPPER, so the
 # allocation failure tests can fail each malloc and realloc call in turn and
-# check that every failure path returns NULL or 0 (issues #14 and #15);
+# check that every failure path returns NULL or 1 (issues #14 and #15);
 # see tests/malloc_wrapper.c.
 #
 # Arguments:
