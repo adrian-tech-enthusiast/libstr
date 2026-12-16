@@ -176,15 +176,13 @@ static int check_stops_at_end(char *string_value, const size_t start_position, c
   st_next_token(tokenizer);
   // The scan must stop on the closing NUL at the end of the string.
   if (tokenizer->position != expected_position) {
-    printf("[Failed] st_next_token(\"%s\") from position %zu failed: expected %zu, got %zu.\n",
-           string_value, start_position, expected_position, tokenizer->position);
+    printf("[Failed] st_next_token(\"%s\") from position %zu failed: expected %zu, got %zu.\n", string_value, start_position, expected_position, tokenizer->position);
     // Destroy the tokenizer; the test string is on the stack, so it is not freed.
     st_destroy(tokenizer);
     return EXIT_FAILURE;
   }
   // Print success message.
-  printf("[Passed] st_next_token(\"%s\") from position %zu stops at position %zu, on the closing NUL.\n",
-         string_value, start_position, expected_position);
+  printf("[Passed] st_next_token(\"%s\") from position %zu stops at position %zu, on the closing NUL.\n", string_value, start_position, expected_position);
   // Destroy the tokenizer; the test string is on the stack, so it is not freed.
   st_destroy(tokenizer);
   // Return success status.
@@ -392,8 +390,7 @@ int run_st_next_token_unit_tests() {
  * @return int
  *   Returns EXIT_SUCCESS if all the checks pass, otherwise EXIT_FAILURE.
  */
-static int check_decoded_value(struct StringTokenizer *tokenizer, const char *snippet,
-                               const char *value, const size_t last_position, const char next_token) {
+static int check_decoded_value(struct StringTokenizer *tokenizer, const char *snippet, const char *value, const size_t last_position, const char next_token) {
   // The value must match at the tokenizer's position.
   int match_status = st_starts_with(tokenizer, value);
   if (match_status != 1) {
@@ -403,12 +400,10 @@ static int check_decoded_value(struct StringTokenizer *tokenizer, const char *sn
   printf("[Passed] st_starts_with(\"%s\") matches in %s.\n", value, snippet);
   // The position must stay on the value's last character.
   if (tokenizer->position != last_position) {
-    printf("[Failed] The position after \"%s\" in %s failed: expected %zu, the value's last character, got %zu.\n",
-           value, snippet, last_position, tokenizer->position);
+    printf("[Failed] The position after \"%s\" in %s failed: expected %zu, the value's last character, got %zu.\n", value, snippet, last_position, tokenizer->position);
     return EXIT_FAILURE;
   }
-  printf("[Passed] The position after \"%s\" in %s stays on the value's last character, index %zu.\n",
-         value, snippet, last_position);
+  printf("[Passed] The position after \"%s\" in %s stays on the value's last character, index %zu.\n", value, snippet, last_position);
   // Step to the next token: the character that follows the value must not be
   // skipped.
   st_next_token(tokenizer);
@@ -636,9 +631,7 @@ int run_st_append_double_unit_tests() {
   // characters; and -0.0625 is exact in few digits, which the fix must not
   // change.
   const double double_values[] = {0.123456789, 0.1, 1.0 / 3.0, -123.4561295663786, 1234567.0, DBL_MAX, 5e-324, -0.0625};
-  const char *expected_texts[] = {"0.123456789", "0.10000000000000001", "0.33333333333333331",
-                                  "-123.45612956637861", "1234567", "1.7976931348623157e+308",
-                                  "4.9406564584124654e-324", "-0.0625"};
+  const char *expected_texts[] = {"0.123456789", "0.10000000000000001", "0.33333333333333331", "-123.45612956637861", "1234567", "1.7976931348623157e+308", "4.9406564584124654e-324", "-0.0625"};
   // Calculate the number of cases to test.
   int num_tests = sizeof(double_values) / sizeof(double_values[0]);
   // Show friendly message.
