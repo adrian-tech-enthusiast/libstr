@@ -649,6 +649,28 @@ int run_st_append_double_unit_tests() {
 }
 
 /**
+ * Check whether a created tokenizer has wrong fields.
+ *
+ * A field is wrong when the instance does not hold the string as given, when
+ * the length is not the string's length, 5 for "hello", or when the position
+ * and the incremental factor are not their start values, 0.
+ *
+ * @param const struct StringTokenizer* tokenizer
+ *   Pointer to the tokenizer instance st_create() returned.
+ * @param const char *string_value
+ *   The string the instance must hold as given.
+ *
+ * @return int
+ *   Returns 1 if a field is wrong, otherwise 0.
+ */
+static int tokenizer_fields_are_wrong(const struct StringTokenizer *tokenizer, const char *string_value) {
+  if (tokenizer->string != string_value || tokenizer->length != 5 || tokenizer->position != 0 || tokenizer->incremental_factor != 0) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_st_create_unit_tests() {
@@ -687,7 +709,7 @@ int run_st_create_unit_tests() {
   if (tokenizer == NULL) {
     printf("[Failed] st_create(\"hello\") failed: the tokenizer could not be created.\n");
     exit_status = EXIT_FAILURE;
-  } else if (tokenizer->string != string_value || tokenizer->length != 5 || tokenizer->position != 0 || tokenizer->incremental_factor != 0) {
+  } else if (tokenizer_fields_are_wrong(tokenizer, string_value) != 0) {
     printf("[Failed] st_create(\"hello\") failed: expected the string as given, length 5, position 0 and incremental factor 0; got length %zu, position %zu and incremental factor %zu.\n", tokenizer->length, tokenizer->position, tokenizer->incremental_factor);
     st_destroy(tokenizer);
     exit_status = EXIT_FAILURE;
@@ -751,6 +773,91 @@ int run_st_destroy_unit_tests() {
 }
 
 /**
+ * Check st_current_token() at one position of one string.
+ *
+ * The check creates a tokenizer over the string, moves the position to the
+ * tested position, reads the current token, and checks it against the
+ * expected character.
+ *
+ * @param char *string_value
+ *   The string under test; a mutable array on the caller's stack, which the
+ *   read only reads.
+ * @param const size_t position
+ *   The position the current token must be read at.
+ * @param const char expected_token
+ *   The character the read must return.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the read holds, otherwise EXIT_FAILURE.
+ */
+static int check_current_token_case(char *string_value, const size_t position, const char expected_token) {
+  // Create the tokenizer over the test string.
+  struct StringTokenizer *tokenizer = st_create(string_value);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_current_token(\"%s\") failed: the tokenizer could not be created.\n", string_value);
+    return EXIT_FAILURE;
+  }
+  // Move the position to the tested position.
+  tokenizer->position = position;
+  // Read the current token.
+  char current_token = st_current_token(tokenizer);
+  if (current_token != expected_token) {
+    printf("[Failed] st_current_token(\"%s\") at position %zu failed: expected code %d, got code %d.\n", string_value, position, (int)expected_token, (int)current_token);
+    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] st_current_token(\"%s\") at position %zu is '%c' (code %d).\n", string_value, position, current_token, (int)current_token);
+  // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check st_current_token() after st_next_token() has stepped once.
+ *
+ * The check creates a tokenizer over the string, steps to the next token,
+ * and checks that the current token is the expected character: the scan
+ * steps over the whitespace, so the space between the letters is skipped,
+ * and a run of spaces is skipped whole.
+ *
+ * @param char *string_value
+ *   The string under test; a mutable array on the caller's stack, which the
+ *   scan only reads.
+ * @param const char expected_token
+ *   The character the scan must stop on.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the token holds, otherwise EXIT_FAILURE.
+ */
+static int check_current_token_after_next_token(char *string_value, const char expected_token) {
+  // Create the tokenizer over the test string.
+  struct StringTokenizer *tokenizer = st_create(string_value);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_current_token after st_next_token: the tokenizer could not be created.\n");
+    return EXIT_FAILURE;
+  }
+  // Step to the next token.
+  st_next_token(tokenizer);
+  // Read the current token.
+  char stepped_token = st_current_token(tokenizer);
+  if (stepped_token != expected_token) {
+    printf("[Failed] st_current_token after st_next_token(\"%s\") failed: expected '%c', got '%c'.\n", string_value, expected_token, stepped_token);
+    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] st_current_token after st_next_token(\"%s\") is '%c'.\n", string_value, expected_token);
+  // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_st_current_token_unit_tests() {
@@ -772,73 +879,23 @@ int run_st_current_token_unit_tests() {
     char *string_value = string_values[i];
     const size_t position = positions[i];
     const char expected_token = expected_tokens[i];
-    // Create the tokenizer over the test string.
-    struct StringTokenizer *tokenizer = st_create(string_value);
-    if (tokenizer == NULL) {
-      printf("[Failed] st_current_token(\"%s\") failed: the tokenizer could not be created.\n", string_value);
+    if (check_current_token_case(string_value, position, expected_token) == EXIT_FAILURE) {
       exit_status = EXIT_FAILURE;
-      continue;
     }
-    // Move the position to the tested position.
-    tokenizer->position = position;
-    // Read the current token.
-    char current_token = st_current_token(tokenizer);
-    if (current_token != expected_token) {
-      printf("[Failed] st_current_token(\"%s\") at position %zu failed: expected code %d, got code %d.\n", string_value, position, (int)expected_token, (int)current_token);
-      st_destroy(tokenizer);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    // Print success message.
-    printf("[Passed] st_current_token(\"%s\") at position %zu is '%c' (code %d).\n", string_value, position, current_token, (int)current_token);
-    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
-    st_destroy(tokenizer);
   }
   // After st_next_token(), the current token is the character the scan
   // stops on: the scan steps over the whitespace at most 32, so the space
   // between the letters is skipped, and the comma of "a,b" would stop the
   // scan where it sits.
   char stepped_string[] = "a b";
-  struct StringTokenizer *stepped_tokenizer = st_create(stepped_string);
-  if (stepped_tokenizer == NULL) {
-    printf("[Failed] st_current_token after st_next_token: the tokenizer could not be created.\n");
+  if (check_current_token_after_next_token(stepped_string, 'b') == EXIT_FAILURE) {
     exit_status = EXIT_FAILURE;
-  } else {
-    // Step to the next token.
-    st_next_token(stepped_tokenizer);
-    char stepped_token = st_current_token(stepped_tokenizer);
-    if (stepped_token != 'b') {
-      printf("[Failed] st_current_token after st_next_token(\"a b\") failed: expected 'b', got '%c'.\n", stepped_token);
-      st_destroy(stepped_tokenizer);
-      exit_status = EXIT_FAILURE;
-    } else {
-      // Print success message.
-      printf("[Passed] st_current_token after st_next_token(\"a b\") is 'b'.\n");
-      // Destroy the tokenizer; the test string is on the stack, so it is not freed.
-      st_destroy(stepped_tokenizer);
-    }
   }
   // A string of two spaces and a letter: the scan skips both spaces and
   // stops on the letter.
   char spaces_string[] = "  x";
-  struct StringTokenizer *spaces_tokenizer = st_create(spaces_string);
-  if (spaces_tokenizer == NULL) {
-    printf("[Failed] st_current_token after st_next_token over spaces: the tokenizer could not be created.\n");
+  if (check_current_token_after_next_token(spaces_string, 'x') == EXIT_FAILURE) {
     exit_status = EXIT_FAILURE;
-  } else {
-    // Step to the next token.
-    st_next_token(spaces_tokenizer);
-    char spaces_token = st_current_token(spaces_tokenizer);
-    if (spaces_token != 'x') {
-      printf("[Failed] st_current_token after st_next_token(\"  x\") failed: expected 'x', got '%c'.\n", spaces_token);
-      st_destroy(spaces_tokenizer);
-      exit_status = EXIT_FAILURE;
-    } else {
-      // Print success message.
-      printf("[Passed] st_current_token after st_next_token(\"  x\") is 'x'.\n");
-      // Destroy the tokenizer; the test string is on the stack, so it is not freed.
-      st_destroy(spaces_tokenizer);
-    }
   }
   printf("\n");
   // Return exit status.
@@ -928,6 +985,77 @@ int run_st_sub_string_unit_tests() {
 }
 
 /**
+ * Check st_slice_string() for one case of the test table.
+ *
+ * The check creates a tokenizer over the string, moves the position to the
+ * tested start position, extracts the slice, and checks the slice and the
+ * position against the expected values: a NULL expectation must return NULL
+ * with the position unmoved, and a value expectation must return the value
+ * with the position at its expected end.
+ *
+ * @param char *string_value
+ *   The string under test; a mutable array on the caller's stack, which the
+ *   slice only reads.
+ * @param const size_t start_position
+ *   The position the slice starts from.
+ * @param const int length
+ *   The requested slice length.
+ * @param const char *expected_value
+ *   The slice text the extraction must return, or NULL when it must return
+ *   NULL.
+ * @param const size_t expected_position
+ *   The position the extraction must leave, for a value expectation.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the slice holds, otherwise EXIT_FAILURE.
+ */
+static int check_slice_string_case(char *string_value, const size_t start_position, const int length, const char *expected_value, const size_t expected_position) {
+  // Create the tokenizer over the test string.
+  struct StringTokenizer *tokenizer = st_create(string_value);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_slice_string(\"%s\", %d) failed: the tokenizer could not be created.\n", string_value, length);
+    return EXIT_FAILURE;
+  }
+  // Move the position to the tested start position.
+  tokenizer->position = start_position;
+  // Extract the slice.
+  char *slice = st_slice_string(tokenizer, length);
+  // Check the slice against the expected value.
+  if (expected_value == NULL) {
+    // The slice must return NULL, and the position must not move.
+    if (slice != NULL || tokenizer->position != start_position) {
+      printf("[Failed] st_slice_string(\"%s\", %d) from %zu failed: expected NULL and position %zu, got '%s' and position %zu.\n", string_value, length, start_position, start_position, (slice != NULL) ? slice : "NULL", tokenizer->position);
+      if (slice != NULL) {
+        free(slice);
+      }
+      st_destroy(tokenizer);
+      return EXIT_FAILURE;
+    }
+    // Print success message.
+    printf("[Passed] st_slice_string(\"%s\", %d) from %zu is NULL, position %zu.\n", string_value, length, start_position, start_position);
+    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+    st_destroy(tokenizer);
+    return EXIT_SUCCESS;
+  }
+  if (slice == NULL || strcmp(slice, expected_value) != 0 || tokenizer->position != expected_position) {
+    printf("[Failed] st_slice_string(\"%s\", %d) from %zu failed: expected '%s' at position %zu, got '%s' at position %zu.\n", string_value, length, start_position, expected_value, expected_position, (slice != NULL) ? slice : "NULL", tokenizer->position);
+    if (slice != NULL) {
+      free(slice);
+    }
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] st_slice_string(\"%s\", %d) from %zu is '%s', position %zu.\n", string_value, length, start_position, slice, tokenizer->position);
+  // Free the extracted slice; the caller owns it.
+  free(slice);
+  // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_st_slice_string_unit_tests() {
@@ -962,50 +1090,9 @@ int run_st_slice_string_unit_tests() {
     const int length = lengths[i];
     const char *expected_value = expected_values[i];
     const size_t expected_position = expected_positions[i];
-    // Create the tokenizer over the test string.
-    struct StringTokenizer *tokenizer = st_create(string_value);
-    if (tokenizer == NULL) {
-      printf("[Failed] st_slice_string(\"%s\", %d) failed: the tokenizer could not be created.\n", string_value, length);
+    if (check_slice_string_case(string_value, start_position, length, expected_value, expected_position) == EXIT_FAILURE) {
       exit_status = EXIT_FAILURE;
-      continue;
     }
-    // Move the position to the tested start position.
-    tokenizer->position = start_position;
-    // Extract the slice.
-    char *slice = st_slice_string(tokenizer, length);
-    // Check the slice against the expected value.
-    if (expected_value == NULL) {
-      // The slice must return NULL, and the position must not move.
-      if (slice != NULL || tokenizer->position != start_position) {
-        printf("[Failed] st_slice_string(\"%s\", %d) from %zu failed: expected NULL and position %zu, got '%s' and position %zu.\n", string_value, length, start_position, start_position, (slice != NULL) ? slice : "NULL", tokenizer->position);
-        if (slice != NULL) {
-          free(slice);
-        }
-        st_destroy(tokenizer);
-        exit_status = EXIT_FAILURE;
-        continue;
-      }
-      // Print success message.
-      printf("[Passed] st_slice_string(\"%s\", %d) from %zu is NULL, position %zu.\n", string_value, length, start_position, start_position);
-      // Destroy the tokenizer; the test string is on the stack, so it is not freed.
-      st_destroy(tokenizer);
-      continue;
-    }
-    if (slice == NULL || strcmp(slice, expected_value) != 0 || tokenizer->position != expected_position) {
-      printf("[Failed] st_slice_string(\"%s\", %d) from %zu failed: expected '%s' at position %zu, got '%s' at position %zu.\n", string_value, length, start_position, expected_value, expected_position, (slice != NULL) ? slice : "NULL", tokenizer->position);
-      if (slice != NULL) {
-        free(slice);
-      }
-      st_destroy(tokenizer);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    // Print success message.
-    printf("[Passed] st_slice_string(\"%s\", %d) from %zu is '%s', position %zu.\n", string_value, length, start_position, slice, tokenizer->position);
-    // Free the extracted slice; the caller owns it.
-    free(slice);
-    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
-    st_destroy(tokenizer);
   }
   printf("\n");
   // Return exit status.
@@ -1103,6 +1190,80 @@ int run_st_extract_double_unit_tests() {
 }
 
 /**
+ * Check st_extract_boolean() for one case of the test table.
+ *
+ * The check creates a tokenizer over the string, extracts the boolean value
+ * with the needle and the int value, and checks the extraction against the
+ * expected match: a case that must not match returns NULL with the position
+ * unmoved, and a case that must match returns the int value at the expected
+ * position.
+ *
+ * @param char *string_value
+ *   The string under test; a mutable array on the caller's stack, which the
+ *   extraction only reads.
+ * @param const char *needle
+ *   The string the extraction must match.
+ * @param const int int_value
+ *   The int value the extraction must return on a match.
+ * @param const int match_flag
+ *   Whether the case must match: 1 returns the value, 0 returns NULL.
+ * @param const int expected_value
+ *   The value the extraction must return on a match.
+ * @param const size_t expected_position
+ *   The position the extraction must leave on a match.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the extraction holds, otherwise EXIT_FAILURE.
+ */
+static int check_extract_boolean_case(char *string_value, const char *needle, const int int_value, const int match_flag, const int expected_value, const size_t expected_position) {
+  // Create the tokenizer over the test string.
+  struct StringTokenizer *tokenizer = st_create(string_value);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_extract_boolean(\"%s\", \"%s\") failed: the tokenizer could not be created.\n", string_value, needle);
+    return EXIT_FAILURE;
+  }
+  // Extract the boolean value.
+  int *value = st_extract_boolean(tokenizer, needle, int_value);
+  // Check the extraction against the expected match.
+  if (match_flag == 0) {
+    // No match: the extraction must return NULL, and the position must
+    // not move.
+    if (value != NULL || tokenizer->position != 0) {
+      printf("[Failed] st_extract_boolean(\"%s\", \"%s\") failed: expected NULL and position 0, got position %zu.\n", string_value, needle, tokenizer->position);
+      if (value != NULL) {
+        free(value);
+      }
+      st_destroy(tokenizer);
+      return EXIT_FAILURE;
+    }
+    // Print success message.
+    printf("[Passed] st_extract_boolean(\"%s\", \"%s\") is NULL, position 0.\n", string_value, needle);
+    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+    st_destroy(tokenizer);
+    return EXIT_SUCCESS;
+  }
+  if (value == NULL) {
+    printf("[Failed] st_extract_boolean(\"%s\", \"%s\") failed: expected %d at position %zu, got NULL.\n", string_value, needle, expected_value, expected_position);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  if (*value != expected_value || tokenizer->position != expected_position) {
+    printf("[Failed] st_extract_boolean(\"%s\", \"%s\") failed: expected %d at position %zu, got %d at position %zu.\n", string_value, needle, expected_value, expected_position, *value, tokenizer->position);
+    free(value);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] st_extract_boolean(\"%s\", \"%s\") is %d, position %zu.\n", string_value, needle, *value, tokenizer->position);
+  // Free the extracted value; the caller owns it.
+  free(value);
+  // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_st_extract_boolean_unit_tests() {
@@ -1137,53 +1298,9 @@ int run_st_extract_boolean_unit_tests() {
     const int match_flag = match_flags[i];
     const int expected_value = expected_values[i];
     const size_t expected_position = expected_positions[i];
-    // Create the tokenizer over the test string.
-    struct StringTokenizer *tokenizer = st_create(string_value);
-    if (tokenizer == NULL) {
-      printf("[Failed] st_extract_boolean(\"%s\", \"%s\") failed: the tokenizer could not be created.\n", string_value, needle);
+    if (check_extract_boolean_case(string_value, needle, int_value, match_flag, expected_value, expected_position) == EXIT_FAILURE) {
       exit_status = EXIT_FAILURE;
-      continue;
     }
-    // Extract the boolean value.
-    int *value = st_extract_boolean(tokenizer, needle, int_value);
-    // Check the extraction against the expected match.
-    if (match_flag == 0) {
-      // No match: the extraction must return NULL, and the position must
-      // not move.
-      if (value != NULL || tokenizer->position != 0) {
-        printf("[Failed] st_extract_boolean(\"%s\", \"%s\") failed: expected NULL and position 0, got position %zu.\n", string_value, needle, tokenizer->position);
-        if (value != NULL) {
-          free(value);
-        }
-        st_destroy(tokenizer);
-        exit_status = EXIT_FAILURE;
-        continue;
-      }
-      // Print success message.
-      printf("[Passed] st_extract_boolean(\"%s\", \"%s\") is NULL, position 0.\n", string_value, needle);
-      // Destroy the tokenizer; the test string is on the stack, so it is not freed.
-      st_destroy(tokenizer);
-      continue;
-    }
-    if (value == NULL) {
-      printf("[Failed] st_extract_boolean(\"%s\", \"%s\") failed: expected %d at position %zu, got NULL.\n", string_value, needle, expected_value, expected_position);
-      st_destroy(tokenizer);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    if (*value != expected_value || tokenizer->position != expected_position) {
-      printf("[Failed] st_extract_boolean(\"%s\", \"%s\") failed: expected %d at position %zu, got %d at position %zu.\n", string_value, needle, expected_value, expected_position, *value, tokenizer->position);
-      free(value);
-      st_destroy(tokenizer);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    // Print success message.
-    printf("[Passed] st_extract_boolean(\"%s\", \"%s\") is %d, position %zu.\n", string_value, needle, *value, tokenizer->position);
-    // Free the extracted value; the caller owns it.
-    free(value);
-    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
-    st_destroy(tokenizer);
   }
   printf("\n");
   // Return exit status.
