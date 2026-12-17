@@ -820,8 +820,9 @@ static int check_current_token_case(char *string_value, const size_t position, c
  *
  * The check creates a tokenizer over the string, steps to the next token,
  * and checks that the current token is the expected character: the scan
- * steps over the whitespace, so the space between the letters is skipped,
- * and a run of spaces is skipped whole.
+ * steps over the whitespace, the characters at most 32, so the space
+ * between the letters is skipped and a run of spaces is skipped whole,
+ * while the comma of "a,b" would stop the scan where it sits.
  *
  * @param char *string_value
  *   The string under test; a mutable array on the caller's stack, which the
@@ -836,7 +837,7 @@ static int check_current_token_after_next_token(char *string_value, const char e
   // Create the tokenizer over the test string.
   struct StringTokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
-    printf("[Failed] st_current_token after st_next_token: the tokenizer could not be created.\n");
+    printf("[Failed] st_current_token after st_next_token(\"%s\"): the tokenizer could not be created.\n", string_value);
     return EXIT_FAILURE;
   }
   // Step to the next token.
