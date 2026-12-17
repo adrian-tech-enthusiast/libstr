@@ -1904,6 +1904,32 @@ static int check_random_sub_string(char *string) {
 }
 
 /**
+ * Check whether an extracted slice holds the expected result.
+ *
+ * The slice holds the expected result when it is not NULL, its length is the
+ * requested one, its characters are the string's first characters, and the
+ * position moved to the slice's end.
+ *
+ * @param const char *slice
+ *   The slice the extraction returned.
+ * @param const char *string
+ *   The random string the slice was cut from.
+ * @param const size_t slice_length
+ *   The requested slice length.
+ * @param const struct StringTokenizer* tokenizer
+ *   Pointer to the tokenizer instance the slice moved the position on.
+ *
+ * @return int
+ *   Returns 1 if the slice holds the expected result, otherwise 0.
+ */
+static int slice_holds_expected_result(const char *slice, const char *string, const size_t slice_length, const struct StringTokenizer *tokenizer) {
+  if (slice != NULL && strlen(slice) == slice_length && strncmp(slice, string, slice_length) == 0 && tokenizer->position == slice_length) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
  * Walk a random string through st_slice_string() with a random length.
  *
  * The slice must return the string's first characters and no more, and the
@@ -1947,8 +1973,8 @@ static int check_random_slice(char *string) {
     return EXIT_SUCCESS;
   }
   // The slice must be the string's first characters and no more, and the
-  // position must move to the slice's end.
-  if (slice == NULL || strlen(slice) != slice_length || strncmp(slice, string, slice_length) != 0 || tokenizer->position != slice_length) {
+  // position must move to the slice's end: the predicate names the check.
+  if (slice_holds_expected_result(slice, string, slice_length, tokenizer) == 0) {
     printf("[Failed] random st_slice_string('%s', %zu): expected the first %zu characters at position %zu, got '%s' at position %zu.\n", string, slice_length, slice_length, slice_length, (slice != NULL) ? slice : "NULL", tokenizer->position);
     if (slice != NULL) {
       free(slice);
@@ -2034,6 +2060,35 @@ static int check_random_extract_numbers(char *string) {
 }
 
 /**
+ * Check whether an expected run is one number that fits a double.
+ *
+ * The run is one number when the conversion's end pointer reaches the run's
+ * closing NUL. A result that overflows a double sets ERANGE with HUGE_VAL or
+ * -HUGE_VAL, and then the run is not one number that fits; a value that
+ * underflows toward 0 stays accepted, as the conversion returns it.
+ *
+ * @param const char *end
+ *   The end pointer strtod() set, on the first character after the number.
+ * @param const char *expected_run
+ *   The expected numeric run the conversion read.
+ * @param const size_t run_length
+ *   The length of the expected run.
+ * @param const double expected_value
+ *   The value the conversion returned.
+ * @param const int errno_value
+ *   The errno the conversion set.
+ *
+ * @return int
+ *   Returns 1 if the run is one number that fits a double, otherwise 0.
+ */
+static int expected_run_is_one_number(const char *end, const char *expected_run, const size_t run_length, const double expected_value, const int errno_value) {
+  if (end == expected_run + run_length && !(errno_value == ERANGE && (expected_value == HUGE_VAL || expected_value == -HUGE_VAL))) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
  * Walk a random string through st_extract_double().
  *
  * The extraction must return the value of the run of numeric characters at
@@ -2071,7 +2126,7 @@ static int check_random_extract_double(char *string) {
   char *end = NULL;
   errno = 0;
   double expected_value = strtod(expected_run, &end);
-  int run_is_number = (end == expected_run + run_length) && !(errno == ERANGE && (expected_value == HUGE_VAL || expected_value == -HUGE_VAL));
+  int run_is_number = expected_run_is_one_number(end, expected_run, run_length, expected_value, errno);
   // Create the tokenizer over the random string.
   struct StringTokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
@@ -2232,7 +2287,7 @@ static int check_random_append(char *string) {
   }
   // Append the random string.
   int append_status = st_append_string(tokenizer, string);
-  if (append_status != 0 || strcmp(tokenizer->string, string) != 0 || tokenizer->position != length || tokenizer->string[length] != '\0') {
+  if (append_holds_expected_result(tokenizer, append_status, string, length) == 0) {
     printf("[Failed] random st_append_string('%s'): expected 0, '%s' at position %zu, got %d, '%s' at position %zu.\n", string, string, length, append_status, tokenizer->string, tokenizer->position);
     // Free the buffer and destroy the instance before returning.
     free(tokenizer->string);
@@ -2248,6 +2303,93 @@ static int check_random_append(char *string) {
 }
 
 /**
+ * Fill a buffer with a random string and return its length.
+ *
+ * The string is a random length of random printable characters, closed with
+ * the NUL.
+ *
+ * @param char *string
+ *   The buffer to fill; it holds at least RANDOM_STRING_MAX_LENGTH + 1
+ *   characters.
+ *
+ * @return size_t
+ *   The length of the random string.
+ */
+static size_t fill_random_string(char *string) {
+  // A random length, up to the maximum string length.
+  size_t length = next_random_below(RANDOM_STRING_MAX_LENGTH + 1);
+  // Fill the buffer with random printable characters.
+  for (size_t i = 0; i < length; i++) {
+    string[i] = next_random_character();
+  }
+  // Close the string with the NUL.
+  string[length] = '\0';
+  // Return the length.
+  return length;
+}
+
+/**
+ * Walk one random string through the tokenizer checks.
+ *
+ * The empty string must make st_create() fail cleanly, because there is
+ * nothing to tokenize; any other string is walked through every random
+ * check, and a failed check does not hide the ones after it.
+ *
+ * @param char *string
+ *   The random string, a mutable array on the caller's stack.
+ * @param const size_t length
+ *   The length of the random string.
+ * @param const int case_index
+ *   The index of the case, printed with a failure.
+ *
+ * @return int
+ *   Returns EXIT_FAILURE if the case failed, otherwise EXIT_SUCCESS.
+ */
+static int check_random_case(char *string, const size_t length, const int case_index) {
+  // The empty string: st_create() must fail cleanly, because there is
+  // nothing to tokenize; the walk below needs at least one character.
+  if (length == 0) {
+    struct StringTokenizer *tokenizer = st_create(string);
+    if (tokenizer != NULL) {
+      printf("[Failed] random case %d: st_create(\"\") returned an instance.\n", case_index);
+      st_destroy(tokenizer);
+      return EXIT_FAILURE;
+    }
+    return EXIT_SUCCESS;
+  }
+  // Walk the string through every random check; a failed check does not
+  // hide the ones after it.
+  int case_failed = 0;
+  if (check_random_token_walk(string) == EXIT_FAILURE) {
+    case_failed = 1;
+  }
+  if (check_random_sub_string(string) == EXIT_FAILURE) {
+    case_failed = 1;
+  }
+  if (check_random_slice(string) == EXIT_FAILURE) {
+    case_failed = 1;
+  }
+  if (check_random_extract_numbers(string) == EXIT_FAILURE) {
+    case_failed = 1;
+  }
+  if (check_random_extract_double(string) == EXIT_FAILURE) {
+    case_failed = 1;
+  }
+  if (check_random_match(string) == EXIT_FAILURE) {
+    case_failed = 1;
+  }
+  if (check_random_append(string) == EXIT_FAILURE) {
+    case_failed = 1;
+  }
+  // Report the failed case with the string that failed it.
+  if (case_failed != 0) {
+    printf("[Failed] random case %d ('%s') failed.\n", case_index, string);
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_tokenizer_random_input_unit_tests() {
@@ -2258,52 +2400,10 @@ int run_tokenizer_random_input_unit_tests() {
   int failed_cases = 0;
   // Walk the random strings through the tokenizer functions.
   for (int case_index = 0; case_index < RANDOM_STRING_COUNT; case_index++) {
-    // Generate the random string: a random length of random printable
-    // characters, closed with the NUL.
-    size_t length = next_random_below(RANDOM_STRING_MAX_LENGTH + 1);
+    // Generate the random string and walk it through the checks.
     char string[RANDOM_STRING_MAX_LENGTH + 1];
-    for (size_t i = 0; i < length; i++) {
-      string[i] = next_random_character();
-    }
-    string[length] = '\0';
-    // The empty string: st_create() must fail cleanly, because there is
-    // nothing to tokenize; the walk below needs at least one character.
-    if (length == 0) {
-      struct StringTokenizer *tokenizer = st_create(string);
-      if (tokenizer != NULL) {
-        printf("[Failed] random case %d: st_create(\"\") returned an instance.\n", case_index);
-        st_destroy(tokenizer);
-        failed_cases++;
-      }
-      continue;
-    }
-    // Walk the string through every random check; a failed check does not
-    // hide the ones after it.
-    int case_failed = 0;
-    if (check_random_token_walk(string) == EXIT_FAILURE) {
-      case_failed = 1;
-    }
-    if (check_random_sub_string(string) == EXIT_FAILURE) {
-      case_failed = 1;
-    }
-    if (check_random_slice(string) == EXIT_FAILURE) {
-      case_failed = 1;
-    }
-    if (check_random_extract_numbers(string) == EXIT_FAILURE) {
-      case_failed = 1;
-    }
-    if (check_random_extract_double(string) == EXIT_FAILURE) {
-      case_failed = 1;
-    }
-    if (check_random_match(string) == EXIT_FAILURE) {
-      case_failed = 1;
-    }
-    if (check_random_append(string) == EXIT_FAILURE) {
-      case_failed = 1;
-    }
-    // Report the failed case with the string that failed it.
-    if (case_failed != 0) {
-      printf("[Failed] random case %d ('%s') failed.\n", case_index, string);
+    size_t length = fill_random_string(string);
+    if (check_random_case(string, length, case_index) == EXIT_FAILURE) {
       failed_cases++;
     }
   }
