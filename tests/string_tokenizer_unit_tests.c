@@ -1423,6 +1423,121 @@ int run_st_expand_string_unit_tests() {
 }
 
 /**
+ * Check whether an append holds the expected result.
+ *
+ * The append holds the expected result when it reported success, the buffer
+ * holds the expected content, the position is the expected one, and the
+ * buffer is closed with the NUL at that position.
+ *
+ * @param const struct StringTokenizer* tokenizer
+ *   Pointer to the tokenizer instance whose buffer holds the appended text.
+ * @param const int append_status
+ *   The status the append call reported.
+ * @param const char *expected_content
+ *   The buffer content the append must leave.
+ * @param const size_t expected_position
+ *   The position the append must leave, where the buffer's closing NUL sits.
+ *
+ * @return int
+ *   Returns 1 if the append holds the expected result, otherwise 0.
+ */
+static int append_holds_expected_result(const struct StringTokenizer *tokenizer, const int append_status, const char *expected_content, const size_t expected_position) {
+  if (append_status == 0 && strcmp(tokenizer->string, expected_content) == 0 && tokenizer->position == expected_position && tokenizer->string[expected_position] == '\0') {
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Check st_append_string() for one case of the test table.
+ *
+ * The check creates a tokenizer over an empty buffer of the tested size,
+ * appends the string, and checks the append with append_holds_expected_result().
+ *
+ * @param const size_t buffer_size
+ *   The size of the empty buffer to append into.
+ * @param const char *string_value
+ *   The string to append.
+ * @param const char *expected_content
+ *   The buffer content the append must leave.
+ * @param const size_t expected_position
+ *   The position the append must leave.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the append holds, otherwise EXIT_FAILURE.
+ */
+static int check_append_string_case(const size_t buffer_size, const char *string_value, const char *expected_content, const size_t expected_position) {
+  // Create the tokenizer over an empty buffer of the test size.
+  struct StringTokenizer *tokenizer = st_create_empty(buffer_size);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_append_string(\"%s\") failed: the tokenizer could not be created.\n", string_value);
+    return EXIT_FAILURE;
+  }
+  // Append the string.
+  int append_status = st_append_string(tokenizer, string_value);
+  if (append_holds_expected_result(tokenizer, append_status, expected_content, expected_position) == 0) {
+    printf("[Failed] st_append_string(\"%s\") failed: expected 0, '%s' at position %zu, got %d, '%s' at position %zu.\n", string_value, expected_content, expected_position, append_status, tokenizer->string, tokenizer->position);
+    // Free the buffer and destroy the instance before the next case.
+    free(tokenizer->string);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] st_append_string(\"%s\") is '%s', position %zu.\n", string_value, tokenizer->string, tokenizer->position);
+  // Free the buffer and destroy the instance: the caller owns the buffer,
+  // and st_destroy() frees the instance only.
+  free(tokenizer->string);
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check a sequence of appends on one tokenizer.
+ *
+ * The buffer grows twice, and every append keeps the text appended before
+ * it: the three appends leave "abcdefghij" at position 10.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the sequence holds, otherwise EXIT_FAILURE.
+ */
+static int check_append_string_sequence() {
+  // Create the tokenizer over an empty buffer of size 4.
+  struct StringTokenizer *tokenizer = st_create_empty(4);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_append_string sequence: the tokenizer could not be created.\n");
+    return EXIT_FAILURE;
+  }
+  // The first append fits the buffer of size 4.
+  int append_status = st_append_string(tokenizer, "abc");
+  if (append_status == 0) {
+    append_status = st_append_string(tokenizer, "de");
+  }
+  if (append_status == 0) {
+    // The second append grows the buffer: 3 + 2 < 4 does not hold, and the
+    // new length is 4 + max(2, 4) = 8. The third grows it again: 5 + 5 < 8
+    // does not hold, and the new length is 8 + max(5, 4) = 13.
+    append_status = st_append_string(tokenizer, "fghij");
+  }
+  if (append_holds_expected_result(tokenizer, append_status, "abcdefghij", 10) == 0) {
+    printf("[Failed] st_append_string sequence failed: expected 0, 'abcdefghij' at position 10, got %d, '%s' at position %zu.\n", append_status, tokenizer->string, tokenizer->position);
+    // Free the buffer and destroy the instance: the caller owns the buffer,
+    // and st_destroy() frees the instance only.
+    free(tokenizer->string);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] The sequence of appends is 'abcdefghij', position 10.\n");
+  // Free the buffer and destroy the instance: the caller owns the buffer,
+  // and st_destroy() frees the instance only.
+  free(tokenizer->string);
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
  * {@inheritdoc}
  */
 int run_st_append_string_unit_tests() {
@@ -1449,66 +1564,98 @@ int run_st_append_string_unit_tests() {
     char *string_value = string_values[i];
     const char *expected_content = expected_contents[i];
     const size_t expected_position = expected_positions[i];
-    // Create the tokenizer over an empty buffer of the test size.
-    struct StringTokenizer *tokenizer = st_create_empty(buffer_size);
-    if (tokenizer == NULL) {
-      printf("[Failed] st_append_string(\"%s\") failed: the tokenizer could not be created.\n", string_value);
+    if (check_append_string_case(buffer_size, string_value, expected_content, expected_position) == EXIT_FAILURE) {
       exit_status = EXIT_FAILURE;
-      continue;
     }
-    // Append the string.
-    int append_status = st_append_string(tokenizer, string_value);
-    if (append_status != 0 || strcmp(tokenizer->string, expected_content) != 0 || tokenizer->position != expected_position || tokenizer->string[tokenizer->position] != '\0') {
-      printf("[Failed] st_append_string(\"%s\") failed: expected 0, '%s' at position %zu, got %d, '%s' at position %zu.\n", string_value, expected_content, expected_position, append_status, tokenizer->string, tokenizer->position);
-      // Free the buffer and destroy the instance before the next case.
-      free(tokenizer->string);
-      st_destroy(tokenizer);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    // Print success message.
-    printf("[Passed] st_append_string(\"%s\") is '%s', position %zu.\n", string_value, tokenizer->string, tokenizer->position);
-    // Free the buffer and destroy the instance: the caller owns the buffer,
-    // and st_destroy() frees the instance only.
-    free(tokenizer->string);
-    st_destroy(tokenizer);
   }
   // A sequence of appends on one tokenizer: the buffer grows twice, and
   // every append keeps the text appended before it.
-  int sequence_status = EXIT_SUCCESS;
+  if (check_append_string_sequence() == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
+  printf("\n");
+  // Return exit status.
+  return exit_status;
+}
+
+/**
+ * Check st_append_quoted_string() for one case of the test table.
+ *
+ * The check creates a tokenizer over an empty buffer of the tested size,
+ * appends the quoted string, and checks the append with
+ * append_holds_expected_result().
+ *
+ * @param const size_t buffer_size
+ *   The size of the empty buffer to append into.
+ * @param const char *string_value
+ *   The string to append.
+ * @param const char *expected_content
+ *   The buffer content the append must leave.
+ * @param const size_t expected_position
+ *   The position the append must leave.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the append holds, otherwise EXIT_FAILURE.
+ */
+static int check_append_quoted_string_case(const size_t buffer_size, const char *string_value, const char *expected_content, const size_t expected_position) {
+  // Create the tokenizer over an empty buffer of the test size.
+  struct StringTokenizer *tokenizer = st_create_empty(buffer_size);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_append_quoted_string(\"%s\") failed: the tokenizer could not be created.\n", string_value);
+    return EXIT_FAILURE;
+  }
+  // Append the quoted string.
+  int append_status = st_append_quoted_string(tokenizer, string_value);
+  if (append_holds_expected_result(tokenizer, append_status, expected_content, expected_position) == 0) {
+    printf("[Failed] st_append_quoted_string(\"%s\") failed: expected 0, '%s' at position %zu, got %d, '%s' at position %zu.\n", string_value, expected_content, expected_position, append_status, tokenizer->string, tokenizer->position);
+    // Free the buffer and destroy the instance before the next case.
+    free(tokenizer->string);
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] st_append_quoted_string(\"%s\") is '%s', position %zu.\n", string_value, tokenizer->string, tokenizer->position);
+  // Free the buffer and destroy the instance: the caller owns the buffer,
+  // and st_destroy() frees the instance only.
+  free(tokenizer->string);
+  st_destroy(tokenizer);
+  // Return success status.
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Check st_append_quoted_string() when the quoted string is longer than
+ * the buffer.
+ *
+ * The growth adds max(5, 4) = 5 to the length of 4, so the length becomes
+ * 9, and the quotes append in full.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if the growth holds, otherwise EXIT_FAILURE.
+ */
+static int check_append_quoted_string_growth() {
+  // Create the tokenizer over an empty buffer of size 4.
   struct StringTokenizer *tokenizer = st_create_empty(4);
   if (tokenizer == NULL) {
-    printf("[Failed] st_append_string sequence: the tokenizer could not be created.\n");
-    sequence_status = EXIT_FAILURE;
-  } else {
-    // The first append fits the buffer of size 4.
-    int append_status = st_append_string(tokenizer, "abc");
-    if (append_status == 0) {
-      append_status = st_append_string(tokenizer, "de");
-    }
-    if (append_status == 0) {
-      // The second append grows the buffer: 3 + 2 < 4 does not hold, and the
-      // new length is 4 + max(2, 4) = 8. The third grows it again: 5 + 5 < 8
-      // does not hold, and the new length is 8 + max(5, 4) = 13.
-      append_status = st_append_string(tokenizer, "fghij");
-    }
-    if (append_status != 0 || strcmp(tokenizer->string, "abcdefghij") != 0 || tokenizer->position != 10 || tokenizer->string[10] != '\0') {
-      printf("[Failed] st_append_string sequence failed: expected 0, 'abcdefghij' at position 10, got %d, '%s' at position %zu.\n", append_status, tokenizer->string, tokenizer->position);
-      sequence_status = EXIT_FAILURE;
-    } else {
-      // Print success message.
-      printf("[Passed] The sequence of appends is 'abcdefghij', position 10.\n");
-    }
+    printf("[Failed] st_append_quoted_string growth: the tokenizer could not be created.\n");
+    return EXIT_FAILURE;
+  }
+  // Append the quoted string.
+  int append_status = st_append_quoted_string(tokenizer, "hello");
+  if (append_holds_expected_result(tokenizer, append_status, "\"hello\"", 7) == 0) {
+    printf("[Failed] st_append_quoted_string growth failed: expected 0, '\"hello\"' at position 7, got %d, '%s' at position %zu.\n", append_status, tokenizer->string, tokenizer->position);
     // Free the buffer and destroy the instance: the caller owns the buffer,
     // and st_destroy() frees the instance only.
     free(tokenizer->string);
     st_destroy(tokenizer);
-  }
-  printf("\n");
-  // Return exit status: the table's and the sequence's.
-  if (exit_status == EXIT_FAILURE || sequence_status == EXIT_FAILURE) {
     return EXIT_FAILURE;
   }
+  // Print success message.
+  printf("[Passed] The quoted string longer than the buffer is '\"hello\"', position 7.\n");
+  // Free the buffer and destroy the instance: the caller owns the buffer,
+  // and st_destroy() frees the instance only.
+  free(tokenizer->string);
+  st_destroy(tokenizer);
   // Return success status.
   return EXIT_SUCCESS;
 }
@@ -1537,59 +1684,19 @@ int run_st_append_quoted_string_unit_tests() {
     char *string_value = string_values[i];
     const char *expected_content = expected_contents[i];
     const size_t expected_position = expected_positions[i];
-    // Create the tokenizer over an empty buffer of the test size.
-    struct StringTokenizer *tokenizer = st_create_empty(buffer_size);
-    if (tokenizer == NULL) {
-      printf("[Failed] st_append_quoted_string(\"%s\") failed: the tokenizer could not be created.\n", string_value);
+    if (check_append_quoted_string_case(buffer_size, string_value, expected_content, expected_position) == EXIT_FAILURE) {
       exit_status = EXIT_FAILURE;
-      continue;
     }
-    // Append the quoted string.
-    int append_status = st_append_quoted_string(tokenizer, string_value);
-    if (append_status != 0 || strcmp(tokenizer->string, expected_content) != 0 || tokenizer->position != expected_position || tokenizer->string[tokenizer->position] != '\0') {
-      printf("[Failed] st_append_quoted_string(\"%s\") failed: expected 0, '%s' at position %zu, got %d, '%s' at position %zu.\n", string_value, expected_content, expected_position, append_status, tokenizer->string, tokenizer->position);
-      // Free the buffer and destroy the instance before the next case.
-      free(tokenizer->string);
-      st_destroy(tokenizer);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    // Print success message.
-    printf("[Passed] st_append_quoted_string(\"%s\") is '%s', position %zu.\n", string_value, tokenizer->string, tokenizer->position);
-    // Free the buffer and destroy the instance: the caller owns the buffer,
-    // and st_destroy() frees the instance only.
-    free(tokenizer->string);
-    st_destroy(tokenizer);
   }
   // A quoted string longer than the buffer: the growth adds max(5, 4) = 5
   // to the length of 4, so the length becomes 9, and the quotes append in
   // full.
-  int growth_status = EXIT_SUCCESS;
-  struct StringTokenizer *tokenizer = st_create_empty(4);
-  if (tokenizer == NULL) {
-    printf("[Failed] st_append_quoted_string growth: the tokenizer could not be created.\n");
-    growth_status = EXIT_FAILURE;
-  } else {
-    int append_status = st_append_quoted_string(tokenizer, "hello");
-    if (append_status != 0 || strcmp(tokenizer->string, "\"hello\"") != 0 || tokenizer->position != 7 || tokenizer->string[7] != '\0') {
-      printf("[Failed] st_append_quoted_string growth failed: expected 0, '\"hello\"' at position 7, got %d, '%s' at position %zu.\n", append_status, tokenizer->string, tokenizer->position);
-      growth_status = EXIT_FAILURE;
-    } else {
-      // Print success message.
-      printf("[Passed] The quoted string longer than the buffer is '\"hello\"', position 7.\n");
-    }
-    // Free the buffer and destroy the instance: the caller owns the buffer,
-    // and st_destroy() frees the instance only.
-    free(tokenizer->string);
-    st_destroy(tokenizer);
+  if (check_append_quoted_string_growth() == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
   }
   printf("\n");
-  // Return exit status: the table's and the growth check's.
-  if (exit_status == EXIT_FAILURE || growth_status == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  // Return success status.
-  return EXIT_SUCCESS;
+  // Return exit status.
+  return exit_status;
 }
 
 // The random input settings: the number of random strings one run walks
