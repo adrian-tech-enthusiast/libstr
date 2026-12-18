@@ -55,7 +55,7 @@ cd "$BUILD_PATH" || exit;
 # LIBSTR_TEST_MALLOC_WRAPPER, so the allocation failure tests run here too,
 # and Memcheck sees any leak on their failure paths (issues #14 and #15);
 # see tests/malloc_wrapper.c.
-gcc -O3 -march="$MARCH" -ffp-contract=off -g -fpic -save-temps -Wall -Werror -pedantic-errors $FAMILY_WARNING_FLAGS -DLIBSTR_TEST_MALLOC_WRAPPER -Wl,--wrap=malloc -Wl,--wrap=realloc -o "$BASE_NAME.app" $files_to_compile;
+gcc -O3 -march="$MARCH" -ffp-contract=off -g -fpic -save-temps -Wall -Werror -pedantic-errors -std=c11 $FAMILY_WARNING_FLAGS -DLIBSTR_TEST_MALLOC_WRAPPER -Wl,--wrap=malloc -Wl,--wrap=realloc -o "$BASE_NAME.app" $files_to_compile;
 if [ $? -ne 0 ]; then
   echo "Valgrind Compile Failed!";
   exit 1;
