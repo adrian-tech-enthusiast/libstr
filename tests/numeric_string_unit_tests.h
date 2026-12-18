@@ -7,7 +7,7 @@
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_numeric_string_tests();
+int run_numeric_string_tests(void);
 
 /**
  * Run unit tests for the itos() function.
@@ -19,7 +19,7 @@ int run_numeric_string_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_itos_unit_tests();
+int run_itos_unit_tests(void);
 
 /**
  * Run unit tests for the ldtos() function.
@@ -31,7 +31,7 @@ int run_itos_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_ldtos_unit_tests();
+int run_ldtos_unit_tests(void);
 
 /**
  * Run unit tests for the stold() function.
@@ -43,6 +43,6 @@ int run_ldtos_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_stold_unit_tests();
+int run_stold_unit_tests(void);
 
 #endif // NUMERIC_STRING_UNIT_TESTS_H
