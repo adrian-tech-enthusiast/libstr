@@ -322,3 +322,25 @@ char *ldtos(long double value);
 long double stold(const char *numeric_string);
 
 #endif /* NUMERIC_STRING_H */
+
+#ifndef STRING_COPY_H
+#define STRING_COPY_H
+
+/**
+ * Copies a string to a new block.
+ *
+ * The copy holds the string's characters and its closing NUL. The caller owns
+ * the copy and frees it with free(). The function is plain C11: it measures
+ * with strlen(), allocates with malloc() and copies with memcpy(), so callers
+ * need no POSIX string function.
+ *
+ * @param const char *string
+ *   The string to copy.
+ *
+ * @return char*
+ *   A pointer to the new copy, or NULL when string is NULL or the allocation
+ *   fails. The caller is responsible for freeing the allocated memory.
+ */
+char *st_copy_string(const char *string);
+
+#endif /* STRING_COPY_H */
