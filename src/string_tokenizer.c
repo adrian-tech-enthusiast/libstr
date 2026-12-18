@@ -218,6 +218,37 @@ char *st_extract_numbers(struct StringTokenizer *tokenizer) {
 }
 
 /**
+ * Check whether a converted numeric run is invalid.
+ *
+ * The run is invalid when the conversion's end pointer stops before the
+ * run's closing NUL, so the run is not one number, such as "1.2.3" or "-";
+ * or when the conversion overflows a double, which sets ERANGE with
+ * HUGE_VAL or -HUGE_VAL. A value that underflows toward 0 stays valid, as
+ * the conversion returns it.
+ *
+ * @param const char *end
+ *   The end pointer strtod() set, on the first character after the number.
+ * @param const char *numbers
+ *   The numeric run the conversion read.
+ * @param const size_t numbers_length
+ *   The length of the numeric run.
+ * @param const double converted
+ *   The value the conversion returned.
+ * @param const int errno_value
+ *   The errno the conversion set.
+ *
+ * @return int
+ *   Returns 1 if the run is not one number or overflows a double, otherwise
+ *   0.
+ */
+static int double_conversion_is_invalid(const char *end, const char *numbers, const size_t numbers_length, const double converted, const int errno_value) {
+  if (end != numbers + numbers_length || (errno_value == ERANGE && (converted == HUGE_VAL || converted == -HUGE_VAL))) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
  * {@inheritdoc}
  */
 double *st_extract_double(struct StringTokenizer *tokenizer) {
@@ -233,13 +264,10 @@ double *st_extract_double(struct StringTokenizer *tokenizer) {
   char *end = NULL;
   errno = 0;
   double converted = strtod(numbers, &end);
-  // The run must be one number, and the number must fit a double. The end
-  // pointer must reach the run's closing NUL: a run that is not one number,
-  // such as "1.2.3" or "-", would stop short of it. A result that overflows
-  // a double sets ERANGE with HUGE_VAL or -HUGE_VAL; a value that
-  // underflows toward 0 stays accepted, as the conversion returns it.
   size_t numbers_length = strlen(numbers);
-  if (end != numbers + numbers_length || (errno == ERANGE && (converted == HUGE_VAL || converted == -HUGE_VAL))) {
+  // The run must be one number, and the number must fit a double: the
+  // predicate names the check.
+  if (double_conversion_is_invalid(end, numbers, numbers_length, converted, errno) != 0) {
     // Not one number, or an overflow: free the run and return NULL. The
     // position stays where the scan left it, as on the allocation failure
     // path (#14).
