@@ -227,31 +227,6 @@ static int check_no_character_left(const char *string_value, const char *where, 
 }
 
 /**
- * Copy a string to the heap, in plain C11.
- *
- * @param const char *string_value
- *   The string to copy; the copy holds its characters and its closing NUL.
- *
- * @return char *
- *   Pointer to the heap block holding the copy, or NULL on failure. The
- *   caller owns the block and frees it.
- */
-static char *copy_string(const char *string_value) {
-  // Measure the string, so the block holds its characters and the NUL.
-  size_t string_length = strlen(string_value);
-  // Allocate the block: the length plus one for the closing NUL.
-  char *string_copy = malloc((string_length + 1) * sizeof(char));
-  if (string_copy == NULL) {
-    return NULL;
-  }
-  // Copy the characters, then write the closing NUL.
-  memcpy(string_copy, string_value, string_length);
-  string_copy[string_length] = '\0';
-  // Return the copy.
-  return string_copy;
-}
-
-/**
  * Check the end of the string after a scan, on a heap copy of the string:
  * the copy lets the sanitizers and Valgrind see the block's end, so a read
  * past the buffer fails the run. The scan from the start position reaches
@@ -270,7 +245,7 @@ static char *copy_string(const char *string_value) {
 static int check_end_after_scan(const char *string_value, const size_t start_position) {
   // Copy the string to the heap, so the checks run on a block whose end the
   // sanitizers and Valgrind can see.
-  char *string_copy = copy_string(string_value);
+  char *string_copy = st_copy_string(string_value);
   if (string_copy == NULL) {
     printf("[Failed] End of string \"%s\": the heap copy could not be made.\n", string_value);
     return EXIT_FAILURE;
@@ -311,7 +286,7 @@ static int check_end_after_scan(const char *string_value, const size_t start_pos
 static int check_position_past_the_end(const char *string_value) {
   // Copy the string to the heap, so the checks run on a block whose end the
   // sanitizers and Valgrind can see.
-  char *string_copy = copy_string(string_value);
+  char *string_copy = st_copy_string(string_value);
   if (string_copy == NULL) {
     printf("[Failed] End of string \"%s\": the heap copy could not be made.\n", string_value);
     return EXIT_FAILURE;
