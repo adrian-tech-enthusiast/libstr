@@ -1,3 +1,6 @@
+// POSIX: this file calls strdup().
+#define _POSIX_C_SOURCE 200809L
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +20,7 @@
 /**
  * {@inheritdoc}
  */
-int run_st_create_empty_unit_tests() {
+int run_st_create_empty_unit_tests(void) {
   // The sizes to create empty strings of, row by row: 1 is the smallest
   // non-zero size, 4 is the size the out-of-bounds read was found with, and
   // 16 is a typical size.
@@ -70,7 +73,7 @@ int run_st_create_empty_unit_tests() {
 /**
  * {@inheritdoc}
  */
-int run_st_extract_numbers_unit_tests() {
+int run_st_extract_numbers_unit_tests(void) {
   // The strings to tokenize, their start positions, the numbers expected from
   // them and the positions expected after them, row by row:
   // "123," stops at the comma and yields "123" (#5); "123" ends at the string's
@@ -313,7 +316,7 @@ static int check_position_past_the_end(const char *string_value) {
 /**
  * {@inheritdoc}
  */
-int run_st_next_token_unit_tests() {
+int run_st_next_token_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_next_token(x) -------------------\n");
   // The exit status of the checks below.
@@ -429,7 +432,7 @@ static int check_decoded_value(struct StringTokenizer *tokenizer, const char *sn
  * @return int
  *   Returns EXIT_SUCCESS if every step holds, otherwise EXIT_FAILURE.
  */
-static int walk_true_in_object() {
+static int walk_true_in_object(void) {
   // The snippet. st_create() takes a char *, so the snippet is a mutable
   // array; the walk only reads it.
   char snippet[] = "{\"a\":true}";
@@ -500,7 +503,7 @@ static int walk_true_in_object() {
  * @return int
  *   Returns EXIT_SUCCESS if every step holds, otherwise EXIT_FAILURE.
  */
-static int walk_null_and_false_in_array() {
+static int walk_null_and_false_in_array(void) {
   // The snippet. st_create() takes a char *, so the snippet is a mutable
   // array; the walk only reads it.
   char snippet[] = "[null,false]";
@@ -541,7 +544,7 @@ static int walk_null_and_false_in_array() {
 /**
  * {@inheritdoc}
  */
-int run_st_starts_with_unit_tests() {
+int run_st_starts_with_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_starts_with(x) -------------------\n");
   // Walk the object snippet; the walk fails on its first failed check.
@@ -622,7 +625,7 @@ static int check_appended_double(const double value, const char *expected_text) 
 /**
  * {@inheritdoc}
  */
-int run_st_append_double_unit_tests() {
+int run_st_append_double_unit_tests(void) {
   // The double values to append and the text expected from them, row by row:
   // 0.123456789 is the issue's value, which gcvt() cut to "0.123457"; 0.1
   // and 1.0/3.0 need all the digits to read back exact; -123.4561295663786
@@ -673,7 +676,7 @@ static int tokenizer_fields_are_wrong(const struct StringTokenizer *tokenizer, c
 /**
  * {@inheritdoc}
  */
-int run_st_create_unit_tests() {
+int run_st_create_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_create(x) -------------------\n");
   // Keep the exit status of every check.
@@ -727,7 +730,7 @@ int run_st_create_unit_tests() {
 /**
  * {@inheritdoc}
  */
-int run_st_destroy_unit_tests() {
+int run_st_destroy_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_destroy(x) -------------------\n");
   // Create an instance over a string the caller owns, and destroy it: the
@@ -861,7 +864,7 @@ static int check_current_token_after_next_token(char *string_value, const char e
 /**
  * {@inheritdoc}
  */
-int run_st_current_token_unit_tests() {
+int run_st_current_token_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_current_token(x) -------------------\n");
   // The strings, the positions and the characters expected from them, row by
@@ -906,7 +909,7 @@ int run_st_current_token_unit_tests() {
 /**
  * {@inheritdoc}
  */
-int run_st_sub_string_unit_tests() {
+int run_st_sub_string_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_sub_string(x) -------------------\n");
   // The strings, the delimiters, the expected results and the positions
@@ -1059,7 +1062,7 @@ static int check_slice_string_case(char *string_value, const size_t start_positi
 /**
  * {@inheritdoc}
  */
-int run_st_slice_string_unit_tests() {
+int run_st_slice_string_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_slice_string(x) -------------------\n");
   // The strings, the start positions, the lengths, the expected results and
@@ -1103,7 +1106,7 @@ int run_st_slice_string_unit_tests() {
 /**
  * {@inheritdoc}
  */
-int run_st_extract_double_unit_tests() {
+int run_st_extract_double_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_extract_double(x) -------------------\n");
   // The strings and the values expected from them, row by row:
@@ -1267,7 +1270,7 @@ static int check_extract_boolean_case(char *string_value, const char *needle, co
 /**
  * {@inheritdoc}
  */
-int run_st_extract_boolean_unit_tests() {
+int run_st_extract_boolean_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_extract_boolean(x) -------------------\n");
   // The strings, the needles, the int values, the expected matches and the
@@ -1349,7 +1352,7 @@ static int check_expand_step(struct StringTokenizer *tokenizer, const size_t exp
  * @return int
  *   Returns EXIT_SUCCESS if every step holds, otherwise EXIT_FAILURE.
  */
-static int check_expand_string_sequence() {
+static int check_expand_string_sequence(void) {
   // Create the tokenizer over an empty buffer of size 4: the length is 4,
   // the incremental factor is 4, and the buffer holds four spaces and the
   // closing NUL.
@@ -1412,7 +1415,7 @@ static int check_expand_string_sequence() {
 /**
  * {@inheritdoc}
  */
-int run_st_expand_string_unit_tests() {
+int run_st_expand_string_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_expand_string(x) -------------------\n");
   // Walk the steps; the walk stops at its first failed step, because the
@@ -1502,7 +1505,7 @@ static int check_append_string_case(const size_t buffer_size, const char *string
  * @return int
  *   Returns EXIT_SUCCESS if the sequence holds, otherwise EXIT_FAILURE.
  */
-static int check_append_string_sequence() {
+static int check_append_string_sequence(void) {
   // Create the tokenizer over an empty buffer of size 4.
   struct StringTokenizer *tokenizer = st_create_empty(4);
   if (tokenizer == NULL) {
@@ -1541,7 +1544,7 @@ static int check_append_string_sequence() {
 /**
  * {@inheritdoc}
  */
-int run_st_append_string_unit_tests() {
+int run_st_append_string_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_append_string(x) -------------------\n");
   // The buffer sizes, the strings, the contents and the positions expected
@@ -1634,7 +1637,7 @@ static int check_append_quoted_string_case(const size_t buffer_size, const char 
  * @return int
  *   Returns EXIT_SUCCESS if the growth holds, otherwise EXIT_FAILURE.
  */
-static int check_append_quoted_string_growth() {
+static int check_append_quoted_string_growth(void) {
   // Create the tokenizer over an empty buffer of size 4.
   struct StringTokenizer *tokenizer = st_create_empty(4);
   if (tokenizer == NULL) {
@@ -1664,7 +1667,7 @@ static int check_append_quoted_string_growth() {
 /**
  * {@inheritdoc}
  */
-int run_st_append_quoted_string_unit_tests() {
+int run_st_append_quoted_string_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_append_quoted_string(x) -------------------\n");
   // The buffer sizes, the strings, the contents and the positions expected
@@ -2393,7 +2396,7 @@ static int check_random_case(char *string, const size_t length, const int case_i
 /**
  * {@inheritdoc}
  */
-int run_tokenizer_random_input_unit_tests() {
+int run_tokenizer_random_input_unit_tests(void) {
   // Show friendly message.
   printf("------------------- random input -------------------\n");
   // The number of failed cases; the run prints one line per failed case and
@@ -2425,7 +2428,7 @@ int run_tokenizer_random_input_unit_tests() {
 /**
  * {@inheritdoc}
  */
-int run_string_tokenizer_tests() {
+int run_string_tokenizer_tests(void) {
   // Run st_create_empty(x) unit tests.
   if (run_st_create_empty_unit_tests() == EXIT_FAILURE) {
     return EXIT_FAILURE;

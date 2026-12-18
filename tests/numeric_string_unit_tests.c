@@ -10,7 +10,7 @@
 /**
  * {@inheritdoc}
  */
-int run_itos_unit_tests() {
+int run_itos_unit_tests(void) {
   // Define int and expected string values used for testing.
   int int_values[] = {0, -123, 456, 2147483647, -2147483648};
   const char *string_values[] = {"0", "-123", "456", "2147483647", "-2147483648"};
@@ -56,7 +56,7 @@ int run_itos_unit_tests() {
  *   Returns EXIT_SUCCESS if both conversions are complete, otherwise
  *   EXIT_FAILURE.
  */
-static int check_ldtos_largest_values() {
+static int check_ldtos_largest_values(void) {
   int exit_status = EXIT_SUCCESS;
   // Check the largest long double.
   char *max_string = ldtos(LDBL_MAX);
@@ -108,7 +108,7 @@ static int check_ldtos_largest_values() {
 /**
  * {@inheritdoc}
  */
-int run_ldtos_unit_tests() {
+int run_ldtos_unit_tests(void) {
   // Define long double and expected string values used for testing.
   long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648, -118.0472176809648};
   const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648"};
@@ -169,7 +169,7 @@ static int compare_floats(long double a, long double b, long double epsilon) {
 /**
  * {@inheritdoc}
  */
-int run_stold_unit_tests() {
+int run_stold_unit_tests(void) {
   // Define string and expected long double values used for testing.
   const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648", "invalid"};
   long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648, -118.0472176809648, 0.0L};
@@ -210,7 +210,7 @@ int run_stold_unit_tests() {
 /**
  * {@inheritdoc}
  */
-int run_numeric_string_tests() {
+int run_numeric_string_tests(void) {
   // Run itos(x) unit tests.
   if (run_itos_unit_tests() == EXIT_FAILURE) {
     return EXIT_FAILURE;

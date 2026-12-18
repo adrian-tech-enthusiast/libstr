@@ -7,7 +7,7 @@
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_string_tokenizer_tests();
+int run_string_tokenizer_tests(void);
 
 /**
  * Run unit tests for the st_create_empty() function.
@@ -21,7 +21,7 @@ int run_string_tokenizer_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_create_empty_unit_tests();
+int run_st_create_empty_unit_tests(void);
 
 /**
  * Run unit tests for the st_extract_numbers() function.
@@ -38,7 +38,7 @@ int run_st_create_empty_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_extract_numbers_unit_tests();
+int run_st_extract_numbers_unit_tests(void);
 
 /**
  * Run unit tests for the st_next_token() function.
@@ -55,7 +55,7 @@ int run_st_extract_numbers_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_next_token_unit_tests();
+int run_st_next_token_unit_tests(void);
 
 /**
  * Run unit tests for the st_starts_with() function.
@@ -70,7 +70,7 @@ int run_st_next_token_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_starts_with_unit_tests();
+int run_st_starts_with_unit_tests(void);
 
 /**
  * Run unit tests for the st_append_double() function.
@@ -83,7 +83,7 @@ int run_st_starts_with_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_append_double_unit_tests();
+int run_st_append_double_unit_tests(void);
 
 /**
  * Run unit tests for the st_create() function.
@@ -97,7 +97,7 @@ int run_st_append_double_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_create_unit_tests();
+int run_st_create_unit_tests(void);
 
 /**
  * Run unit tests for the st_destroy() function.
@@ -111,7 +111,7 @@ int run_st_create_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_destroy_unit_tests();
+int run_st_destroy_unit_tests(void);
 
 /**
  * Run unit tests for the st_current_token() function.
@@ -124,7 +124,7 @@ int run_st_destroy_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_current_token_unit_tests();
+int run_st_current_token_unit_tests(void);
 
 /**
  * Run unit tests for the st_sub_string() function.
@@ -139,7 +139,7 @@ int run_st_current_token_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_sub_string_unit_tests();
+int run_st_sub_string_unit_tests(void);
 
 /**
  * Run unit tests for the st_slice_string() function.
@@ -152,7 +152,7 @@ int run_st_sub_string_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_slice_string_unit_tests();
+int run_st_slice_string_unit_tests(void);
 
 /**
  * Run unit tests for the st_extract_double() function.
@@ -166,7 +166,7 @@ int run_st_slice_string_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_extract_double_unit_tests();
+int run_st_extract_double_unit_tests(void);
 
 /**
  * Run unit tests for the st_extract_boolean() function.
@@ -181,7 +181,7 @@ int run_st_extract_double_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_extract_boolean_unit_tests();
+int run_st_extract_boolean_unit_tests(void);
 
 /**
  * Run unit tests for the st_expand_string() function.
@@ -195,7 +195,7 @@ int run_st_extract_boolean_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_expand_string_unit_tests();
+int run_st_expand_string_unit_tests(void);
 
 /**
  * Run unit tests for the st_append_string() function.
@@ -209,7 +209,7 @@ int run_st_expand_string_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_append_string_unit_tests();
+int run_st_append_string_unit_tests(void);
 
 /**
  * Run unit tests for the st_append_quoted_string() function.
@@ -221,7 +221,7 @@ int run_st_append_string_unit_tests();
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_st_append_quoted_string_unit_tests();
+int run_st_append_quoted_string_unit_tests(void);
 
 /**
  * Runs the random input checks for the StringTokenizer functions.
@@ -241,6 +241,6 @@ int run_st_append_quoted_string_unit_tests();
  *   Returns EXIT_SUCCESS if all random cases pass, otherwise returns
  *   EXIT_FAILURE.
  */
-int run_tokenizer_random_input_unit_tests();
+int run_tokenizer_random_input_unit_tests(void);
 
 #endif // STRING_TOKENIZER_UNIT_TESTS_H
