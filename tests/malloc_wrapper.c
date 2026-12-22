@@ -24,9 +24,7 @@ static int fail_call_number = 0;
 static int realloc_call_count = 0;
 static int fail_realloc_call_number = 0;
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void malloc_wrapper_reset(void) {
   call_count = 0;
   fail_call_number = 0;
@@ -34,30 +32,22 @@ void malloc_wrapper_reset(void) {
   fail_realloc_call_number = 0;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void malloc_wrapper_fail_call_number(int call_number) {
   fail_call_number = call_number;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int malloc_wrapper_call_count(void) {
   return call_count;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void malloc_wrapper_fail_realloc_call_number(int call_number) {
   fail_realloc_call_number = call_number;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int malloc_wrapper_realloc_call_count(void) {
   return realloc_call_count;
 }

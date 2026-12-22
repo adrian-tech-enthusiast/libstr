@@ -28,4 +28,4 @@ int run_string_copy_unit_tests(void);
  */
 int run_string_copy_allocation_unit_tests(void);
 
-#endif
+#endif // STRING_COPY_UNIT_TESTS_H

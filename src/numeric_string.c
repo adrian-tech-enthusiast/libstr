@@ -12,12 +12,10 @@
 #define NUMERIC_STRING_MAX_SIZE 4950
 #define NUMERIC_STRING_PRECISION 13
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 char *st_itos(int value) {
   // Allocate room for the converted value.
-  char *str = (char *)malloc(ITOS_MAX_SIZE);
+  char *str = malloc(ITOS_MAX_SIZE);
   if (str == NULL) {
     return NULL; // Memory allocation failed
   }
@@ -26,9 +24,7 @@ char *st_itos(int value) {
   return str;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 char *st_ldtos(long double value) {
   // Format into a buffer sized for the conversion's worst case, so the string
   // is never truncated.
@@ -42,7 +38,7 @@ char *st_ldtos(long double value) {
   }
   // Allocate the exact room the conversion needs, its NUL terminator included.
   size_t size = (size_t)written + 1;
-  char *str = (char *)malloc(size);
+  char *str = malloc(size);
   if (str == NULL) {
     return NULL; // Memory allocation failed
   }
@@ -51,9 +47,7 @@ char *st_ldtos(long double value) {
   return str;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 long double st_stold(const char *numeric_string) {
   char *endptr;
   errno = 0; // Reset errno before the call

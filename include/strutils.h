@@ -14,21 +14,29 @@ struct string_tokenizer {
    * The tokenizer does not own the string: st_destroy() frees the instance
    * only. The caller owns it and frees it; see st_create() and
    * st_create_empty().
+   *
+   * @var char *string.
    */
   char *string;
 
   /**
    * The length of the raw string.
+   *
+   * @var size_t length.
    */
   size_t length;
 
   /**
    * The current position on the string.
+   *
+   * @var size_t position.
    */
   size_t position;
 
   /**
    * The incremental factor for the string.
+   *
+   * @var size_t incremental_factor.
    */
   size_t incremental_factor;
 };
@@ -68,7 +76,7 @@ struct string_tokenizer *st_create_empty(const size_t string_size);
  * It frees the instance only, not the string: the caller owns the string and
  * frees it; see st_create() and st_create_empty().
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  */
 void st_destroy(struct string_tokenizer *tokenizer);
@@ -80,7 +88,7 @@ void st_destroy(struct string_tokenizer *tokenizer);
  * position never goes past length, and st_current_token() then returns
  * '\0', the character callers test for the end of the input.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  */
 void st_next_token(struct string_tokenizer *tokenizer);
@@ -92,7 +100,7 @@ void st_next_token(struct string_tokenizer *tokenizer);
  * of reading past the buffer: the position is a public field, and a caller
  * can set it anywhere.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  *
  * @return char
@@ -104,7 +112,7 @@ char st_current_token(struct string_tokenizer *tokenizer);
 /**
  * String tokenizer, extracts a substring between the given delimiters.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  * @param const char start_delim
  *   The start character on the basis of which the split will be done.
@@ -119,7 +127,7 @@ char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, 
 /**
  * String tokenizer, extracts a slice of the string.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  * @param const int length
  *   The length of the substring.
@@ -132,7 +140,7 @@ char *st_slice_string(struct string_tokenizer *tokenizer, const int length);
 /**
  * String tokenizer, extracts numbers from the string.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  *
  * @return char*
@@ -149,7 +157,7 @@ char *st_extract_numbers(struct string_tokenizer *tokenizer);
  * a double, such as "1e999", returns NULL. A value that underflows toward
  * 0 stays accepted, as the conversion returns it.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  *
  * @return double*
@@ -160,9 +168,9 @@ double *st_extract_double(struct string_tokenizer *tokenizer);
 /**
  * String tokenizer, extracts a boolean value from the string.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
- * @param const char* bool_value
+ * @param const char *bool_value
  *   The string representation of the boolean value.
  * @param const int int_value
  *   The integer representation of the boolean value.
@@ -180,7 +188,7 @@ int *st_extract_boolean(struct string_tokenizer *tokenizer, const char *bool_val
  * st_next_token() moves to the character that follows the value. When it does
  * not match, the position does not change.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  * @param const char *needle
  *   The substring to search for.
@@ -195,7 +203,7 @@ int st_starts_with(struct string_tokenizer *tokenizer, const char *needle);
  *
  * This function will try to reallocate more space if needed.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  * @param const size_t size
  *   The requested string size to check.
@@ -208,7 +216,7 @@ int st_expand_string(struct string_tokenizer *tokenizer, const size_t size);
 /**
  * String tokenizer, appends the given string to the tokenizer buffer.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  * @param const char *string
  *   The string to append.
@@ -223,7 +231,7 @@ int st_append_string(struct string_tokenizer *tokenizer, const char *string);
  *
  * This function wraps the given string in double-quotes.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  * @param const char *string
  *   The string to append.
@@ -241,7 +249,7 @@ int st_append_quoted_string(struct string_tokenizer *tokenizer, const char *stri
  * keeps the full precision of a double: DBL_DECIMAL_DIG significant digits
  * read back as the same value through strtod().
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  * @param const double *value
  *   The double value to append.
@@ -303,7 +311,7 @@ char *st_ldtos(long double value);
 /**
  * Converts a numeric string into a long double.
  *
- * @param char *numeric_string
+ * @param const char *numeric_string
  *   A pointer to the null-terminated numeric string to convert.
  *
  * @return long double
@@ -328,4 +336,4 @@ long double st_stold(const char *numeric_string);
  */
 char *st_copy_string(const char *string);
 
-#endif /* STRUTILS_H */
+#endif // STRUTILS_H

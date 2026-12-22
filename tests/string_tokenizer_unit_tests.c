@@ -14,9 +14,7 @@
 // covers the 24 the longest conversion needs.
 #define APPEND_BUFFER_WIDTH 32
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_create_empty_unit_tests(void) {
   // The sizes to create empty strings of, row by row: 1 is the smallest
   // non-zero size, 4 is the size the out-of-bounds read was found with, and
@@ -68,8 +66,65 @@ int run_st_create_empty_unit_tests(void) {
 }
 
 /**
- * {@inheritdoc}
+ * Extracts the numbers of one string, and checks the result and the position.
+ *
+ * @param char *string_value
+ *   The string to tokenize.
+ * @param size_t start_position
+ *   The position the extraction starts from.
+ * @param const char *expected_value
+ *   The expected numbers, or NULL when the string holds none there.
+ * @param size_t expected_position
+ *   The expected position after the extraction.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the case passes, otherwise EXIT_FAILURE.
  */
+static int check_st_extract_numbers(char *string_value, size_t start_position, const char *expected_value, size_t expected_position) {
+  // Create the tokenizer over the test string.
+  struct string_tokenizer *tokenizer = st_create(string_value);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_extract_numbers(\"%s\") failed: the tokenizer could not be created.\n", string_value);
+    return EXIT_FAILURE;
+  }
+  // Move the position to the tested start position.
+  tokenizer->position = start_position;
+  // Extract the numbers from the tokenized string.
+  char *numbers = st_extract_numbers(tokenizer);
+  // Save the position the extraction left; the destroy below frees it.
+  size_t final_position = tokenizer->position;
+  // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+  st_destroy(tokenizer);
+  // Check the extraction against the expected value.
+  if (expected_value == NULL) {
+    // The string holds no numbers: the extraction must return NULL, and the
+    // position must stay where it started.
+    if (numbers != NULL || final_position != start_position) {
+      printf("[Failed] st_extract_numbers(\"%s\") from %zu failed: expected NULL and position %zu, got '%s' and position %zu.\n", string_value, start_position, start_position, (numbers != NULL) ? numbers : "NULL", final_position);
+      if (numbers != NULL) {
+        free(numbers);
+      }
+      return EXIT_FAILURE;
+    }
+    // Print success message.
+    printf("[Passed] st_extract_numbers(\"%s\") from %zu is NULL, position %zu.\n", string_value, start_position, final_position);
+    return EXIT_SUCCESS;
+  }
+  if (numbers == NULL || strcmp(numbers, expected_value) != 0 || final_position != expected_position) {
+    printf("[Failed] st_extract_numbers(\"%s\") from %zu failed: expected '%s' at position %zu, got %s at position %zu.\n", string_value, start_position, expected_value, expected_position, (numbers != NULL) ? numbers : "NULL", final_position);
+    if (numbers != NULL) {
+      free(numbers);
+    }
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] st_extract_numbers(\"%s\") is '%s', position %zu.\n", string_value, numbers, final_position);
+  // Free the extracted numbers; the caller owns them.
+  free(numbers);
+  return EXIT_SUCCESS;
+}
+
+/** {@inheritdoc} */
 int run_st_extract_numbers_unit_tests(void) {
   // The strings to tokenize, their start positions, the numbers expected from
   // them and the positions expected after them, row by row:
@@ -93,49 +148,9 @@ int run_st_extract_numbers_unit_tests(void) {
     const size_t start_position = start_positions[i];
     const char *expected_value = expected_values[i];
     const size_t expected_position = expected_positions[i];
-    // Create the tokenizer over the test string.
-    struct string_tokenizer *tokenizer = st_create(string_value);
-    if (tokenizer == NULL) {
-      printf("[Failed] st_extract_numbers(\"%s\") failed: the tokenizer could not be created.\n", string_value);
+    if (check_st_extract_numbers(string_value, start_position, expected_value, expected_position) != EXIT_SUCCESS) {
       exit_status = EXIT_FAILURE;
-      continue;
     }
-    // Move the position to the tested start position.
-    tokenizer->position = start_position;
-    // Extract the numbers from the tokenized string.
-    char *numbers = st_extract_numbers(tokenizer);
-    // Save the position the extraction left; the destroy below frees it.
-    size_t final_position = tokenizer->position;
-    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
-    st_destroy(tokenizer);
-    // Check the extraction against the expected value.
-    if (expected_value == NULL) {
-      // The string holds no numbers: the extraction must return NULL, and the
-      // position must stay where it started.
-      if (numbers != NULL || final_position != start_position) {
-        printf("[Failed] st_extract_numbers(\"%s\") from %zu failed: expected NULL and position %zu, got '%s' and position %zu.\n", string_value, start_position, start_position, (numbers != NULL) ? numbers : "NULL", final_position);
-        if (numbers != NULL) {
-          free(numbers);
-        }
-        exit_status = EXIT_FAILURE;
-        continue;
-      }
-      // Print success message.
-      printf("[Passed] st_extract_numbers(\"%s\") from %zu is NULL, position %zu.\n", string_value, start_position, final_position);
-      continue;
-    }
-    if (numbers == NULL || strcmp(numbers, expected_value) != 0 || final_position != expected_position) {
-      printf("[Failed] st_extract_numbers(\"%s\") from %zu failed: expected '%s' at position %zu, got %s at position %zu.\n", string_value, start_position, expected_value, expected_position, (numbers != NULL) ? numbers : "NULL", final_position);
-      if (numbers != NULL) {
-        free(numbers);
-      }
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    // Print success message.
-    printf("[Passed] st_extract_numbers(\"%s\") is '%s', position %zu.\n", string_value, numbers, final_position);
-    // Free the extracted numbers; the caller owns them.
-    free(numbers);
   }
   printf("\n");
   // Return exist status
@@ -199,7 +214,7 @@ static int check_stops_at_end(char *string_value, const size_t start_position, c
  * @param const char *where
  *   Where the position sits, "at the end of" or "past the end of", for the
  *   messages.
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance, on the position to check.
  *
  * @return int
@@ -310,9 +325,7 @@ static int check_position_past_the_end(const char *string_value) {
   return end_status;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_next_token_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_next_token(x) -------------------\n");
@@ -376,7 +389,7 @@ int run_st_next_token_unit_tests(void) {
  * failed check: the checks after it walk on from the position this one
  * checks.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance, on the value's first character.
  * @param const char *snippet
  *   The JSON snippet being walked, for the messages.
@@ -538,9 +551,7 @@ static int walk_null_and_false_in_array(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_starts_with_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_starts_with(x) -------------------\n");
@@ -619,9 +630,7 @@ static int check_appended_double(const double value, const char *expected_text) 
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_append_double_unit_tests(void) {
   // The double values to append and the text expected from them, row by row:
   // 0.123456789 is the issue's value, which gcvt() cut to "0.123457"; 0.1
@@ -655,7 +664,7 @@ int run_st_append_double_unit_tests(void) {
  * the length is not the string's length, 5 for "hello", or when the position
  * and the incremental factor are not their start values, 0.
  *
- * @param const struct string_tokenizer* tokenizer
+ * @param const struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance st_create() returned.
  * @param const char *string_value
  *   The string the instance must hold as given.
@@ -670,9 +679,7 @@ static int tokenizer_fields_are_wrong(const struct string_tokenizer *tokenizer, 
   return 0;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_create_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_create(x) -------------------\n");
@@ -724,9 +731,7 @@ int run_st_create_unit_tests(void) {
   return exit_status;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_destroy_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_destroy(x) -------------------\n");
@@ -858,9 +863,7 @@ static int check_current_token_after_next_token(char *string_value, const char e
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_current_token_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_current_token(x) -------------------\n");
@@ -904,8 +907,67 @@ int run_st_current_token_unit_tests(void) {
 }
 
 /**
- * {@inheritdoc}
+ * Extracts the substring of one string, and checks the result and the position.
+ *
+ * @param char *string_value
+ *   The string to tokenize.
+ * @param char start_delim
+ *   The character the substring starts after.
+ * @param char end_delim
+ *   The character the substring ends before.
+ * @param const char *expected_value
+ *   The expected substring, or NULL when the string has no start delimiter there.
+ * @param size_t expected_position
+ *   The expected position after the extraction.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the case passes, otherwise EXIT_FAILURE.
  */
+static int check_st_sub_string(char *string_value, char start_delim, char end_delim, const char *expected_value, size_t expected_position) {
+  // Create the tokenizer over the test string.
+  struct string_tokenizer *tokenizer = st_create(string_value);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_sub_string(\"%s\", '%c', '%c') failed: the tokenizer could not be created.\n", string_value, start_delim, end_delim);
+    return EXIT_FAILURE;
+  }
+  // Extract the sub string.
+  char *sub_string = st_sub_string(tokenizer, start_delim, end_delim);
+  // Check the extraction against the expected value.
+  if (expected_value == NULL) {
+    // The string does not start with the start delimiter: the extraction
+    // must return NULL, and the position must not move.
+    if (sub_string != NULL || tokenizer->position != 0) {
+      printf("[Failed] st_sub_string(\"%s\", '%c', '%c') failed: expected NULL and position 0, got '%s' and position %zu.\n", string_value, start_delim, end_delim, (sub_string != NULL) ? sub_string : "NULL", tokenizer->position);
+      if (sub_string != NULL) {
+        free(sub_string);
+      }
+      st_destroy(tokenizer);
+      return EXIT_FAILURE;
+    }
+    // Print success message.
+    printf("[Passed] st_sub_string(\"%s\", '%c', '%c') is NULL, position 0.\n", string_value, start_delim, end_delim);
+    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+    st_destroy(tokenizer);
+    return EXIT_SUCCESS;
+  }
+  if (sub_string == NULL || strcmp(sub_string, expected_value) != 0 || tokenizer->position != expected_position) {
+    printf("[Failed] st_sub_string(\"%s\", '%c', '%c') failed: expected '%s' at position %zu, got '%s' at position %zu.\n", string_value, start_delim, end_delim, expected_value, expected_position, (sub_string != NULL) ? sub_string : "NULL", tokenizer->position);
+    if (sub_string != NULL) {
+      free(sub_string);
+    }
+    st_destroy(tokenizer);
+    return EXIT_FAILURE;
+  }
+  // Print success message.
+  printf("[Passed] st_sub_string(\"%s\", '%c', '%c') is '%s', position %zu.\n", string_value, start_delim, end_delim, sub_string, tokenizer->position);
+  // Free the extracted sub string; the caller owns it.
+  free(sub_string);
+  // Destroy the tokenizer; the test string is on the stack, so it is not freed.
+  st_destroy(tokenizer);
+  return EXIT_SUCCESS;
+}
+
+/** {@inheritdoc} */
 int run_st_sub_string_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_sub_string(x) -------------------\n");
@@ -936,49 +998,9 @@ int run_st_sub_string_unit_tests(void) {
     const char end_delim = end_delimiters[i];
     const char *expected_value = expected_values[i];
     const size_t expected_position = expected_positions[i];
-    // Create the tokenizer over the test string.
-    struct string_tokenizer *tokenizer = st_create(string_value);
-    if (tokenizer == NULL) {
-      printf("[Failed] st_sub_string(\"%s\", '%c', '%c') failed: the tokenizer could not be created.\n", string_value, start_delim, end_delim);
+    if (check_st_sub_string(string_value, start_delim, end_delim, expected_value, expected_position) != EXIT_SUCCESS) {
       exit_status = EXIT_FAILURE;
-      continue;
     }
-    // Extract the sub string.
-    char *sub_string = st_sub_string(tokenizer, start_delim, end_delim);
-    // Check the extraction against the expected value.
-    if (expected_value == NULL) {
-      // The string does not start with the start delimiter: the extraction
-      // must return NULL, and the position must not move.
-      if (sub_string != NULL || tokenizer->position != 0) {
-        printf("[Failed] st_sub_string(\"%s\", '%c', '%c') failed: expected NULL and position 0, got '%s' and position %zu.\n", string_value, start_delim, end_delim, (sub_string != NULL) ? sub_string : "NULL", tokenizer->position);
-        if (sub_string != NULL) {
-          free(sub_string);
-        }
-        st_destroy(tokenizer);
-        exit_status = EXIT_FAILURE;
-        continue;
-      }
-      // Print success message.
-      printf("[Passed] st_sub_string(\"%s\", '%c', '%c') is NULL, position 0.\n", string_value, start_delim, end_delim);
-      // Destroy the tokenizer; the test string is on the stack, so it is not freed.
-      st_destroy(tokenizer);
-      continue;
-    }
-    if (sub_string == NULL || strcmp(sub_string, expected_value) != 0 || tokenizer->position != expected_position) {
-      printf("[Failed] st_sub_string(\"%s\", '%c', '%c') failed: expected '%s' at position %zu, got '%s' at position %zu.\n", string_value, start_delim, end_delim, expected_value, expected_position, (sub_string != NULL) ? sub_string : "NULL", tokenizer->position);
-      if (sub_string != NULL) {
-        free(sub_string);
-      }
-      st_destroy(tokenizer);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    // Print success message.
-    printf("[Passed] st_sub_string(\"%s\", '%c', '%c') is '%s', position %zu.\n", string_value, start_delim, end_delim, sub_string, tokenizer->position);
-    // Free the extracted sub string; the caller owns it.
-    free(sub_string);
-    // Destroy the tokenizer; the test string is on the stack, so it is not freed.
-    st_destroy(tokenizer);
   }
   printf("\n");
   // Return exit status.
@@ -1056,9 +1078,7 @@ static int check_slice_string_case(char *string_value, const size_t start_positi
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_slice_string_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_slice_string(x) -------------------\n");
@@ -1100,9 +1120,7 @@ int run_st_slice_string_unit_tests(void) {
   return exit_status;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_extract_double_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_extract_double(x) -------------------\n");
@@ -1264,9 +1282,7 @@ static int check_extract_boolean_case(char *string_value, const char *needle, co
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_extract_boolean_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_extract_boolean(x) -------------------\n");
@@ -1315,7 +1331,7 @@ int run_st_extract_boolean_unit_tests(void) {
  * that the call reports success and that the buffer holds the expected
  * length afterwards.
  *
- * @param struct string_tokenizer* tokenizer
+ * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance whose buffer grows.
  * @param const size_t expand_size
  *   The size the step requests.
@@ -1409,9 +1425,7 @@ static int check_expand_string_sequence(void) {
   return step_status;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_expand_string_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_expand_string(x) -------------------\n");
@@ -1430,7 +1444,7 @@ int run_st_expand_string_unit_tests(void) {
  * holds the expected content, the position is the expected one, and the
  * buffer is closed with the NUL at that position.
  *
- * @param const struct string_tokenizer* tokenizer
+ * @param const struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance whose buffer holds the appended text.
  * @param const int append_status
  *   The status the append call reported.
@@ -1538,9 +1552,7 @@ static int check_append_string_sequence(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_append_string_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_append_string(x) -------------------\n");
@@ -1661,9 +1673,7 @@ static int check_append_quoted_string_growth(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_st_append_quoted_string_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_append_quoted_string(x) -------------------\n");
@@ -1917,7 +1927,7 @@ static int check_random_sub_string(char *string) {
  *   The random string the slice was cut from.
  * @param const size_t slice_length
  *   The requested slice length.
- * @param const struct string_tokenizer* tokenizer
+ * @param const struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance the slice moved the position on.
  *
  * @return int
@@ -2390,9 +2400,7 @@ static int check_random_case(char *string, const size_t length, const int case_i
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_tokenizer_random_input_unit_tests(void) {
   // Show friendly message.
   printf("------------------- random input -------------------\n");
@@ -2422,9 +2430,7 @@ int run_tokenizer_random_input_unit_tests(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_string_tokenizer_tests(void) {
   // Run st_create_empty(x) unit tests.
   if (run_st_create_empty_unit_tests() == EXIT_FAILURE) {

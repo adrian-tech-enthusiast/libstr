@@ -18,4 +18,4 @@
  */
 int run_string_tokenizer_allocation_unit_tests(void);
 
-#endif
+#endif // STRING_TOKENIZER_ALLOCATION_UNIT_TESTS_H

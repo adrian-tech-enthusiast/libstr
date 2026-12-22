@@ -43,9 +43,7 @@ static int is_in_numeric_token_table(const int char_value) {
   return 0;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_is_numeric_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_is_numeric(x) -------------------\n");
