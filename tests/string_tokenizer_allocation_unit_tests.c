@@ -537,9 +537,7 @@ static int check_st_append_string_allocation_failures(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_string_tokenizer_allocation_unit_tests(void) {
   // Show friendly message.
   printf("------------------- allocation failures -------------------\n");

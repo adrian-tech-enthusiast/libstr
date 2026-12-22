@@ -48,4 +48,4 @@ void malloc_wrapper_fail_realloc_call_number(int call_number);
  */
 int malloc_wrapper_realloc_call_count(void);
 
-#endif
+#endif // MALLOC_WRAPPER_H

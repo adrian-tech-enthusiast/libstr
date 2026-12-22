@@ -7,9 +7,7 @@
 #include "../include/strutils.h"
 #include "numeric_string_unit_tests.h"
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_itos_unit_tests(void) {
   // Define int and expected string values used for testing.
   int int_values[] = {0, -123, 456, 2147483647, -2147483648};
@@ -105,9 +103,7 @@ static int check_ldtos_largest_values(void) {
   return exit_status;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_ldtos_unit_tests(void) {
   // Define long double and expected string values used for testing.
   long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648, -118.0472176809648};
@@ -166,9 +162,7 @@ static int compare_floats(long double a, long double b, long double epsilon) {
   return fabsl(a - b) < epsilon;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_stold_unit_tests(void) {
   // Define string and expected long double values used for testing.
   const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648", "invalid"};
@@ -207,9 +201,7 @@ int run_stold_unit_tests(void) {
   return exit_status;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_numeric_string_tests(void) {
   // Run st_itos(x) unit tests.
   if (run_itos_unit_tests() == EXIT_FAILURE) {

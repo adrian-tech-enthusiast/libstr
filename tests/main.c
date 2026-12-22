@@ -12,7 +12,7 @@
  *
  * @param int argc
  *   The number of arguments passed by the user in the command line.
- * @param array argv
+ * @param char const *argv[]
  *   Array of char, the arguments names.
  *
  * @return int

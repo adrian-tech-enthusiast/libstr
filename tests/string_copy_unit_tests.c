@@ -135,9 +135,7 @@ static int check_copy_of_null(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_string_copy_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_copy_string(x) -------------------\n");
@@ -215,9 +213,7 @@ static int check_st_copy_string_allocation_failures(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_string_copy_allocation_unit_tests(void) {
   // Show friendly message.
   printf("------------------- allocation failures -------------------\n");

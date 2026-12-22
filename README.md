@@ -1,101 +1,145 @@
-## LibStr: A versatile C library for efficient manipulation of character arrays.
+# libstr
 
-LibStr is a comprehensive C library designed to facilitate efficient manipulation of character arrays. It provides a robust set of functions for common string operations, such as concatenation, splitting, searching, and more. Additionally, the library includes utility functions for checking numeric tokens and converting integers to strings. Streamline your string handling tasks and enhance your C programming experience with this versatile and powerful collection of functions.
+A C library that reads and builds texts: a tokenizer that takes a text apart piece by piece, a
+buffer that grows as you append to it, and conversions between numbers and texts.
 
-### Key Features
+## Features
 
-- **String Concatenation**: Easily concatenate multiple strings.
-- **String Splitting**: Split strings based on specified delimiters.
-- **String Searching**: Search for substrings within larger strings.
-- **String Copying**: Copy a string into a new block that the caller frees.
-- **Numeric Token Checking**: Determine if characters are numeric.
-- **Integer to String Conversion**: Convert integer values to string representations.
+- **Reading:** `st_create()` puts a cursor on a text. The next functions take a number, a boolean,
+  or the part between two delimiters from where the cursor is, and move it forward.
+- **Building:** `st_create_empty()` gives an empty buffer. Each append grows it when it needs room.
+- **Numbers:** `st_itos()`, `st_ldtos()` and `st_stold()` convert between numbers and texts.
+- **Clear ownership:** the text in a tokenizer is yours, and `st_destroy()` leaves it alone. Each
+  text a function returns is a new block, which you free.
 
-### Prerequisites
+## Requirements
 
-Ensure you have a C compiler installed on your system, such as `gcc` or `clang`.
+You need a C compiler, such as `gcc` or `clang`.
 
-### Installation
+## Installation
 
-To make sure you obtain the most updated stable version
-of [shared library](https://en.wikipedia.org/wiki/Library_(computing)#Shared_libraries)(a DLL in Windows or .so in
-Unix/Linux), you’ll download this software from
-its [official Github repository](https://github.com/adrian-tech-enthusiast/libstr).
+The newest version is on the
+[releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
+version 3.0.0:
 
-First, confirm the latest version available in
-their [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). At the time of this writing,
-the most current stable version is `3.0.0`.
+1. Download the library and its header:
 
-1. The following command will download the `3.0.0` release and save the shared library file at
-   /usr/local/lib/libstr.so, which will make this library globally accessible to clients:
+   ```bash
+   VERSION=v3.0.0
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so -o /usr/local/lib/libstr.so
+   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstr/$VERSION/include/strutils.h -o /usr/local/include/strutils.h
+   ```
 
-    ```bash
-    sudo curl -L "https://github.com/adrian-tech-enthusiast/libstr/releases/download/v3.0.0/libstr.so" -o /usr/local/lib/libstr.so
-    ```
+2. Tell the system where it is. The second command prints the path when it is found:
 
-2. Next, We need to tell the loader it is available for use, so let us update the cache, invoke the `ldconfig` utility,
-   which configures the system's dynamic loader. This configuration ensures that the loader will find the newly
-   published library:
+   ```bash
+   sudo ldconfig
+   ldconfig -p | grep libstr.so
+   ```
 
-    ```bash
-    sudo ldconfig;
-    ```
+To put the library into your program instead, link `libstr.a` from the same release. To build both
+yourself, clone the repository and run `.github/build.sh install`, which writes to `/usr/local`, or
+to the folder in `PREFIX`.
 
-   That should create a link to our shared library and update the cache so it is available for immediate use. To verify
-   you can run:
+## Usage
 
-    ```bash
-    ldconfig -p | grep str
-    ```
+### Example 1: build a text
 
-3. Copy the library header file(`strutils.h`) to where it can be included in one of the C compiler's search path.
-   Typical locations are `/usr/include` and `/usr/local/include`;
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <strutils.h>
 
-    ```bash
-    sudo curl -L "https://raw.githubusercontent.com/adrian-tech-enthusiast/libstr/v3.0.0/include/strutils.h" -o /usr/local/include/strutils.h;
-    ```
+int main(void) {
+  // An empty buffer; it grows when a text needs more room.
+  struct string_tokenizer *buffer = st_create_empty(8);
+  if (buffer == NULL) {
+    return EXIT_FAILURE;
+  }
+  const double price = 12.5;
+  int status = st_append_quoted_string(buffer, "price");
+  status += st_append_string(buffer, ": ");
+  status += st_append_double(buffer, &price);
+  if (status == 0) {
+    printf("%s\n", buffer->string);
+  }
+  // The text is the caller's: st_destroy() frees the tokenizer only.
+  free(buffer->string);
+  st_destroy(buffer);
+  return status == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
 
-   This allows the library header file to be included in your C project as follows:
+It prints `"price": 12.5`.
 
-    ```c
-    #include <stdio.h>  /* standard input/output functions */
-    #include <strutils.h> /* C String Utils Library functions */
-    ```
-   Without this `#include`, the compiler would complain about missing declarations for functions provided by the C
-   File Library.
+### Example 2: read numbers from a text
 
-4. Finally, in order to compile your code with the library, add the link flag to the library during the compilation of
-   your C project:
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <strutils.h>
 
-    ```bash
-    gcc -o tester tester.c -lstr
-    ```
+int main(void) {
+  char text[] = "3.5,-20,8";
+  struct string_tokenizer *tokenizer = st_create(text);
+  if (tokenizer == NULL) {
+    return EXIT_FAILURE;
+  }
+  double sum = 0.0;
+  double *number = st_extract_double(tokenizer);
+  while (number != NULL) {
+    sum += *number;
+    free(number);
+    // The cursor is on the number's last digit: step onto the comma, then past it.
+    st_next_token(tokenizer);
+    st_next_token(tokenizer);
+    number = st_extract_double(tokenizer);
+  }
+  printf("The sum is %.1f.\n", sum);
+  st_destroy(tokenizer);
+  return EXIT_SUCCESS;
+}
+```
 
-##### Compiling the Code
+It prints `The sum is -8.5.`
 
-To compile your program, you might use a command like this, depending on your setup:
+### Compiling
+
+Save an example as `my_program.c`, and link it with the library:
 
 ```bash
 gcc -o my_program my_program.c -lstr
 ```
 
-Replace `my_program.c` with the name of your source file. Make sure that the libfile is correctly linked.
+## API
 
-### Contributions
+Each function is described in [`include/strutils.h`](include/strutils.h):
 
-Contributions are what make the open-source community such an amazing place to learn, inspire, and create. Any
-contributions you make are greatly appreciated.
+| Function | What it does |
+|---|---|
+| `st_create()`, `st_create_empty()`, `st_destroy()` | make a tokenizer over a text or an empty buffer, and free it |
+| `st_current_token()`, `st_next_token()` | give the character under the cursor, and move to the next one |
+| `st_starts_with()` | tells whether the text at the cursor starts with another text |
+| `st_sub_string()`, `st_slice_string()` | take the part between two delimiters, or a number of characters |
+| `st_extract_numbers()`, `st_extract_double()`, `st_extract_boolean()` | take a number or a boolean |
+| `st_append_string()`, `st_append_quoted_string()`, `st_append_double()` | add to the end of the buffer |
+| `st_expand_string()` | makes room before many appends |
+| `st_itos()`, `st_ldtos()`, `st_stold()` | convert between numbers and texts |
+| `st_is_numeric()`, `st_copy_string()` | check a character, and copy a text |
 
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+## Contributing
 
-### License
+Bug reports and pull requests are welcome.
 
-This library is licensed under the `GNU General Public License v3.0` License. See the LICENSE file for details.
+1. Fork the repository, and create a branch for your change.
+2. Make the change with a test for it, and run `.github/build.sh`, which builds the library and runs
+   the tests.
+3. Open a pull request that says what you changed and why.
 
-### Contact
+## License
 
-Mr. Adrián Morelos - adrian.tech.enthusiast@gmail.com
+This library is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
+
+## Contact
+
+Mr. Adrián Morelos, <adrian.tech.enthusiast@gmail.com>
