@@ -6,15 +6,15 @@
 // The character values the contract lists as numeric tokens: the ten
 // digits, the two sign characters, the decimal point and the two exponent
 // letters. Every other character value is not a numeric token.
-static const char NUMERIC_TOKEN_VALUES[] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '+', '.', 'e', 'E'};
+static const char numeric_token_values[] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '+', '.', 'e', 'E'};
 // The number of entries in the table above.
-#define NUMERIC_TOKEN_VALUE_COUNT (sizeof(NUMERIC_TOKEN_VALUES) / sizeof(NUMERIC_TOKEN_VALUES[0]))
+#define NUMERIC_TOKEN_VALUE_COUNT (sizeof(numeric_token_values) / sizeof(numeric_token_values[0]))
 // The characters that are not numeric tokens, for the readable checks
 // below: letters, the space, punctuation and the quote. The sweep covers
 // the control characters and the rest.
-static const char NON_NUMERIC_TOKEN_VALUES[] = {'a', 'Z', ' ', ',', ';', '!', '"'};
+static const char non_numeric_token_values[] = {'a', 'Z', ' ', ',', ';', '!', '"'};
 // The number of entries in the table above.
-#define NON_NUMERIC_TOKEN_VALUE_COUNT (sizeof(NON_NUMERIC_TOKEN_VALUES) / sizeof(NON_NUMERIC_TOKEN_VALUES[0]))
+#define NON_NUMERIC_TOKEN_VALUE_COUNT (sizeof(non_numeric_token_values) / sizeof(non_numeric_token_values[0]))
 // The number of byte values the sweep covers: a char holds 0 to 255 on the
 // family's targets.
 #define BYTE_VALUE_COUNT 256
@@ -34,7 +34,7 @@ static const char NON_NUMERIC_TOKEN_VALUES[] = {'a', 'Z', ' ', ',', ';', '!', '"
 static int is_in_numeric_token_table(const int char_value) {
   // Search the table for the value.
   for (size_t i = 0; i < NUMERIC_TOKEN_VALUE_COUNT; i++) {
-    if (NUMERIC_TOKEN_VALUES[i] == (char)char_value) {
+    if (numeric_token_values[i] == (char)char_value) {
       // The table holds the value: it is a numeric token.
       return 1;
     }
@@ -53,7 +53,7 @@ int run_is_numeric_unit_tests(void) {
   int exit_status = EXIT_SUCCESS;
   // Check the characters of the contract's table: each must return 1.
   for (size_t i = 0; i < NUMERIC_TOKEN_VALUE_COUNT; i++) {
-    char token = NUMERIC_TOKEN_VALUES[i];
+    char token = numeric_token_values[i];
     int result = st_is_numeric(token);
     if (result != 1) {
       printf("[Failed] st_is_numeric('%c') failed: expected 1, got %d.\n", token, result);
@@ -65,7 +65,7 @@ int run_is_numeric_unit_tests(void) {
   }
   // Check characters that are not numeric tokens: each must return 0.
   for (size_t i = 0; i < NON_NUMERIC_TOKEN_VALUE_COUNT; i++) {
-    char token = NON_NUMERIC_TOKEN_VALUES[i];
+    char token = non_numeric_token_values[i];
     int result = st_is_numeric(token);
     if (result != 0) {
       printf("[Failed] st_is_numeric('%c') failed: expected 0, got %d.\n", token, result);
