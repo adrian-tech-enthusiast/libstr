@@ -7,11 +7,15 @@
 #include "../include/strutils.h"
 #include "string_tokenizer_unit_tests.h"
 
-// Room for the longest test string below, "12.5,", plus its NUL terminator.
+/**
+ * Room for the longest test string below, "12.5,", plus its NUL terminator.
+ */
 #define STRING_VALUE_WIDTH 6
-// Room for the longest text st_append_double() appends in the tests below,
-// the 23 characters of DBL_MAX's conversion, plus the NUL terminator: 32
-// covers the 24 the longest conversion needs.
+/**
+ * Room for the longest text st_append_double() appends in the tests below,
+ * the 23 characters of DBL_MAX's conversion, plus the NUL terminator: 32
+ * covers the 24 the longest conversion needs.
+ */
 #define APPEND_BUFFER_WIDTH 32
 
 /** {@inheritdoc} */
@@ -1710,25 +1714,33 @@ int run_st_append_quoted_string_unit_tests(void) {
   return exit_status;
 }
 
-// The random input settings: the number of random strings one run walks
-// through the tokenizer, the longest random string, and the longest random
-// needle. They are run-size choices, not derived from the code.
+/**
+ * The random input settings: the number of random strings one run walks
+ * through the tokenizer, the longest random string, and the longest random
+ * needle. They are run-size choices, not derived from the code.
+ */
 #define RANDOM_STRING_COUNT 256
 #define RANDOM_STRING_MAX_LENGTH 40
 #define RANDOM_NEEDLE_MAX_LENGTH 8
-// The random alphabet: the printable ASCII characters, from ' ' (32) to
-// '~' (126). Printable-only keeps the expected values independent of the
-// platform's signed-char behaviour; the control characters, the NUL and the
-// bytes above 126 are covered by the malformed-input cases above.
+/**
+ * The random alphabet: the printable ASCII characters, from ' ' (32) to
+ * '~' (126). Printable-only keeps the expected values independent of the
+ * platform's signed-char behaviour; the control characters, the NUL and the
+ * bytes above 126 are covered by the malformed-input cases above.
+ */
 #define RANDOM_FIRST_CHARACTER 32
 #define RANDOM_CHARACTER_COUNT 95
 
-// The seed of the random run: the seed is fixed, and the failure lines
-// print it, so the same run always walks the same random strings and a
-// failed case replays from the seed on every platform and every run.
+/**
+ * The seed of the random run: the seed is fixed, and the failure lines
+ * print it, so the same run always walks the same random strings and a
+ * failed case replays from the seed on every platform and every run.
+ */
 #define RANDOM_SEED 1ULL
-// The random state of the linear congruential generator below: it starts at
-// the fixed seed.
+/**
+ * The random state of the linear congruential generator below: it starts at
+ * the fixed seed.
+ */
 static unsigned long long random_state = RANDOM_SEED;
 
 /**

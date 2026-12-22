@@ -6,9 +6,11 @@
 #include <math.h>
 #include "../include/strutils.h"
 
-// Room for the longest st_append_double() conversion: the sign, the
-// DBL_DECIMAL_DIG significant digits, the decimal point, the exponent, and
-// the NUL terminator; 25 bytes at most, so 32 covers every double.
+/**
+ * Room for the longest st_append_double() conversion: the sign, the
+ * DBL_DECIMAL_DIG significant digits, the decimal point, the exponent, and
+ * the NUL terminator; 25 bytes at most, so 32 covers every double.
+ */
 #define DOUBLE_STRING_MAX_SIZE 32
 
 /** {@inheritdoc} */

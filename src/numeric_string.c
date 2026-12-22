@@ -4,11 +4,15 @@
 #include <errno.h>
 #include "../include/strutils.h"
 
-// Room for any int as a string: the sign, up to 10 digits, and the NUL terminator.
+/**
+ * Room for any int as a string: the sign, up to 10 digits, and the NUL terminator.
+ */
 #define ITOS_MAX_SIZE 12
-// Room for the worst case of the st_ldtos conversion below: the sign, up to 4933
-// integer digits (a long double reaches about 1.19e4932), the decimal point, the
-// NUMERIC_STRING_PRECISION decimals, and the NUL terminator.
+/**
+ * Room for the worst case of the st_ldtos conversion below: the sign, up to 4933
+ * integer digits (a long double reaches about 1.19e4932), the decimal point, the
+ * NUMERIC_STRING_PRECISION decimals, and the NUL terminator.
+ */
 #define NUMERIC_STRING_MAX_SIZE 4950
 #define NUMERIC_STRING_PRECISION 13
 
