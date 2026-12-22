@@ -3,20 +3,30 @@
 #include "../include/strutils.h"
 #include "is_numeric_unit_tests.h"
 
-// The character values the contract lists as numeric tokens: the ten
-// digits, the two sign characters, the decimal point and the two exponent
-// letters. Every other character value is not a numeric token.
+/**
+ * The character values the contract lists as numeric tokens: the ten
+ * digits, the two sign characters, the decimal point and the two exponent
+ * letters. Every other character value is not a numeric token.
+ */
 static const char numeric_token_values[] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '+', '.', 'e', 'E'};
-// The number of entries in the table above.
+/**
+ * The number of entries in the table above.
+ */
 #define NUMERIC_TOKEN_VALUE_COUNT (sizeof(numeric_token_values) / sizeof(numeric_token_values[0]))
-// The characters that are not numeric tokens, for the readable checks
-// below: letters, the space, punctuation and the quote. The sweep covers
-// the control characters and the rest.
+/**
+ * The characters that are not numeric tokens, for the readable checks
+ * below: letters, the space, punctuation and the quote. The sweep covers
+ * the control characters and the rest.
+ */
 static const char non_numeric_token_values[] = {'a', 'Z', ' ', ',', ';', '!', '"'};
-// The number of entries in the table above.
+/**
+ * The number of entries in the table above.
+ */
 #define NON_NUMERIC_TOKEN_VALUE_COUNT (sizeof(non_numeric_token_values) / sizeof(non_numeric_token_values[0]))
-// The number of byte values the sweep covers: a char holds 0 to 255 on the
-// family's targets.
+/**
+ * The number of byte values the sweep covers: a char holds 0 to 255 on the
+ * family's targets.
+ */
 #define BYTE_VALUE_COUNT 256
 
 /**

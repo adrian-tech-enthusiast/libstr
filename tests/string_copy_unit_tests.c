@@ -158,10 +158,12 @@ int run_string_copy_unit_tests(void) {
   return exit_status;
 }
 
-// These checks need the allocation wrapper, which only the build that defines
-// LIBSTR_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc
-// -Wl,--wrap=realloc provides (see tests/malloc_wrapper.c); every other build
-// compiles them away.
+/**
+ * These checks need the allocation wrapper, which only the build that defines
+ * LIBSTR_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc
+ * -Wl,--wrap=realloc provides (see tests/malloc_wrapper.c); every other build
+ * compiles them away.
+ */
 #ifdef LIBSTR_TEST_MALLOC_WRAPPER
 
 /**
@@ -227,4 +229,4 @@ int run_string_copy_allocation_unit_tests(void) {
   return exit_status;
 }
 
-#endif /* LIBSTR_TEST_MALLOC_WRAPPER */
+#endif // LIBSTR_TEST_MALLOC_WRAPPER
