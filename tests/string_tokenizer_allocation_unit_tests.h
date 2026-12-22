@@ -2,7 +2,7 @@
 #define STRING_TOKENIZER_ALLOCATION_UNIT_TESTS_H
 
 /**
- * Runs the allocation failure tests for the StringTokenizer functions.
+ * Runs the allocation failure tests for the tokenizer functions.
  *
  * This function checks st_sub_string(), st_slice_string(),
  * st_extract_numbers(), st_extract_double(), st_extract_boolean(),

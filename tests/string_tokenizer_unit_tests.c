@@ -31,7 +31,7 @@ int run_st_create_empty_unit_tests(void) {
   for (int i = 0; i < num_tests; i++) {
     const size_t string_size = string_sizes[i];
     // Create the tokenizer over an empty string of the test size.
-    struct StringTokenizer *tokenizer = st_create_empty(string_size);
+    struct string_tokenizer *tokenizer = st_create_empty(string_size);
     if (tokenizer == NULL) {
       printf("[Failed] st_create_empty(%zu) failed: the tokenizer could not be created.\n", string_size);
       exit_status = EXIT_FAILURE;
@@ -94,7 +94,7 @@ int run_st_extract_numbers_unit_tests(void) {
     const char *expected_value = expected_values[i];
     const size_t expected_position = expected_positions[i];
     // Create the tokenizer over the test string.
-    struct StringTokenizer *tokenizer = st_create(string_value);
+    struct string_tokenizer *tokenizer = st_create(string_value);
     if (tokenizer == NULL) {
       printf("[Failed] st_extract_numbers(\"%s\") failed: the tokenizer could not be created.\n", string_value);
       exit_status = EXIT_FAILURE;
@@ -165,7 +165,7 @@ int run_st_extract_numbers_unit_tests(void) {
  */
 static int check_stops_at_end(char *string_value, const size_t start_position, const size_t expected_position) {
   // Create the tokenizer over the test string.
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_next_token(\"%s\") failed: the tokenizer could not be created.\n", string_value);
     return EXIT_FAILURE;
@@ -199,13 +199,13 @@ static int check_stops_at_end(char *string_value, const size_t start_position, c
  * @param const char *where
  *   Where the position sits, "at the end of" or "past the end of", for the
  *   messages.
- * @param struct StringTokenizer* tokenizer
+ * @param struct string_tokenizer* tokenizer
  *   Pointer to the tokenizer instance, on the position to check.
  *
  * @return int
  *   Returns EXIT_SUCCESS if the checks pass, otherwise EXIT_FAILURE.
  */
-static int check_no_character_left(const char *string_value, const char *where, struct StringTokenizer *tokenizer) {
+static int check_no_character_left(const char *string_value, const char *where, struct string_tokenizer *tokenizer) {
   // The current token must be the closing NUL, not a read past the buffer.
   char token = st_current_token(tokenizer);
   if (token != '\0') {
@@ -251,7 +251,7 @@ static int check_end_after_scan(const char *string_value, const size_t start_pos
     return EXIT_FAILURE;
   }
   // Create the tokenizer over the heap copy.
-  struct StringTokenizer *tokenizer = st_create(string_copy);
+  struct string_tokenizer *tokenizer = st_create(string_copy);
   if (tokenizer == NULL) {
     printf("[Failed] End of string \"%s\": the tokenizer could not be created.\n", string_value);
     free(string_copy);
@@ -292,7 +292,7 @@ static int check_position_past_the_end(const char *string_value) {
     return EXIT_FAILURE;
   }
   // Create the tokenizer over the heap copy.
-  struct StringTokenizer *tokenizer = st_create(string_copy);
+  struct string_tokenizer *tokenizer = st_create(string_copy);
   if (tokenizer == NULL) {
     printf("[Failed] End of string \"%s\": the tokenizer could not be created.\n", string_value);
     free(string_copy);
@@ -376,7 +376,7 @@ int run_st_next_token_unit_tests(void) {
  * failed check: the checks after it walk on from the position this one
  * checks.
  *
- * @param struct StringTokenizer* tokenizer
+ * @param struct string_tokenizer* tokenizer
  *   Pointer to the tokenizer instance, on the value's first character.
  * @param const char *snippet
  *   The JSON snippet being walked, for the messages.
@@ -390,7 +390,7 @@ int run_st_next_token_unit_tests(void) {
  * @return int
  *   Returns EXIT_SUCCESS if all the checks pass, otherwise EXIT_FAILURE.
  */
-static int check_decoded_value(struct StringTokenizer *tokenizer, const char *snippet, const char *value, const size_t last_position, const char next_token) {
+static int check_decoded_value(struct string_tokenizer *tokenizer, const char *snippet, const char *value, const size_t last_position, const char next_token) {
   // The value must match at the tokenizer's position.
   int match_status = st_starts_with(tokenizer, value);
   if (match_status != 1) {
@@ -435,7 +435,7 @@ static int walk_true_in_object(void) {
   char snippet[] = "{\"a\":true}";
   // Create the tokenizer over the snippet. The snippet is on the stack, so
   // the tokenizer does not own it.
-  struct StringTokenizer *tokenizer = st_create(snippet);
+  struct string_tokenizer *tokenizer = st_create(snippet);
   if (tokenizer == NULL) {
     printf("[Failed] Walk of {\"a\":true}: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -506,7 +506,7 @@ static int walk_null_and_false_in_array(void) {
   char snippet[] = "[null,false]";
   // Create the tokenizer over the snippet. The snippet is on the stack, so
   // the tokenizer does not own it.
-  struct StringTokenizer *tokenizer = st_create(snippet);
+  struct string_tokenizer *tokenizer = st_create(snippet);
   if (tokenizer == NULL) {
     printf("[Failed] Walk of [null,false]: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -578,7 +578,7 @@ int run_st_starts_with_unit_tests(void) {
  */
 static int check_appended_double(const double value, const char *expected_text) {
   // Create the tokenizer over an empty buffer wide enough for the text.
-  struct StringTokenizer *tokenizer = st_create_empty(APPEND_BUFFER_WIDTH);
+  struct string_tokenizer *tokenizer = st_create_empty(APPEND_BUFFER_WIDTH);
   if (tokenizer == NULL) {
     printf("[Failed] st_append_double(%.17g) failed: the tokenizer could not be created.\n", value);
     return EXIT_FAILURE;
@@ -626,7 +626,7 @@ int run_st_append_double_unit_tests(void) {
   // The double values to append and the text expected from them, row by row:
   // 0.123456789 is the issue's value, which gcvt() cut to "0.123457"; 0.1
   // and 1.0/3.0 need all the digits to read back exact; -123.4561295663786
-  // is the ldtos() test value, negative; 1234567.0 holds 7 digits, past
+  // is the st_ldtos() test value, negative; 1234567.0 holds 7 digits, past
   // gcvt()'s 6; DBL_MAX and 5e-324 give the longest conversions, 23
   // characters; and -0.0625 is exact in few digits, which the fix must not
   // change.
@@ -655,7 +655,7 @@ int run_st_append_double_unit_tests(void) {
  * the length is not the string's length, 5 for "hello", or when the position
  * and the incremental factor are not their start values, 0.
  *
- * @param const struct StringTokenizer* tokenizer
+ * @param const struct string_tokenizer* tokenizer
  *   Pointer to the tokenizer instance st_create() returned.
  * @param const char *string_value
  *   The string the instance must hold as given.
@@ -663,7 +663,7 @@ int run_st_append_double_unit_tests(void) {
  * @return int
  *   Returns 1 if a field is wrong, otherwise 0.
  */
-static int tokenizer_fields_are_wrong(const struct StringTokenizer *tokenizer, const char *string_value) {
+static int tokenizer_fields_are_wrong(const struct string_tokenizer *tokenizer, const char *string_value) {
   if (tokenizer->string != string_value || tokenizer->length != 5 || tokenizer->position != 0 || tokenizer->incremental_factor != 0) {
     return 1;
   }
@@ -680,7 +680,7 @@ int run_st_create_unit_tests(void) {
   int exit_status = EXIT_SUCCESS;
   // The NULL string: the creation must fail cleanly.
   char *null_string = NULL;
-  struct StringTokenizer *null_tokenizer = st_create(null_string);
+  struct string_tokenizer *null_tokenizer = st_create(null_string);
   if (null_tokenizer != NULL) {
     printf("[Failed] st_create(NULL) failed: expected NULL, got an instance.\n");
     st_destroy(null_tokenizer);
@@ -692,7 +692,7 @@ int run_st_create_unit_tests(void) {
   // The empty string: the creation must fail cleanly, because there is
   // nothing to tokenize.
   char empty_string[] = "";
-  struct StringTokenizer *empty_tokenizer = st_create(empty_string);
+  struct string_tokenizer *empty_tokenizer = st_create(empty_string);
   if (empty_tokenizer != NULL) {
     printf("[Failed] st_create(\"\") failed: expected NULL, got an instance.\n");
     st_destroy(empty_tokenizer);
@@ -705,7 +705,7 @@ int run_st_create_unit_tests(void) {
   // length of the string, the position and the incremental factor at their
   // start values.
   char string_value[] = "hello";
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_create(\"hello\") failed: the tokenizer could not be created.\n");
     exit_status = EXIT_FAILURE;
@@ -733,7 +733,7 @@ int run_st_destroy_unit_tests(void) {
   // Create an instance over a string the caller owns, and destroy it: the
   // instance must free cleanly, and the caller's string must stay intact.
   char string_value[] = "destroy me";
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_destroy check: the tokenizer could not be created.\n");
     printf("\n");
@@ -752,7 +752,7 @@ int run_st_destroy_unit_tests(void) {
   // Create an instance over a buffer the caller owns after st_create_empty(),
   // free the buffer, and destroy the instance: the instance must free
   // cleanly.
-  struct StringTokenizer *empty_tokenizer = st_create_empty(8);
+  struct string_tokenizer *empty_tokenizer = st_create_empty(8);
   if (empty_tokenizer == NULL) {
     printf("[Failed] st_destroy check: the empty tokenizer could not be created.\n");
     printf("\n");
@@ -792,7 +792,7 @@ int run_st_destroy_unit_tests(void) {
  */
 static int check_current_token_case(char *string_value, const size_t position, const char expected_token) {
   // Create the tokenizer over the test string.
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_current_token(\"%s\") failed: the tokenizer could not be created.\n", string_value);
     return EXIT_FAILURE;
@@ -835,7 +835,7 @@ static int check_current_token_case(char *string_value, const size_t position, c
  */
 static int check_current_token_after_next_token(char *string_value, const char expected_token) {
   // Create the tokenizer over the test string.
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_current_token after st_next_token(\"%s\"): the tokenizer could not be created.\n", string_value);
     return EXIT_FAILURE;
@@ -937,7 +937,7 @@ int run_st_sub_string_unit_tests(void) {
     const char *expected_value = expected_values[i];
     const size_t expected_position = expected_positions[i];
     // Create the tokenizer over the test string.
-    struct StringTokenizer *tokenizer = st_create(string_value);
+    struct string_tokenizer *tokenizer = st_create(string_value);
     if (tokenizer == NULL) {
       printf("[Failed] st_sub_string(\"%s\", '%c', '%c') failed: the tokenizer could not be created.\n", string_value, start_delim, end_delim);
       exit_status = EXIT_FAILURE;
@@ -1012,7 +1012,7 @@ int run_st_sub_string_unit_tests(void) {
  */
 static int check_slice_string_case(char *string_value, const size_t start_position, const int length, const char *expected_value, const size_t expected_position) {
   // Create the tokenizer over the test string.
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_slice_string(\"%s\", %d) failed: the tokenizer could not be created.\n", string_value, length);
     return EXIT_FAILURE;
@@ -1141,7 +1141,7 @@ int run_st_extract_double_unit_tests(void) {
     const double expected_value = expected_values[i];
     const int value_flag = value_flags[i];
     // Create the tokenizer over the test string.
-    struct StringTokenizer *tokenizer = st_create(string_value);
+    struct string_tokenizer *tokenizer = st_create(string_value);
     if (tokenizer == NULL) {
       printf("[Failed] st_extract_double(\"%s\") failed: the tokenizer could not be created.\n", string_value);
       exit_status = EXIT_FAILURE;
@@ -1218,7 +1218,7 @@ int run_st_extract_double_unit_tests(void) {
  */
 static int check_extract_boolean_case(char *string_value, const char *needle, const int int_value, const int match_flag, const int expected_value, const size_t expected_position) {
   // Create the tokenizer over the test string.
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_extract_boolean(\"%s\", \"%s\") failed: the tokenizer could not be created.\n", string_value, needle);
     return EXIT_FAILURE;
@@ -1315,7 +1315,7 @@ int run_st_extract_boolean_unit_tests(void) {
  * that the call reports success and that the buffer holds the expected
  * length afterwards.
  *
- * @param struct StringTokenizer* tokenizer
+ * @param struct string_tokenizer* tokenizer
  *   Pointer to the tokenizer instance whose buffer grows.
  * @param const size_t expand_size
  *   The size the step requests.
@@ -1325,7 +1325,7 @@ int run_st_extract_boolean_unit_tests(void) {
  * @return int
  *   Returns EXIT_SUCCESS if the step holds, otherwise EXIT_FAILURE.
  */
-static int check_expand_step(struct StringTokenizer *tokenizer, const size_t expand_size, const size_t expected_length) {
+static int check_expand_step(struct string_tokenizer *tokenizer, const size_t expand_size, const size_t expected_length) {
   // Run the expansion step.
   int expand_status = st_expand_string(tokenizer, expand_size);
   if (expand_status != 0 || tokenizer->length != expected_length) {
@@ -1353,7 +1353,7 @@ static int check_expand_string_sequence(void) {
   // Create the tokenizer over an empty buffer of size 4: the length is 4,
   // the incremental factor is 4, and the buffer holds four spaces and the
   // closing NUL.
-  struct StringTokenizer *tokenizer = st_create_empty(4);
+  struct string_tokenizer *tokenizer = st_create_empty(4);
   if (tokenizer == NULL) {
     printf("[Failed] st_expand_string sequence: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -1430,7 +1430,7 @@ int run_st_expand_string_unit_tests(void) {
  * holds the expected content, the position is the expected one, and the
  * buffer is closed with the NUL at that position.
  *
- * @param const struct StringTokenizer* tokenizer
+ * @param const struct string_tokenizer* tokenizer
  *   Pointer to the tokenizer instance whose buffer holds the appended text.
  * @param const int append_status
  *   The status the append call reported.
@@ -1442,7 +1442,7 @@ int run_st_expand_string_unit_tests(void) {
  * @return int
  *   Returns 1 if the append holds the expected result, otherwise 0.
  */
-static int append_holds_expected_result(const struct StringTokenizer *tokenizer, const int append_status, const char *expected_content, const size_t expected_position) {
+static int append_holds_expected_result(const struct string_tokenizer *tokenizer, const int append_status, const char *expected_content, const size_t expected_position) {
   if (append_status == 0 && strcmp(tokenizer->string, expected_content) == 0 && tokenizer->position == expected_position && tokenizer->string[expected_position] == '\0') {
     return 1;
   }
@@ -1469,7 +1469,7 @@ static int append_holds_expected_result(const struct StringTokenizer *tokenizer,
  */
 static int check_append_string_case(const size_t buffer_size, const char *string_value, const char *expected_content, const size_t expected_position) {
   // Create the tokenizer over an empty buffer of the test size.
-  struct StringTokenizer *tokenizer = st_create_empty(buffer_size);
+  struct string_tokenizer *tokenizer = st_create_empty(buffer_size);
   if (tokenizer == NULL) {
     printf("[Failed] st_append_string(\"%s\") failed: the tokenizer could not be created.\n", string_value);
     return EXIT_FAILURE;
@@ -1504,7 +1504,7 @@ static int check_append_string_case(const size_t buffer_size, const char *string
  */
 static int check_append_string_sequence(void) {
   // Create the tokenizer over an empty buffer of size 4.
-  struct StringTokenizer *tokenizer = st_create_empty(4);
+  struct string_tokenizer *tokenizer = st_create_empty(4);
   if (tokenizer == NULL) {
     printf("[Failed] st_append_string sequence: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -1600,7 +1600,7 @@ int run_st_append_string_unit_tests(void) {
  */
 static int check_append_quoted_string_case(const size_t buffer_size, const char *string_value, const char *expected_content, const size_t expected_position) {
   // Create the tokenizer over an empty buffer of the test size.
-  struct StringTokenizer *tokenizer = st_create_empty(buffer_size);
+  struct string_tokenizer *tokenizer = st_create_empty(buffer_size);
   if (tokenizer == NULL) {
     printf("[Failed] st_append_quoted_string(\"%s\") failed: the tokenizer could not be created.\n", string_value);
     return EXIT_FAILURE;
@@ -1636,7 +1636,7 @@ static int check_append_quoted_string_case(const size_t buffer_size, const char 
  */
 static int check_append_quoted_string_growth(void) {
   // Create the tokenizer over an empty buffer of size 4.
-  struct StringTokenizer *tokenizer = st_create_empty(4);
+  struct string_tokenizer *tokenizer = st_create_empty(4);
   if (tokenizer == NULL) {
     printf("[Failed] st_append_quoted_string growth: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -1798,7 +1798,7 @@ static int check_random_token_walk(char *string) {
   // string's length is its character count.
   size_t length = strlen(string);
   // Create the tokenizer over the random string.
-  struct StringTokenizer *tokenizer = st_create(string);
+  struct string_tokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
     printf("[Failed] random token walk of '%s': the tokenizer could not be created.\n", string);
     return EXIT_FAILURE;
@@ -1854,7 +1854,7 @@ static int check_random_sub_string(char *string) {
   char start_delim = next_random_character();
   char end_delim = next_random_character();
   // Create the tokenizer over the random string.
-  struct StringTokenizer *tokenizer = st_create(string);
+  struct string_tokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
     printf("[Failed] random st_sub_string of '%s': the tokenizer could not be created.\n", string);
     return EXIT_FAILURE;
@@ -1917,13 +1917,13 @@ static int check_random_sub_string(char *string) {
  *   The random string the slice was cut from.
  * @param const size_t slice_length
  *   The requested slice length.
- * @param const struct StringTokenizer* tokenizer
+ * @param const struct string_tokenizer* tokenizer
  *   Pointer to the tokenizer instance the slice moved the position on.
  *
  * @return int
  *   Returns 1 if the slice holds the expected result, otherwise 0.
  */
-static int slice_holds_expected_result(const char *slice, const char *string, const size_t slice_length, const struct StringTokenizer *tokenizer) {
+static int slice_holds_expected_result(const char *slice, const char *string, const size_t slice_length, const struct string_tokenizer *tokenizer) {
   if (slice != NULL && strlen(slice) == slice_length && strncmp(slice, string, slice_length) == 0 && tokenizer->position == slice_length) {
     return 1;
   }
@@ -1949,7 +1949,7 @@ static int check_random_slice(char *string) {
   // A random slice length, up to one past the string's end.
   size_t slice_length = next_random_below(length + 2);
   // Create the tokenizer over the random string.
-  struct StringTokenizer *tokenizer = st_create(string);
+  struct string_tokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
     printf("[Failed] random st_slice_string of '%s': the tokenizer could not be created.\n", string);
     return EXIT_FAILURE;
@@ -1997,7 +1997,7 @@ static int check_random_slice(char *string) {
  * The extraction must return the run of numeric characters at the start of
  * the string, and the position must stay on the run's last character; a
  * string with no numeric characters must return NULL, and the position must
- * not move. The scan below uses is_numeric(), which its own tests check.
+ * not move. The scan below uses st_is_numeric(), which its own tests check.
  *
  * @param char *string
  *   The random string, a mutable array on the caller's stack.
@@ -2011,7 +2011,7 @@ static int check_random_extract_numbers(char *string) {
   // The expected run: the characters from the start while they are numeric
   // tokens.
   size_t run_length = 0;
-  while (run_length < length && is_numeric(string[run_length]) == 1) {
+  while (run_length < length && st_is_numeric(string[run_length]) == 1) {
     run_length++;
   }
   // Build the expected run.
@@ -2019,7 +2019,7 @@ static int check_random_extract_numbers(char *string) {
   memcpy(expected_run, string, run_length);
   expected_run[run_length] = '\0';
   // Create the tokenizer over the random string.
-  struct StringTokenizer *tokenizer = st_create(string);
+  struct string_tokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
     printf("[Failed] random st_extract_numbers of '%s': the tokenizer could not be created.\n", string);
     return EXIT_FAILURE;
@@ -2096,7 +2096,7 @@ static int expected_run_is_one_number(const char *end, const char *expected_run,
  * the start of the string, and NULL when the string holds no numeric
  * characters, when the run is not one number, or when the run overflows a
  * double; a value that underflows toward 0 stays accepted. The scan below
- * uses is_numeric(), which its own tests check, and the conversion's end
+ * uses st_is_numeric(), which its own tests check, and the conversion's end
  * pointer and errno, which the contract defines.
  *
  * @param char *string
@@ -2111,7 +2111,7 @@ static int check_random_extract_double(char *string) {
   // The expected run: the characters from the start while they are numeric
   // tokens.
   size_t run_length = 0;
-  while (run_length < length && is_numeric(string[run_length]) == 1) {
+  while (run_length < length && st_is_numeric(string[run_length]) == 1) {
     run_length++;
   }
   // Build the expected run.
@@ -2129,7 +2129,7 @@ static int check_random_extract_double(char *string) {
   double expected_value = strtod(expected_run, &end);
   int run_is_number = expected_run_is_one_number(end, expected_run, run_length, expected_value, errno);
   // Create the tokenizer over the random string.
-  struct StringTokenizer *tokenizer = st_create(string);
+  struct string_tokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
     printf("[Failed] random st_extract_double of '%s': the tokenizer could not be created.\n", string);
     return EXIT_FAILURE;
@@ -2220,7 +2220,7 @@ static int check_random_match(char *string) {
     expected_position = needle_length - 1;
   }
   // Create the tokenizer over the random string.
-  struct StringTokenizer *tokenizer = st_create(string);
+  struct string_tokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
     printf("[Failed] random match of '%s': the tokenizer could not be created.\n", string);
     return EXIT_FAILURE;
@@ -2281,7 +2281,7 @@ static int check_random_append(char *string) {
   // The length of the random string.
   size_t length = strlen(string);
   // Create the tokenizer over an empty buffer of size 4.
-  struct StringTokenizer *tokenizer = st_create_empty(4);
+  struct string_tokenizer *tokenizer = st_create_empty(4);
   if (tokenizer == NULL) {
     printf("[Failed] random st_append_string of '%s': the tokenizer could not be created.\n", string);
     return EXIT_FAILURE;
@@ -2350,7 +2350,7 @@ static int check_random_case(char *string, const size_t length, const int case_i
   // The empty string: st_create() must fail cleanly, because there is
   // nothing to tokenize; the walk below needs at least one character.
   if (length == 0) {
-    struct StringTokenizer *tokenizer = st_create(string);
+    struct string_tokenizer *tokenizer = st_create(string);
     if (tokenizer != NULL) {
       printf("[Failed] random case %d: st_create(\"\") returned an instance.\n", case_index);
       st_destroy(tokenizer);

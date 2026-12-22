@@ -48,31 +48,31 @@ static int is_in_numeric_token_table(const int char_value) {
  */
 int run_is_numeric_unit_tests(void) {
   // Show friendly message.
-  printf("------------------- is_numeric(x) -------------------\n");
+  printf("------------------- st_is_numeric(x) -------------------\n");
   // Keep the exit status of every check.
   int exit_status = EXIT_SUCCESS;
   // Check the characters of the contract's table: each must return 1.
   for (size_t i = 0; i < NUMERIC_TOKEN_VALUE_COUNT; i++) {
     char token = NUMERIC_TOKEN_VALUES[i];
-    int result = is_numeric(token);
+    int result = st_is_numeric(token);
     if (result != 1) {
-      printf("[Failed] is_numeric('%c') failed: expected 1, got %d.\n", token, result);
+      printf("[Failed] st_is_numeric('%c') failed: expected 1, got %d.\n", token, result);
       exit_status = EXIT_FAILURE;
     } else {
       // Print success message.
-      printf("[Passed] is_numeric('%c') is 1.\n", token);
+      printf("[Passed] st_is_numeric('%c') is 1.\n", token);
     }
   }
   // Check characters that are not numeric tokens: each must return 0.
   for (size_t i = 0; i < NON_NUMERIC_TOKEN_VALUE_COUNT; i++) {
     char token = NON_NUMERIC_TOKEN_VALUES[i];
-    int result = is_numeric(token);
+    int result = st_is_numeric(token);
     if (result != 0) {
-      printf("[Failed] is_numeric('%c') failed: expected 0, got %d.\n", token, result);
+      printf("[Failed] st_is_numeric('%c') failed: expected 0, got %d.\n", token, result);
       exit_status = EXIT_FAILURE;
     } else {
       // Print success message.
-      printf("[Passed] is_numeric('%c') is 0.\n", token);
+      printf("[Passed] st_is_numeric('%c') is 0.\n", token);
     }
   }
   // Sweep every byte value against the contract's table: the function must
@@ -80,20 +80,20 @@ int run_is_numeric_unit_tests(void) {
   // value, because most of the values are not printable.
   int failed_value_count = 0;
   for (int char_value = 0; char_value < BYTE_VALUE_COUNT; char_value++) {
-    // The character as is_numeric() takes it.
+    // The character as st_is_numeric() takes it.
     char token = (char)char_value;
     // The value the contract requires for this character.
     int expected_value = is_in_numeric_token_table(char_value);
-    int result = is_numeric(token);
+    int result = st_is_numeric(token);
     if (result != expected_value) {
-      printf("[Failed] is_numeric(byte %d) failed: expected %d, got %d.\n", char_value, expected_value, result);
+      printf("[Failed] st_is_numeric(byte %d) failed: expected %d, got %d.\n", char_value, expected_value, result);
       exit_status = EXIT_FAILURE;
       failed_value_count = failed_value_count + 1;
     }
   }
   // Print the sweep summary when every value holds.
   if (failed_value_count == 0) {
-    printf("[Passed] is_numeric() returns 1 for the contract's %d characters and 0 for the other %d byte values.\n", (int)NUMERIC_TOKEN_VALUE_COUNT, BYTE_VALUE_COUNT - (int)NUMERIC_TOKEN_VALUE_COUNT);
+    printf("[Passed] st_is_numeric() returns 1 for the contract's %d characters and 0 for the other %d byte values.\n", (int)NUMERIC_TOKEN_VALUE_COUNT, BYTE_VALUE_COUNT - (int)NUMERIC_TOKEN_VALUE_COUNT);
   }
   printf("\n");
   // Return exit status.
