@@ -14,7 +14,7 @@
 /**
  * {@inheritdoc}
  */
-struct StringTokenizer *st_create(char *string) {
+struct string_tokenizer *st_create(char *string) {
   if (string == NULL) {
     return NULL;
   }
@@ -22,8 +22,8 @@ struct StringTokenizer *st_create(char *string) {
   if (length == 0) {
     return NULL;
   }
-  size_t size = sizeof(struct StringTokenizer);
-  struct StringTokenizer *tokenizer = (struct StringTokenizer *)malloc(size);
+  size_t size = sizeof(struct string_tokenizer);
+  struct string_tokenizer *tokenizer = (struct string_tokenizer *)malloc(size);
   if (tokenizer != NULL) {
     // Init String Tokenizer object properties.
     tokenizer->string = string;
@@ -37,7 +37,7 @@ struct StringTokenizer *st_create(char *string) {
 /**
  * {@inheritdoc}
  */
-struct StringTokenizer *st_create_empty(const size_t string_size) {
+struct string_tokenizer *st_create_empty(const size_t string_size) {
   // Create the empty string.
   char *string = (char *)malloc(string_size + sizeof(""));
   if (string == NULL) {
@@ -49,7 +49,7 @@ struct StringTokenizer *st_create_empty(const size_t string_size) {
   // must stop inside the allocation.
   string[string_size] = '\0';
   // Do the normal create.
-  struct StringTokenizer *tokenizer = st_create(string);
+  struct string_tokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
     free(string);
     return NULL;
@@ -63,7 +63,7 @@ struct StringTokenizer *st_create_empty(const size_t string_size) {
 /**
  * {@inheritdoc}
  */
-void st_destroy(struct StringTokenizer *tokenizer) {
+void st_destroy(struct string_tokenizer *tokenizer) {
   free(tokenizer);
   tokenizer = NULL;
 }
@@ -71,7 +71,7 @@ void st_destroy(struct StringTokenizer *tokenizer) {
 /**
  * {@inheritdoc}
  */
-void st_next_token(struct StringTokenizer *tokenizer) {
+void st_next_token(struct string_tokenizer *tokenizer) {
   // Put the cursor on the closing NUL when it is at or past the end of the
   // string: the position never goes past the end.
   if (tokenizer->position >= tokenizer->length) {
@@ -91,7 +91,7 @@ void st_next_token(struct StringTokenizer *tokenizer) {
 /**
  * {@inheritdoc}
  */
-char st_current_token(struct StringTokenizer *tokenizer) {
+char st_current_token(struct string_tokenizer *tokenizer) {
   // The position is a public field: a caller can set it past the end of the
   // string, and the read below must not run past the buffer. Past the end,
   // return the closing NUL, the character callers test for the end.
@@ -104,7 +104,7 @@ char st_current_token(struct StringTokenizer *tokenizer) {
 /**
  * {@inheritdoc}
  */
-char *st_sub_string(struct StringTokenizer *tokenizer, const char start_delim, const char end_delim) {
+char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, const char end_delim) {
   // Get the current token in the tokenizer.
   char token = tokenizer->string[tokenizer->position];
   // Check the start of the string.
@@ -143,7 +143,7 @@ char *st_sub_string(struct StringTokenizer *tokenizer, const char start_delim, c
 /**
  * {@inheritdoc}
  */
-char *st_slice_string(struct StringTokenizer *tokenizer, const int length) {
+char *st_slice_string(struct string_tokenizer *tokenizer, const int length) {
   // A negative length asks for no slice; reject it before the size arithmetic.
   if (length < 0) {
     return NULL;
@@ -181,12 +181,12 @@ char *st_slice_string(struct StringTokenizer *tokenizer, const int length) {
 /**
  * {@inheritdoc}
  */
-char *st_extract_numbers(struct StringTokenizer *tokenizer) {
+char *st_extract_numbers(struct string_tokenizer *tokenizer) {
   // Get the current token in the tokenizer.
   char token = tokenizer->string[tokenizer->position];
   // Calculate the length of the numeric string.
   size_t start = tokenizer->position;
-  while (token != '\0' && is_numeric(token) == 1) {
+  while (token != '\0' && st_is_numeric(token) == 1) {
     tokenizer->position++;
     token = tokenizer->string[tokenizer->position];
   }
@@ -251,7 +251,7 @@ static int double_conversion_is_invalid(const char *end, const char *numbers, co
 /**
  * {@inheritdoc}
  */
-double *st_extract_double(struct StringTokenizer *tokenizer) {
+double *st_extract_double(struct string_tokenizer *tokenizer) {
   // Extract numbers from string.
   char *numbers = st_extract_numbers(tokenizer);
   if (numbers == NULL) {
@@ -292,7 +292,7 @@ double *st_extract_double(struct StringTokenizer *tokenizer) {
 /**
  * {@inheritdoc}
  */
-int st_starts_with(struct StringTokenizer *tokenizer, const char *needle) {
+int st_starts_with(struct string_tokenizer *tokenizer, const char *needle) {
   // Save current tokenizer position.
   size_t original_position = tokenizer->position;
   // Get the maximum number of characters to be extracted.
@@ -327,7 +327,7 @@ int st_starts_with(struct StringTokenizer *tokenizer, const char *needle) {
 /**
  * {@inheritdoc}
  */
-int *st_extract_boolean(struct StringTokenizer *tokenizer, const char *bool_value, const int int_value) {
+int *st_extract_boolean(struct string_tokenizer *tokenizer, const char *bool_value, const int int_value) {
   // Search for the bool string.
   if (st_starts_with(tokenizer, bool_value) == 0) {
     return NULL;
@@ -346,7 +346,7 @@ int *st_extract_boolean(struct StringTokenizer *tokenizer, const char *bool_valu
 /**
  * {@inheritdoc}
  */
-int st_expand_string(struct StringTokenizer *tokenizer, const size_t size) {
+int st_expand_string(struct string_tokenizer *tokenizer, const size_t size) {
   // Check if we have enough space in the tokenizer buffer to append the requested string.
   if ((tokenizer->position + size) < tokenizer->length) {
     // The buffer already has enough space for the requested string size.
@@ -372,7 +372,7 @@ int st_expand_string(struct StringTokenizer *tokenizer, const size_t size) {
 /**
  * {@inheritdoc}
  */
-int st_append_string(struct StringTokenizer *tokenizer, const char *string) {
+int st_append_string(struct string_tokenizer *tokenizer, const char *string) {
   // Get the length of the string to append.
   size_t length = strlen(string);
   // Check if we have enough space in the tokenizer buffer to append the given string.
@@ -396,7 +396,7 @@ int st_append_string(struct StringTokenizer *tokenizer, const char *string) {
 /**
  * {@inheritdoc}
  */
-int st_append_quoted_string(struct StringTokenizer *tokenizer, const char *string) {
+int st_append_quoted_string(struct string_tokenizer *tokenizer, const char *string) {
   if (st_append_string(tokenizer, "\"") != 0) {
     return 1;
   }
@@ -412,7 +412,7 @@ int st_append_quoted_string(struct StringTokenizer *tokenizer, const char *strin
 /**
  * {@inheritdoc}
  */
-int st_append_double(struct StringTokenizer *tokenizer, const double *value) {
+int st_append_double(struct string_tokenizer *tokenizer, const double *value) {
   // Buffer to hold the converted double value as a string.
   char string[DOUBLE_STRING_MAX_SIZE];
   // Convert the double to its decimal text. DBL_DECIMAL_DIG significant

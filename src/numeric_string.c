@@ -6,7 +6,7 @@
 
 // Room for any int as a string: the sign, up to 10 digits, and the NUL terminator.
 #define ITOS_MAX_SIZE 12
-// Room for the worst case of the ldtos conversion below: the sign, up to 4933
+// Room for the worst case of the st_ldtos conversion below: the sign, up to 4933
 // integer digits (a long double reaches about 1.19e4932), the decimal point, the
 // NUMERIC_STRING_PRECISION decimals, and the NUL terminator.
 #define NUMERIC_STRING_MAX_SIZE 4950
@@ -15,7 +15,7 @@
 /**
  * {@inheritdoc}
  */
-char *itos(int value) {
+char *st_itos(int value) {
   // Allocate room for the converted value.
   char *str = (char *)malloc(ITOS_MAX_SIZE);
   if (str == NULL) {
@@ -29,7 +29,7 @@ char *itos(int value) {
 /**
  * {@inheritdoc}
  */
-char *ldtos(long double value) {
+char *st_ldtos(long double value) {
   // Format into a buffer sized for the conversion's worst case, so the string
   // is never truncated.
   char buffer[NUMERIC_STRING_MAX_SIZE];
@@ -54,7 +54,7 @@ char *ldtos(long double value) {
 /**
  * {@inheritdoc}
  */
-long double stold(const char *numeric_string) {
+long double st_stold(const char *numeric_string) {
   char *endptr;
   errno = 0; // Reset errno before the call
   long double value = strtold(numeric_string, &endptr);

@@ -2,9 +2,9 @@
 #define IS_NUMERIC_UNIT_TESTS_H
 
 /**
- * Runs the unit tests for the is_numeric() function.
+ * Runs the unit tests for the st_is_numeric() function.
  *
- * This function tests is_numeric() against its contract: the characters it
+ * This function tests st_is_numeric() against its contract: the characters it
  * returns 1 for are the ten digits, the two sign characters, the decimal
  * point and the two exponent letters; every other character value returns
  * 0. It checks the contract's characters one by one, characters that are

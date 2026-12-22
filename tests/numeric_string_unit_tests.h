@@ -10,10 +10,10 @@
 int run_numeric_string_tests(void);
 
 /**
- * Run unit tests for the itos() function.
+ * Run unit tests for the st_itos() function.
  *
- * This function tests the itos function with a set of predefined integers and their
- * corresponding string representations. It compares the output of itos with the expected
+ * This function tests the st_itos function with a set of predefined integers and their
+ * corresponding string representations. It compares the output of st_itos with the expected
  * string values and prints the results.
  *
  * @return int
@@ -22,10 +22,10 @@ int run_numeric_string_tests(void);
 int run_itos_unit_tests(void);
 
 /**
- * Run unit tests for the ldtos() function.
+ * Run unit tests for the st_ldtos() function.
  *
- * This function tests the ldtos function with a set of predefined long doubles and their
- * corresponding string representations. It compares the output of ldtos with the expected
+ * This function tests the st_ldtos function with a set of predefined long doubles and their
+ * corresponding string representations. It compares the output of st_ldtos with the expected
  * string values and prints the results.
  *
  * @return int
@@ -34,10 +34,10 @@ int run_itos_unit_tests(void);
 int run_ldtos_unit_tests(void);
 
 /**
- * Run unit tests for the stold() function.
+ * Run unit tests for the st_stold() function.
  *
- * This function tests the stold function with a set of predefined strings and their
- * corresponding long double values. It compares the output of stold with the expected
+ * This function tests the st_stold function with a set of predefined strings and their
+ * corresponding long double values. It compares the output of st_stold with the expected
  * long double values and prints the results.
  *
  * @return int

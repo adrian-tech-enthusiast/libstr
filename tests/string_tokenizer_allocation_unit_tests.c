@@ -30,7 +30,7 @@ static int check_st_sub_string_allocation_failures(void) {
   // decoder holds it.
   char string_value[] = "\"key\"";
   // Create the tokenizer over the test string.
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_sub_string allocation check: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -56,7 +56,7 @@ static int check_st_sub_string_allocation_failures(void) {
   // Fail each allocation in turn; the extraction must return NULL every time.
   for (int call_to_fail = 1; call_to_fail <= allocation_count; ++call_to_fail) {
     // A fresh tokenizer per failed call: every call starts at position 0.
-    struct StringTokenizer *failed_tokenizer = st_create(string_value);
+    struct string_tokenizer *failed_tokenizer = st_create(string_value);
     if (failed_tokenizer == NULL) {
       printf("[Failed] st_sub_string allocation check: the tokenizer could not be created.\n");
       return EXIT_FAILURE;
@@ -100,7 +100,7 @@ static int check_st_slice_string_allocation_failures(void) {
   // The string to slice: the first two characters are the slice under test.
   char string_value[] = "abcdef";
   // Create the tokenizer over the test string.
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_slice_string allocation check: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -126,7 +126,7 @@ static int check_st_slice_string_allocation_failures(void) {
   // Fail each allocation in turn; the slice must return NULL every time.
   for (int call_to_fail = 1; call_to_fail <= allocation_count; ++call_to_fail) {
     // A fresh tokenizer per failed call: every call starts at position 0.
-    struct StringTokenizer *failed_tokenizer = st_create(string_value);
+    struct string_tokenizer *failed_tokenizer = st_create(string_value);
     if (failed_tokenizer == NULL) {
       printf("[Failed] st_slice_string allocation check: the tokenizer could not be created.\n");
       return EXIT_FAILURE;
@@ -170,7 +170,7 @@ static int check_st_extract_numbers_allocation_failures(void) {
   // The string to extract from: a number stopped by the comma.
   char string_value[] = "123,";
   // Create the tokenizer over the test string.
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_extract_numbers allocation check: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -196,7 +196,7 @@ static int check_st_extract_numbers_allocation_failures(void) {
   // Fail each allocation in turn; the extraction must return NULL every time.
   for (int call_to_fail = 1; call_to_fail <= allocation_count; ++call_to_fail) {
     // A fresh tokenizer per failed call: every call starts at position 0.
-    struct StringTokenizer *failed_tokenizer = st_create(string_value);
+    struct string_tokenizer *failed_tokenizer = st_create(string_value);
     if (failed_tokenizer == NULL) {
       printf("[Failed] st_extract_numbers allocation check: the tokenizer could not be created.\n");
       return EXIT_FAILURE;
@@ -242,7 +242,7 @@ static int check_st_extract_double_allocation_failures(void) {
   // The string to extract from: a number stopped by the comma.
   char string_value[] = "12.5,";
   // Create the tokenizer over the test string.
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_extract_double allocation check: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -268,7 +268,7 @@ static int check_st_extract_double_allocation_failures(void) {
   // Fail each allocation in turn; the extraction must return NULL every time.
   for (int call_to_fail = 1; call_to_fail <= allocation_count; ++call_to_fail) {
     // A fresh tokenizer per failed call: every call starts at position 0.
-    struct StringTokenizer *failed_tokenizer = st_create(string_value);
+    struct string_tokenizer *failed_tokenizer = st_create(string_value);
     if (failed_tokenizer == NULL) {
       printf("[Failed] st_extract_double allocation check: the tokenizer could not be created.\n");
       return EXIT_FAILURE;
@@ -313,7 +313,7 @@ static int check_st_extract_boolean_allocation_failures(void) {
   // The string to extract from: a boolean stopped by the comma.
   char string_value[] = "true,";
   // Create the tokenizer over the test string.
-  struct StringTokenizer *tokenizer = st_create(string_value);
+  struct string_tokenizer *tokenizer = st_create(string_value);
   if (tokenizer == NULL) {
     printf("[Failed] st_extract_boolean allocation check: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -339,7 +339,7 @@ static int check_st_extract_boolean_allocation_failures(void) {
   // Fail each allocation in turn; the extraction must return NULL every time.
   for (int call_to_fail = 1; call_to_fail <= allocation_count; ++call_to_fail) {
     // A fresh tokenizer per failed call: every call starts at position 0.
-    struct StringTokenizer *failed_tokenizer = st_create(string_value);
+    struct string_tokenizer *failed_tokenizer = st_create(string_value);
     if (failed_tokenizer == NULL) {
       printf("[Failed] st_extract_boolean allocation check: the tokenizer could not be created.\n");
       return EXIT_FAILURE;
@@ -387,7 +387,7 @@ static int check_st_expand_string_allocation_failures(void) {
   // The size to expand to: past the buffer, so the call reallocates.
   const size_t expand_size = 100;
   // Create the tokenizer over an empty buffer of the test size.
-  struct StringTokenizer *tokenizer = st_create_empty(string_size);
+  struct string_tokenizer *tokenizer = st_create_empty(string_size);
   if (tokenizer == NULL) {
     printf("[Failed] st_expand_string allocation check: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -413,7 +413,7 @@ static int check_st_expand_string_allocation_failures(void) {
   for (int call_to_fail = 1; call_to_fail <= realloc_count; ++call_to_fail) {
     // A fresh tokenizer per failed call: the failed call starts at the
     // original size.
-    struct StringTokenizer *failed_tokenizer = st_create_empty(string_size);
+    struct string_tokenizer *failed_tokenizer = st_create_empty(string_size);
     if (failed_tokenizer == NULL) {
       printf("[Failed] st_expand_string allocation check: the tokenizer could not be created.\n");
       return EXIT_FAILURE;
@@ -474,7 +474,7 @@ static int check_st_append_string_allocation_failures(void) {
   const char *append_value = "0123456789";
   // Create the tokenizer over an empty buffer of the test size. st_create_empty()
   // fills the buffer with spaces and closes it with the NUL.
-  struct StringTokenizer *tokenizer = st_create_empty(string_size);
+  struct string_tokenizer *tokenizer = st_create_empty(string_size);
   if (tokenizer == NULL) {
     printf("[Failed] st_append_string allocation check: the tokenizer could not be created.\n");
     return EXIT_FAILURE;
@@ -500,7 +500,7 @@ static int check_st_append_string_allocation_failures(void) {
   for (int call_to_fail = 1; call_to_fail <= realloc_count; ++call_to_fail) {
     // A fresh tokenizer per failed call: the failed call starts at the
     // original size and content.
-    struct StringTokenizer *failed_tokenizer = st_create_empty(string_size);
+    struct string_tokenizer *failed_tokenizer = st_create_empty(string_size);
     if (failed_tokenizer == NULL) {
       printf("[Failed] st_append_string allocation check: the tokenizer could not be created.\n");
       return EXIT_FAILURE;

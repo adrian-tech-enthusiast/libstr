@@ -2,7 +2,7 @@
 #define STRING_TOKENIZER_UNIT_TESTS_H
 
 /**
- * Runs all the unit tests for the StringTokenizer functions.
+ * Runs all the unit tests for the tokenizer functions.
  *
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
@@ -224,7 +224,7 @@ int run_st_append_string_unit_tests(void);
 int run_st_append_quoted_string_unit_tests(void);
 
 /**
- * Runs the random input checks for the StringTokenizer functions.
+ * Runs the random input checks for the tokenizer functions.
  *
  * This function walks 256 random strings of printable ASCII characters,
  * from the empty string to 40 characters, through every tokenizer function:
