@@ -8,6 +8,7 @@
 #include "is_numeric_unit_tests.h"
 #include "number_language_unit_tests.h"
 #include "string_copy_unit_tests.h"
+#include "character_unit_tests.h"
 #include "string_tokenizer_allocation_unit_tests.h"
 
 /**
@@ -50,6 +51,10 @@ int main(int argc, char const *argv[]) {
     return EXIT_FAILURE;
   }
   if (run_string_copy_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  if (run_character_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
