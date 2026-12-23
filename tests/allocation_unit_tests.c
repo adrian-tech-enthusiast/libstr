@@ -373,7 +373,7 @@ static int check_job(const struct allocating_job *job, struct allocator_counter 
       is_right = 0;
     }
   }
-  printf("[%s] %s asks for memory %zu times, expected %zu, and reports each failure.\n", (is_right == 1) ? "Passed" : "Failed", job->name, call_count, job->call_count);
+  printf("[%s] %s: %zu calls for memory, expected %zu, and each failure is reported.\n", (is_right == 1) ? "Passed" : "Failed", job->name, call_count, job->call_count);
   return (is_right == 1) ? 0 : 1;
 }
 
@@ -390,8 +390,8 @@ int run_allocation_unit_tests(struct allocator_counter *counter) {
     {"st_slice_string()", take_slice, 2},
     {"st_extract_numbers()", take_numbers, 2},
     {"st_extract_double()", take_double, 3},
-    {"st_extract_boolean()", take_boolean, 3},
-    {"st_starts_with()", find_start, 2},
+    {"st_extract_boolean()", take_boolean, 2},
+    {"st_starts_with()", find_start, 1},
     {"st_expand_string()", expand_buffer, 3},
     {"st_append_string()", append_string, 3},
     {"st_append_quoted_string()", append_quoted_string, 5},

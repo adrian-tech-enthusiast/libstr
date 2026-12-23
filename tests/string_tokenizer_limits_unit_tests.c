@@ -197,6 +197,30 @@ static int check_sizes_near_the_largest(void) {
 }
 
 /**
+ * Checks st_starts_with() from a position behind the end, and with a word that
+ * goes on after the end: a caller can make the text shorter with its length.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_start_behind_the_end(void) {
+  char text[] = "ab";
+  struct string_tokenizer *tokenizer = st_create(text);
+  if (tokenizer == NULL) {
+    return report(0, "a tokenizer for two characters");
+  }
+  tokenizer->position = 5;
+  const int found = st_starts_with(tokenizer, "a");
+  int failures = report(found == 0 && tokenizer->position == 5, "nothing starts behind the end, and the position stays");
+  tokenizer->position = 0;
+  tokenizer->length = 1;
+  const int found_longer = st_starts_with(tokenizer, "ab");
+  failures += report(found_longer == 0 && tokenizer->position == 0, "a word that goes on after the end isn't found");
+  st_destroy(tokenizer);
+  return failures;
+}
+
+/**
  * Checks a position past the end: there is no room to count from there.
  *
  * @return int
@@ -307,6 +331,7 @@ int run_string_tokenizer_limits_unit_tests(void) {
   failures += check_step_from_the_end();
   failures += check_sizes_near_the_largest();
   failures += check_expansion_past_the_end();
+  failures += check_start_behind_the_end();
   failures += check_largest_empty_string();
   failures += check_reading_without_a_tokenizer();
   failures += check_writing_without_a_tokenizer();

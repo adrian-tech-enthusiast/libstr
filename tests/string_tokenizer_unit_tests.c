@@ -14,8 +14,7 @@
 #define STRING_VALUE_WIDTH 6
 /**
  * Room for the longest text st_append_double() appends in the tests below,
- * the 23 characters of DBL_MAX's conversion, plus the NUL terminator: 32
- * covers the 24 the longest conversion needs.
+ * the 24 characters of -DBL_MAX, plus the NUL terminator: 32 covers them.
  */
 #define APPEND_BUFFER_WIDTH 32
 
@@ -661,11 +660,11 @@ int run_st_append_double_unit_tests(void) {
   // 0.123456789 is the issue's value, which gcvt() cut to "0.123457"; 0.1
   // and 1.0/3.0 need all the digits to read back exact; -123.4561295663786
   // is the st_ldtos() test value, negative; 1234567.0 holds 7 digits, past
-  // gcvt()'s 6; DBL_MAX and 5e-324 give the longest conversions, 23
-  // characters; and -0.0625 is exact in few digits, which the fix must not
-  // change.
-  const double double_values[] = {0.123456789, 0.1, 1.0 / 3.0, -123.4561295663786, 1234567.0, DBL_MAX, 5e-324, -0.0625};
-  const char *expected_texts[] = {"0.123456789", "0.10000000000000001", "0.33333333333333331", "-123.45612956637861", "1234567", "1.7976931348623157e+308", "4.9406564584124654e-324", "-0.0625"};
+  // gcvt()'s 6; DBL_MAX and 5e-324 give 23 characters, and -DBL_MAX gives 24,
+  // the longest text of all doubles; and -0.0625 is exact in few digits, which
+  // the fix must not change.
+  const double double_values[] = {0.123456789, 0.1, 1.0 / 3.0, -123.4561295663786, 1234567.0, DBL_MAX, -DBL_MAX, 5e-324, -0.0625};
+  const char *expected_texts[] = {"0.123456789", "0.10000000000000001", "0.33333333333333331", "-123.45612956637861", "1234567", "1.7976931348623157e+308", "-1.7976931348623157e+308", "4.9406564584124654e-324", "-0.0625"};
   // Calculate the number of cases to test.
   int num_tests = sizeof(double_values) / sizeof(double_values[0]);
   // Show friendly message.
@@ -1002,11 +1001,13 @@ static int check_st_sub_string(char *string_value, char start_delim, char end_de
  *   The position to start from: the text's length, or more.
  * @param const char start_delim
  *   The character the substring starts after.
+ * @param const char end_delim
+ *   The end delimiter to give it.
  *
  * @return int
  *   EXIT_SUCCESS if the case passes, otherwise EXIT_FAILURE.
  */
-static int check_sub_string_past_the_end(const size_t position, const char start_delim) {
+static int check_sub_string_past_the_end(const size_t position, const char start_delim, const char end_delim) {
   // The tokenizer knows the text ab" only, of length 3.
   char characters[] = {'a', 'b', '"', '\0', '"', 'k', 'e', 'y', '"', '\0'};
   struct string_tokenizer *tokenizer = st_create(characters);
@@ -1015,17 +1016,17 @@ static int check_sub_string_past_the_end(const size_t position, const char start
     return EXIT_FAILURE;
   }
   tokenizer->position = position;
-  char *sub_string = st_sub_string(tokenizer, start_delim, '"');
+  char *sub_string = st_sub_string(tokenizer, start_delim, end_delim);
   // Save the position the extraction left; the destroy below frees it.
   size_t final_position = tokenizer->position;
   st_destroy(tokenizer);
   // There is nothing to extract, and the position must not move.
   if (sub_string != NULL || final_position != position) {
-    printf("[Failed] st_sub_string() with the start delimiter %d at position %zu of 3: expected NULL and position %zu, got '%s' and position %zu.\n", start_delim, position, position, (sub_string != NULL) ? sub_string : "NULL", final_position);
+    printf("[Failed] st_sub_string() with the delimiters %d and %d at position %zu of 3: expected NULL and position %zu, got '%s' and position %zu.\n", start_delim, end_delim, position, position, (sub_string != NULL) ? sub_string : "NULL", final_position);
     allocator_free(sub_string);
     return EXIT_FAILURE;
   }
-  printf("[Passed] st_sub_string() with the start delimiter %d at position %zu of 3 is NULL, position %zu.\n", start_delim, position, final_position);
+  printf("[Passed] st_sub_string() with the delimiters %d and %d at position %zu of 3 is NULL, position %zu.\n", start_delim, end_delim, position, final_position);
   return EXIT_SUCCESS;
 }
 
@@ -1039,17 +1040,16 @@ int run_st_sub_string_unit_tests(void) {
   //   returns the key, and the position stays on the closing quote;
   // - "(key)" uses two different delimiters;
   // - "\"\"" holds an empty substring;
-  // - "\"" holds the start delimiter as its last character: the substring
-  //   is empty, and the position stays on the closing NUL;
-  // - "\"abc" holds no end delimiter: the scan runs to the closing NUL and
-  //   the extraction returns the rest of the string (malformed input);
+  // - "\"" and "\"abc" hold no end delimiter: the extraction returns NULL, and
+  //   the position does not move;
+  // - "\"abc" with the closing NUL as its end delimiter gives the rest;
   // - "abc" does not start with the start delimiter: the extraction returns
   //   NULL, and the position does not move.
-  char string_values[][8] = {"\"key\"", "(key)", "\"\"", "\"", "\"abc", "abc"};
-  const char start_delimiters[] = {'"', '(', '"', '"', '"', '"'};
-  const char end_delimiters[] = {'"', ')', '"', '"', '"', '"'};
-  const char *expected_values[] = {"key", "key", "", "", "abc", NULL};
-  const size_t expected_positions[] = {4, 4, 1, 1, 4, 0};
+  char string_values[][8] = {"\"key\"", "(key)", "\"\"", "\"", "\"abc", "\"abc", "abc"};
+  const char start_delimiters[] = {'"', '(', '"', '"', '"', '"', '"'};
+  const char end_delimiters[] = {'"', ')', '"', '"', '"', '\0', '"'};
+  const char *expected_values[] = {"key", "key", "", NULL, NULL, "abc", NULL};
+  const size_t expected_positions[] = {4, 4, 1, 0, 0, 4, 0};
   // Calculate the number of cases to test.
   int num_tests = sizeof(string_values) / sizeof(string_values[0]);
   // Test the cases.
@@ -1066,11 +1066,12 @@ int run_st_sub_string_unit_tests(void) {
   }
   // Test the end of the text and a position past it. The closing NUL is no
   // start delimiter, although it is the character that stands there.
-  const size_t end_positions[] = {3, 4, 4};
-  const char end_start_delimiters[] = {'\0', '"', '\0'};
+  const size_t end_positions[] = {3, 4, 4, 3};
+  const char end_start_delimiters[] = {'\0', '"', '\0', '\0'};
+  const char end_end_delimiters[] = {'"', '"', '"', '\0'};
   const size_t end_count = sizeof(end_positions) / sizeof(end_positions[0]);
   for (size_t i = 0; i < end_count; i++) {
-    if (check_sub_string_past_the_end(end_positions[i], end_start_delimiters[i]) != EXIT_SUCCESS) {
+    if (check_sub_string_past_the_end(end_positions[i], end_start_delimiters[i], end_end_delimiters[i]) != EXIT_SUCCESS) {
       exit_status = EXIT_FAILURE;
     }
   }
@@ -1927,9 +1928,9 @@ static int check_random_token_walk(char *string) {
  * Walk a random string through st_sub_string() with random delimiters.
  *
  * The extraction must return NULL when the string does not start with the
- * start delimiter, and the position must stay; otherwise it must return the
- * run between the first character and the first end delimiter or the
- * string's end, and the position must stay on that end character.
+ * start delimiter, or has no end delimiter after it, and the position must
+ * stay; otherwise it must return the run between the first character and the
+ * first end delimiter, and the position must stay on that end delimiter.
  *
  * @param char *string
  *   The random string, a mutable array on the caller's stack.
@@ -1951,9 +1952,14 @@ static int check_random_sub_string(char *string) {
   }
   // Extract the sub string.
   char *sub_string = st_sub_string(tokenizer, start_delim, end_delim);
-  // The string does not start with the start delimiter: the extraction must
-  // return NULL, and the position must not move.
-  if (string[0] != start_delim) {
+  // Where the first end delimiter is, or the string's end when there is none.
+  size_t end = 1;
+  while (end < length && string[end] != end_delim) {
+    end++;
+  }
+  // The string does not start with the start delimiter, or has no end
+  // delimiter: the extraction must return NULL, and the position must not move.
+  if (string[0] != start_delim || end == length) {
     if (sub_string != NULL || tokenizer->position != 0) {
       printf("[Failed] random st_sub_string('%s', '%c', '%c'): expected NULL and position 0.\n", string, start_delim, end_delim);
       if (sub_string != NULL) {
@@ -1968,11 +1974,7 @@ static int check_random_sub_string(char *string) {
     return EXIT_SUCCESS;
   }
   // The expected substring: the characters from index 1 up to the first end
-  // delimiter or the string's end; the position stays on that end character.
-  size_t end = 1;
-  while (end < length && string[end] != end_delim) {
-    end++;
-  }
+  // delimiter; the position stays on it.
   size_t expected_length = end - 1;
   char expected[RANDOM_STRING_MAX_LENGTH + 1];
   memcpy(expected, string + 1, expected_length);
