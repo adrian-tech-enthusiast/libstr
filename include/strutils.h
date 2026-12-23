@@ -4,6 +4,12 @@
 #include <stdlib.h>
 
 /**
+ * Room for the text of any double that st_write_double() writes: the sign, 17
+ * digits, the point, an exponent such as e-308, and the closing NUL.
+ */
+#define ST_DOUBLE_TEXT_SIZE 25
+
+/**
  * Struct definition for tokenizing a given string.
  */
 struct string_tokenizer {
@@ -268,9 +274,8 @@ int st_append_quoted_string(struct string_tokenizer *tokenizer, const char *stri
  * String tokenizer, appends the given double value to the tokenizer buffer.
  *
  * The value is appended as its decimal text, without quotes, so callers that
- * encode numbers, such as a JSON encoder, can write it as a number. The text
- * keeps the full precision of a double: DBL_DECIMAL_DIG significant digits
- * read back as the same value through strtod().
+ * encode numbers, such as a JSON encoder, can write it as a number. It is the
+ * text that st_write_double() gives.
  *
  * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
@@ -323,6 +328,8 @@ char *st_itos(int value);
 /**
  * Converts a long double into a numeric string.
  *
+ * The text has 13 decimals, and a point as its decimal sign in every language.
+ *
  * @param long double value
  *   The long double value to convert.
  *
@@ -335,14 +342,41 @@ char *st_ldtos(long double value);
 /**
  * Converts a numeric string into a long double.
  *
+ * The whole text must be one number, but for spaces before it. The decimal sign
+ * is a point, whatever language the program has set. Hexadecimal numbers, "inf"
+ * and "nan" are read too.
+ *
  * @param const char *numeric_string
  *   A pointer to the null-terminated numeric string to convert.
  *
  * @return long double
- *   The resulting long double. If the conversion fails, returns 0 and sets errno
- *   appropriately: EINVAL when the pointer is NULL.
+ *   The resulting long double, with errno 0. If the conversion fails, returns 0
+ *   and sets errno: EINVAL when the pointer is NULL or the text isn't one number,
+ *   ERANGE when the number is too large or too small for a long double, and
+ *   ENOMEM when there is no memory. Only a language with another decimal sign
+ *   needs memory.
  */
 long double st_stold(const char *numeric_string);
+
+/**
+ * Writes a double as a text that gives the same double when it is read.
+ *
+ * The text has 17 significant digits, and an exponent when it needs one, such as
+ * "-0.10000000000000001" or "1e+22". Its decimal sign is a point, whatever language
+ * the program has set. st_parse_double() reads it back bit for bit. Infinity and
+ * "not a number" become "inf" and "nan", which st_parse_double() refuses.
+ *
+ * @param double value
+ *   The number.
+ * @param char *text
+ *   Receives the text with its closing NUL, on success only.
+ * @param size_t size
+ *   The number of bytes at text. ST_DOUBLE_TEXT_SIZE is enough for every double.
+ *
+ * @return int
+ *   0 on success. 1 when text is NULL, or size is too small.
+ */
+int st_write_double(double value, char *text, size_t size);
 
 /**
  * Reads a whole number from the first characters of a text, or refuses it.
@@ -369,8 +403,9 @@ int st_parse_size(const char *text, size_t length, size_t *value_out);
  * The text must be one number and nothing else: a sign or none, digits with one
  * point or none, and an exponent or none, such as "-12.5e3". "1." and ".5" are
  * numbers too. A space, text around the number, hexadecimal digits, "inf" and
- * "nan" are refused. A number that is too small for a double gives what strtod()
- * gives: the nearest one, or 0.
+ * "nan" are refused. The decimal sign is a point, whatever language the program
+ * has set. A number that is too small for a double gives what strtod() gives: the
+ * nearest one, or 0.
  *
  * @param const char *text
  *   The text, with its closing NUL.
@@ -378,8 +413,9 @@ int st_parse_size(const char *text, size_t length, size_t *value_out);
  *   Receives the number, on success only.
  *
  * @return int
- *   0 on success. 1 when a pointer is NULL, the text isn't one number, or the
- *   number is too large for a double.
+ *   0 on success. 1 when a pointer is NULL, the text isn't one number, the
+ *   number is too large for a double, or there is no memory. Only a language
+ *   with another decimal sign needs memory.
  */
 int st_parse_double(const char *text, double *value_out);
 

@@ -1,7 +1,8 @@
+#include <float.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <errno.h>
 #include "../include/strutils.h"
 
 /**
@@ -10,11 +11,44 @@
 #define ITOS_MAX_SIZE 12
 /**
  * Room for the worst case of the st_ldtos conversion below: the sign, up to 4933
- * integer digits (a long double reaches about 1.19e4932), the decimal point, the
- * NUMERIC_STRING_PRECISION decimals, and the NUL terminator.
+ * integer digits (a long double reaches about 1.19e4932), the decimal sign of the
+ * program's language, the NUMERIC_STRING_PRECISION decimals, and the NUL
+ * terminator.
  */
-#define NUMERIC_STRING_MAX_SIZE 4950
+#define NUMERIC_STRING_MAX_SIZE (4950 + MB_LEN_MAX)
 #define NUMERIC_STRING_PRECISION 13
+
+/**
+ * Puts a point where a written number has the decimal sign of the program's
+ * language.
+ *
+ * That sign can have several bytes. The text gets shorter then.
+ *
+ * @param char *number
+ *   The text that printf() wrote for a number, with its closing NUL.
+ */
+static void put_point(char *number) {
+  // The sign follows the first digits. "inf" and "nan" have none.
+  const size_t digits_start = (number[0] == '-') ? 1 : 0;
+  size_t sign_start = digits_start;
+  while (number[sign_start] >= '0' && number[sign_start] <= '9') {
+    sign_start++;
+  }
+  if (sign_start == digits_start) {
+    return;
+  }
+  // Most languages have a point already. A whole number ends here, or goes on
+  // with its exponent.
+  char *sign = &number[sign_start];
+  if (*sign == '.' || *sign == '\0' || *sign == 'e') {
+    return;
+  }
+  // The decimals follow the point, with the closing NUL.
+  const size_t sign_length = strcspn(sign, "0123456789");
+  const size_t rest_size = strlen(&sign[sign_length]) + 1;
+  sign[0] = '.';
+  memmove(&sign[1], &sign[sign_length], rest_size);
+}
 
 /** {@inheritdoc} */
 char *st_itos(int value) {
@@ -24,7 +58,7 @@ char *st_itos(int value) {
     return NULL; // Memory allocation failed
   }
   // Write the string; the allocation covers every int, so nothing is truncated.
-  snprintf(str, ITOS_MAX_SIZE, "%d", value);
+  (void)snprintf(str, ITOS_MAX_SIZE, "%d", value);
   return str;
 }
 
@@ -40,8 +74,9 @@ char *st_ldtos(long double value) {
   if (written < 0 || written >= (int)sizeof(buffer)) {
     return NULL;
   }
+  put_point(buffer);
   // Allocate the exact room the conversion needs, its NUL terminator included.
-  size_t size = (size_t)written + 1;
+  size_t size = strlen(buffer) + 1;
   char *str = malloc(size);
   if (str == NULL) {
     return NULL; // Memory allocation failed
@@ -52,22 +87,23 @@ char *st_ldtos(long double value) {
 }
 
 /** {@inheritdoc} */
-long double st_stold(const char *numeric_string) {
-  // No text is no number.
-  if (numeric_string == NULL) {
-    errno = EINVAL;
-    return 0;
+int st_write_double(double value, char *text, size_t size) {
+  if (text == NULL) {
+    return 1;
   }
-  char *endptr;
-  errno = 0; // Reset errno before the call
-  long double value = strtold(numeric_string, &endptr);
-
-  if (errno != 0) {
-    return 0; // Conversion error occurred
+  // DBL_DECIMAL_DIG significant digits always read back as the same value.
+  char number[ST_DOUBLE_TEXT_SIZE + MB_LEN_MAX];
+  const int written = snprintf(number, sizeof(number), "%.*g", DBL_DECIMAL_DIG, value);
+  // A negative count is an error, and a count of the size or more a cut text.
+  if (written < 0 || written >= (int)sizeof(number)) {
+    return 1;
   }
-  if (*endptr != '\0') {
-    errno = EINVAL; // Not all input was converted
-    return 0;
+  put_point(number);
+  // Leave the caller's place alone when the text doesn't fit.
+  const size_t number_size = strlen(number) + 1;
+  if (number_size > size) {
+    return 1;
   }
-  return value;
+  memcpy(text, number, number_size);
+  return 0;
 }

@@ -33,6 +33,11 @@
 #define TOKENIZER_SIZE 64
 
 /**
+ * The decimal sign of Pashto and Persian, a character with two bytes in UTF-8.
+ */
+#define ARABIC_DECIMAL_SIGN "\xD9\xAB"
+
+/**
  * Prints the result of one check.
  *
  * @param const int is_right
@@ -92,7 +97,7 @@ static int check_parse_double_numbers(void) {
  *   The number of failures.
  */
 static int check_parse_double_refusals(void) {
-  const char *texts[] = {"", "1,5", ",5", "1.234,5", "1,234.5", "1.2.3", "1.5x", "1.5 ", ".", "1.5e999"};
+  const char *texts[] = {"", "1,5", ",5", "1.234,5", "1,234.5", "1.2.3", "1.5x", "1.5 ", ".", "1.5e999", "1" ARABIC_DECIMAL_SIGN "5"};
   const size_t text_count = sizeof(texts) / sizeof(texts[0]);
   int failure_count = 0;
   for (size_t i = 0; i < text_count; i++) {
@@ -133,8 +138,8 @@ static int check_stold_numbers(void) {
  *   The number of failures.
  */
 static int check_stold_refusals(void) {
-  const char *texts[] = {"", " ", "invalid", "1,5", ",5", "1.234,5", "1,234.5", "1.2.3", "1.5x", "1.5 ", "1.5e99999"};
-  const int errors[] = {EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, ERANGE};
+  const char *texts[] = {"", " ", "invalid", "1,5", ",5", "1.234,5", "1,234.5", "1.2.3", "1.5x", "1.5 ", "1" ARABIC_DECIMAL_SIGN "5", "1.5e99999", "1.5e99999,", "1.5e99999x"};
+  const int errors[] = {EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, ERANGE, EINVAL, EINVAL};
   const size_t text_count = sizeof(texts) / sizeof(texts[0]);
   int failure_count = 0;
   for (size_t i = 0; i < text_count; i++) {
@@ -343,13 +348,13 @@ static int check_random_values(void) {
  * nothing. Elsewhere each of them needs one copy. Only a build with the wrapper
  * around malloc() can make it fail; see malloc_wrapper.h.
  *
- * @param const int has_comma
- *   1 when the decimal sign of the language is a comma, otherwise 0.
+ * @param const int has_point
+ *   1 when the decimal sign of the language is a point, otherwise 0.
  *
  * @return int
  *   The number of failures.
  */
-static int check_failed_allocation(const int has_comma) {
+static int check_failed_allocation(const int has_point) {
   int failure_count = 0;
 #ifdef LIBSTR_TEST_MALLOC_WRAPPER
   double value = UNTOUCHED_DOUBLE;
@@ -363,14 +368,15 @@ static int check_failed_allocation(const int has_comma) {
   const int error = errno;
   const int long_double_call_count = malloc_wrapper_call_count();
   malloc_wrapper_reset();
-  failure_count += report(double_call_count == has_comma && long_double_call_count == has_comma, "only a language with another sign needs memory");
-  if (has_comma == 1) {
+  const int expected_call_count = (has_point == 1) ? 0 : 1;
+  failure_count += report(double_call_count == expected_call_count && long_double_call_count == expected_call_count, "only a language with another sign needs memory");
+  if (has_point == 0) {
     const int is_untouched = has_same_bits(value, UNTOUCHED_DOUBLE);
     failure_count += report(status == 1 && is_untouched == 1, "st_parse_double() without memory returns 1");
     failure_count += report(long_value == 0.0L && error == ENOMEM, "st_stold() without memory says so");
   }
 #else
-  (void)has_comma;
+  (void)has_point;
 #endif
   return failure_count;
 }
@@ -378,13 +384,13 @@ static int check_failed_allocation(const int has_comma) {
 /**
  * Runs every check in the language that the program has now.
  *
- * @param const int has_comma
- *   1 when the decimal sign of the language is a comma, otherwise 0.
+ * @param const int has_point
+ *   1 when the decimal sign of the language is a point, otherwise 0.
  *
  * @return int
  *   The number of failures.
  */
-static int check_language(const int has_comma) {
+static int check_language(const int has_point) {
   int (*checks[])(void) = {
     check_parse_double_numbers,
     check_parse_double_refusals,
@@ -403,15 +409,16 @@ static int check_language(const int has_comma) {
   for (size_t i = 0; i < check_count; i++) {
     failure_count += checks[i]();
   }
-  failure_count += check_failed_allocation(has_comma);
+  failure_count += check_failed_allocation(has_point);
   return failure_count;
 }
 
 /** {@inheritdoc} */
 int run_number_language_unit_tests(void) {
   printf("------------------- numbers in every language -------------------\n");
-  const char *languages[] = {"C", "es_ES.utf8", "de_DE.utf8"};
-  const int have_comma[] = {0, 1, 1};
+  const char *languages[] = {"C", "es_ES.utf8", "de_DE.utf8", "ps_AF.utf8"};
+  // How printf() writes 0.5 in each language.
+  const char *halves[] = {"0.5", "0,5", "0,5", "0" ARABIC_DECIMAL_SIGN "5"};
   const size_t language_count = sizeof(languages) / sizeof(languages[0]);
   int failure_count = 0;
   for (size_t i = 0; i < language_count; i++) {
@@ -419,13 +426,13 @@ int run_number_language_unit_tests(void) {
       printf("[Skipped] This machine doesn't have the language %s.\n", languages[i]);
       continue;
     }
-    // Without its comma, a language would prove nothing.
+    // With another sign than the expected one, a language would prove nothing.
     char sample[TOKENIZER_SIZE];
     (void)snprintf(sample, sizeof(sample), "%.1f", 0.5);
-    const char *expected_sample = (have_comma[i] == 1) ? "0,5" : "0.5";
-    const int is_expected = (strcmp(sample, expected_sample) == 0);
+    const int is_expected = (strcmp(sample, halves[i]) == 0);
     failure_count += report(is_expected, "the language has the decimal sign that this test needs");
-    failure_count += check_language(have_comma[i]);
+    const int has_point = (strcmp(halves[i], "0.5") == 0);
+    failure_count += check_language(has_point);
   }
   // A program starts in this language, and the tests after this one need it.
   (void)setlocale(LC_ALL, "C");
