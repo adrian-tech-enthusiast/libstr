@@ -30,7 +30,7 @@ version 3.0.0:
 1. Download the library and its header:
 
    ```bash
-   VERSION=v3.0.0
+   VERSION=v3.1.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so -o /usr/local/lib/libstr.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstr/$VERSION/include/strutils.h -o /usr/local/include/strutils.h
    ```
