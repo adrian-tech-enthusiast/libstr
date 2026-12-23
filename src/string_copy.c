@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../include/strutils.h"
@@ -19,4 +20,19 @@ char *st_copy_string(const char *string) {
   memcpy(string_copy, string, string_length + 1);
   // Return the copy.
   return string_copy;
+}
+
+/** {@inheritdoc} */
+char *st_copy_characters(const char *text, size_t length) {
+  // The block has one byte more than the characters, for the closing NUL.
+  if (text == NULL || length == SIZE_MAX) {
+    return NULL;
+  }
+  char *copy = malloc(length + 1);
+  if (copy == NULL) {
+    return NULL;
+  }
+  memcpy(copy, text, length);
+  copy[length] = '\0';
+  return copy;
 }
