@@ -4,6 +4,7 @@
 #include <math.h>
 #include <errno.h>
 #include <float.h>
+#include <allocator.h>
 #include "../include/strutils.h"
 #include "numeric_string_unit_tests.h"
 
@@ -29,13 +30,13 @@ int run_itos_unit_tests(void) {
     }
     if (strcmp(result, string_value) != 0) {
       printf("st_itos(%d) failed: expected '%s', got '%s'\n", int_value, string_value, result);
-      free(result);
+      allocator_free(result);
       exit_status = EXIT_FAILURE;
       continue;
     }
     // Print success message.
     printf("[Passed] st_itos(%d) is '%s'.\n", int_value, result);
-    free(result);
+    allocator_free(result);
   }
   printf("\n");
   // Return exist status
@@ -79,7 +80,7 @@ static int check_ldtos_largest_values(void) {
       printf("[Passed] st_ldtos(LDBL_MAX) is the whole conversion, %zu characters.\n", max_length);
     }
     // Free the converted string; the caller owns it.
-    free(max_string);
+    allocator_free(max_string);
   }
   // Check the negative of the largest long double: the sign adds one character.
   char *min_string = st_ldtos(-LDBL_MAX);
@@ -98,7 +99,7 @@ static int check_ldtos_largest_values(void) {
       printf("[Passed] st_ldtos(-LDBL_MAX) is the whole conversion, %zu characters.\n", min_length);
     }
     // Free the converted string; the caller owns it.
-    free(min_string);
+    allocator_free(min_string);
   }
   return exit_status;
 }
@@ -125,13 +126,13 @@ int run_ldtos_unit_tests(void) {
     }
     if (strcmp(result, string_value) != 0) {
       printf("[Failed] st_ldtos(%.13Lf) failed: expected '%s', got '%s'\n", ld_value, string_value, result);
-      free(result);
+      allocator_free(result);
       exit_status = EXIT_FAILURE;
       continue;
     }
     // Print success message.
     printf("[Passed] st_ldtos(%.13Lf) is '%s'.\n", ld_value, result);
-    free(result);
+    allocator_free(result);
   }
   // Check the largest long double and its negative convert in full.
   if (check_ldtos_largest_values() == EXIT_FAILURE) {

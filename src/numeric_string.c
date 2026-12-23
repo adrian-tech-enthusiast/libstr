@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/strutils.h"
 
 /**
@@ -53,7 +54,7 @@ static void put_point(char *number) {
 /** {@inheritdoc} */
 char *st_itos(int value) {
   // Allocate room for the converted value.
-  char *str = malloc(ITOS_MAX_SIZE);
+  char *str = allocator_allocate(ITOS_MAX_SIZE, sizeof(char));
   if (str == NULL) {
     return NULL; // Memory allocation failed
   }
@@ -77,7 +78,7 @@ char *st_ldtos(long double value) {
   put_point(buffer);
   // Allocate the exact room the conversion needs, its NUL terminator included.
   size_t size = strlen(buffer) + 1;
-  char *str = malloc(size);
+  char *str = allocator_allocate(size, sizeof(char));
   if (str == NULL) {
     return NULL; // Memory allocation failed
   }

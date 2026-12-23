@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/strutils.h"
 
 /**
@@ -126,7 +127,7 @@ static void find_decimal_sign(char *sign) {
 static char *copy_with_sign(const char *text, const char *sign) {
   const size_t length = strlen(text);
   const size_t sign_length = strlen(sign);
-  char *copy = malloc(length + sign_length + 1);
+  char *copy = allocator_allocate(length + sign_length + 1, sizeof(char));
   if (copy == NULL) {
     return NULL;
   }
@@ -188,7 +189,7 @@ static int read_double_with_point(const char *text, double *value_out) {
     return 1;
   }
   const int status = read_double(copy, value_out);
-  free(copy);
+  allocator_free(copy);
   return status;
 }
 
@@ -250,7 +251,7 @@ static int read_long_double_with_point(const char *text, long double *value_out)
     return ENOMEM;
   }
   const int error = read_long_double(copy, value_out);
-  free(copy);
+  allocator_free(copy);
   return error;
 }
 

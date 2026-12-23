@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/strutils.h"
 #include "string_tokenizer_limits_unit_tests.h"
 
@@ -41,13 +42,13 @@ static int report(int passed, const char *check_name) {
  * Frees a tokenizer and the buffer that it reads.
  *
  * @param struct string_tokenizer *tokenizer
- *   The tokenizer; its string comes from malloc().
+ *   The tokenizer; its string comes from allocator_allocate().
  */
 static void destroy_with_string(struct string_tokenizer *tokenizer) {
   if (tokenizer == NULL) {
     return;
   }
-  free(tokenizer->string);
+  allocator_free(tokenizer->string);
   st_destroy(tokenizer);
 }
 
@@ -65,7 +66,7 @@ static int check_append_to_a_full_buffer(void) {
   char *text = st_copy_string("abc");
   struct string_tokenizer *tokenizer = st_create(text);
   if (tokenizer == NULL) {
-    free(text);
+    allocator_free(text);
     return report(0, "a tokenizer for the full buffer");
   }
   tokenizer->position = tokenizer->length;

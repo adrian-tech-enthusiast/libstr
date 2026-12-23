@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/strutils.h"
 #include "parse_number_unit_tests.h"
 
@@ -164,14 +165,14 @@ static int check_size_wrong_characters(void) {
  */
 static int check_size_without_closing_nul(void) {
   const size_t length = 3;
-  char *digits = malloc(length);
+  char *digits = allocator_allocate(length, sizeof(char));
   if (digits == NULL) {
     printf("[Failed] The block for the digits could not be allocated.\n");
     return EXIT_FAILURE;
   }
   memcpy(digits, "987", length);
   const int exit_status = check_size(digits, length, 0, 987);
-  free(digits);
+  allocator_free(digits);
   return exit_status;
 }
 
