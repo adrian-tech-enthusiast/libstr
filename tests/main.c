@@ -6,6 +6,7 @@
 #include "string_tokenizer_limits_unit_tests.h"
 #include "string_tokenizer_unit_tests.h"
 #include "is_numeric_unit_tests.h"
+#include "number_language_unit_tests.h"
 #include "string_copy_unit_tests.h"
 #include "string_tokenizer_allocation_unit_tests.h"
 
@@ -41,6 +42,10 @@ int main(int argc, char const *argv[]) {
     return EXIT_FAILURE;
   }
   if (run_is_numeric_unit_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  if (run_number_language_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
