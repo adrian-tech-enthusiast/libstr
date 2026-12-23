@@ -1,6 +1,7 @@
 #include <errno.h>
 #include <float.h>
 #include <limits.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -124,7 +125,12 @@ static int write_digits(double value, int digit_count, char *text, size_t size) 
     return 1;
   }
   char number[WRITTEN_DOUBLE_SIZE];
-  (void)snprintf(number, sizeof(number), "%.*g", digit_count, value);
+  if (isnan(value) != 0) {
+    // printf() writes its sign too, which says nothing.
+    (void)snprintf(number, sizeof(number), "nan");
+  } else {
+    (void)snprintf(number, sizeof(number), "%.*g", digit_count, value);
+  }
   put_point(number);
   // Leave the caller's place alone when the text doesn't fit.
   const size_t number_size = strlen(number) + 1;
@@ -154,7 +160,12 @@ static int is_full_number(double value) {
 }
 
 /**
- * Finds the fewest digits with which a double reads back as the same one.
+ * Finds the fewest digits with which printf() writes a text that reads back as the
+ * same double.
+ *
+ * printf() gives the nearest text of each length. For a few powers of two, another
+ * text of one digit less reads back too. A search for it would cost more than it
+ * gives.
  *
  * @param double value
  *   The number.

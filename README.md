@@ -15,8 +15,8 @@ buffer that grows as you append to it, and conversions between numbers and texts
 - **Numbers:** `st_itos()`, `st_ldtos()` and `st_stold()` convert between numbers and texts.
   `st_parse_size()` and `st_parse_double()` read a number or say that the text isn't one.
   `st_write_double()` writes one that `st_parse_double()` reads back bit for bit, and
-  `st_write_short_double()` does it with the fewest digits. The decimal sign is always a point, also
-  in a program that is set to a language with a comma.
+  `st_write_short_double()` does it with as few digits as `printf()` needs for that. The decimal sign
+  is always a point, also in a program that is set to a language with a comma.
 - **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8, and
   `st_hexadecimal_value()` reads a hexadecimal digit.
 - **Clear ownership:** the text in a tokenizer is yours, and `st_destroy()` leaves it alone. Each
@@ -143,7 +143,7 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_itos()`, `st_ldtos()`, `st_stold()` | convert between numbers and texts |
 | `st_parse_size()`, `st_parse_double()` | read a text that must be one whole number, or one decimal number |
 | `st_write_double()` | writes a decimal number into a place of yours, with 17 digits |
-| `st_write_short_double()` | the same with the fewest digits, for a person to read: `0.1` |
+| `st_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
 | `st_is_numeric()` | checks a character |
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
 | `st_write_utf8()` | writes a character of Unicode as UTF-8 |
