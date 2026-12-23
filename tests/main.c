@@ -3,6 +3,7 @@
 #include "../include/strutils.h"
 #include "numeric_string_unit_tests.h"
 #include "parse_number_unit_tests.h"
+#include "string_tokenizer_limits_unit_tests.h"
 #include "string_tokenizer_unit_tests.h"
 #include "is_numeric_unit_tests.h"
 #include "string_copy_unit_tests.h"
@@ -32,6 +33,10 @@ int main(int argc, char const *argv[]) {
     return EXIT_FAILURE;
   }
   if (run_string_tokenizer_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  if (run_string_tokenizer_limits_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
