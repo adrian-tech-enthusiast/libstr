@@ -329,6 +329,45 @@ char *st_ldtos(long double value);
 long double st_stold(const char *numeric_string);
 
 /**
+ * Reads a whole number from the first characters of a text, or refuses it.
+ *
+ * All of these characters must be digits. Leading zeros are accepted. A space, a
+ * sign and any other character are refused.
+ *
+ * @param const char *text
+ *   The text. It doesn't need a closing NUL.
+ * @param size_t length
+ *   The number of characters to read.
+ * @param size_t *value_out
+ *   Receives the number, on success only.
+ *
+ * @return int
+ *   0 on success. 1 when a pointer is NULL, the length is 0, a character is no
+ *   digit, or the number doesn't fit a size_t.
+ */
+int st_parse_size(const char *text, size_t length, size_t *value_out);
+
+/**
+ * Reads a decimal number from a whole text, or refuses the text.
+ *
+ * The text must be one number and nothing else: a sign or none, digits with one
+ * point or none, and an exponent or none, such as "-12.5e3". "1." and ".5" are
+ * numbers too. A space, text around the number, hexadecimal digits, "inf" and
+ * "nan" are refused. A number that is too small for a double gives what strtod()
+ * gives: the nearest one, or 0.
+ *
+ * @param const char *text
+ *   The text, with its closing NUL.
+ * @param double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return int
+ *   0 on success. 1 when a pointer is NULL, the text isn't one number, or the
+ *   number is too large for a double.
+ */
+int st_parse_double(const char *text, double *value_out);
+
+/**
  * Copies a string to a new block.
  *
  * The copy holds the string's characters and its closing NUL. The caller owns
@@ -344,5 +383,21 @@ long double st_stold(const char *numeric_string);
  *   fails. The caller is responsible for freeing the allocated memory.
  */
 char *st_copy_string(const char *string);
+
+/**
+ * Copies the first characters of a text to a new block, and adds a closing NUL.
+ *
+ * A NUL among these characters is copied like any other character.
+ *
+ * @param const char *text
+ *   The text. It doesn't need a closing NUL.
+ * @param size_t length
+ *   The number of characters to copy. The text must have as many.
+ *
+ * @return char*
+ *   The copy, which the caller frees. NULL when text is NULL, the length is too
+ *   large for a block, or the memory is missing.
+ */
+char *st_copy_characters(const char *text, size_t length);
 
 #endif // STRUTILS_H

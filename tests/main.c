@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include "../include/strutils.h"
 #include "numeric_string_unit_tests.h"
+#include "parse_number_unit_tests.h"
 #include "string_tokenizer_unit_tests.h"
 #include "is_numeric_unit_tests.h"
 #include "string_copy_unit_tests.h"
@@ -23,6 +24,10 @@ int main(int argc, char const *argv[]) {
   (void)argc;
   (void)argv;
   if (run_numeric_string_tests() == EXIT_FAILURE) {
+    // Unit tests failed.
+    return EXIT_FAILURE;
+  }
+  if (run_parse_number_unit_tests() == EXIT_FAILURE) {
     // Unit tests failed.
     return EXIT_FAILURE;
   }
