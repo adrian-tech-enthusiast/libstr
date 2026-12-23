@@ -1,10 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <math.h>
 #include <errno.h>
 #include <float.h>
 #include <allocator.h>
+#include <test.h>
 #include "../include/strutils.h"
 #include "numeric_string_unit_tests.h"
 
@@ -143,26 +143,6 @@ int run_ldtos_unit_tests(void) {
   return exit_status;
 }
 
-/**
- * Helper function to compare two floating-point numbers.
- *
- * This function compares two floating-point numbers to see if they are within a small
- * epsilon range of each other.
- *
- * @param long double a
- *   The first floating-point number.
- * @param long double b
- *   The second floating-point number.
- * @param long double epsilon
- *   The tolerance range for comparison.
- *
- * @return int
- *   Returns 1 if the numbers are within the epsilon range, otherwise returns 0.
- */
-static int compare_floats(long double a, long double b, long double epsilon) {
-  return fabsl(a - b) < epsilon;
-}
-
 /** {@inheritdoc} */
 int run_stold_unit_tests(void) {
   // Define string and expected long double values used for testing.
@@ -190,7 +170,8 @@ int run_stold_unit_tests(void) {
       exit_status = EXIT_FAILURE;
       continue;
     }
-    if (!compare_floats(result, ld_value, 0.0000000000001)) {
+    const int is_same = unit_test_is_same_numberl(result, ld_value);
+    if (is_same == 0) {
       printf("[Failed]  st_stold(\"%s\") failed: expected %.13Lf, got %.13Lf.\n", string_value, ld_value, result);
       exit_status = EXIT_FAILURE;
       continue;

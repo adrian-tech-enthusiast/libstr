@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <prng.h>
+#include <test.h>
 #include "../include/strutils.h"
 #include "parse_number_unit_tests.h"
 
@@ -25,6 +27,11 @@
  */
 #define RANDOM_TEXT_COUNT 100000
 #define RANDOM_TEXT_MAX_LENGTH 8
+
+/**
+ * The start of the random numbers. It draws the same texts in every run.
+ */
+#define RANDOM_SEED 1
 
 /**
  * Parses the first characters of a text as a size, and checks the result.
@@ -177,21 +184,6 @@ static int check_size_without_closing_nul(void) {
 }
 
 /**
- * Compares two numbers bit by bit, so 0.0 and -0.0 are different.
- *
- * @param const double first
- *   The first number.
- * @param const double second
- *   The second number.
- *
- * @return int
- *   1 when they are the same, otherwise 0.
- */
-static int is_same_double(const double first, const double second) {
-  return memcmp(&first, &second, sizeof(double)) == 0;
-}
-
-/**
  * Parses a text as a decimal number, and checks the result.
  *
  * @param const char *text
@@ -209,7 +201,7 @@ static int check_double(const char *text, const int expected_status, const doubl
   const int status = st_parse_double(text, &value);
   const double wanted_value = (expected_status == 0) ? expected_value : UNTOUCHED_DOUBLE;
   const char *shown_text = (text != NULL) ? text : "(no text)";
-  if (status != expected_status || is_same_double(value, wanted_value) == 0) {
+  if (status != expected_status || unit_test_is_same_number(value, wanted_value) == 0) {
     printf("[Failed] st_parse_double(\"%s\") returned %d with %.17g, expected %d with %.17g.\n", shown_text, status, value, expected_status, wanted_value);
     return EXIT_FAILURE;
   }
@@ -364,24 +356,6 @@ static int is_number_by_table(const char *text) {
 }
 
 /**
- * Draws the next number of the xorshift64 generator.
- *
- * @param uint64_t *state
- *   The state of the generator, never 0.
- * @param const size_t limit
- *   The number to stay below, greater than 0.
- *
- * @return size_t
- *   A number from 0 to limit - 1.
- */
-static size_t draw_below(uint64_t *state, const size_t limit) {
-  *state ^= *state << 13;
-  *state ^= *state >> 7;
-  *state ^= *state << 17;
-  return (size_t)(*state % limit);
-}
-
-/**
  * Checks random texts of the characters that numbers are made of.
  *
  * st_parse_double() must accept exactly the texts that the second check
@@ -392,14 +366,15 @@ static size_t draw_below(uint64_t *state, const size_t limit) {
  */
 static int check_random_doubles(void) {
   const char alphabet[] = "0123456789.-+eEx ";
-  // A fixed seed draws the same texts in every run.
-  uint64_t state = 0x9E3779B97F4A7C15ULL;
+  struct prng prng;
+  prng_seed(&prng, RANDOM_SEED);
   size_t accepted_count = 0;
   for (size_t i = 0; i < RANDOM_TEXT_COUNT; ++i) {
     char text[RANDOM_TEXT_MAX_LENGTH + 1];
-    const size_t length = draw_below(&state, RANDOM_TEXT_MAX_LENGTH + 1);
+    const size_t length = (size_t)prng_next_below(&prng, RANDOM_TEXT_MAX_LENGTH + 1);
     for (size_t j = 0; j < length; ++j) {
-      text[j] = alphabet[draw_below(&state, sizeof(alphabet) - 1)];
+      const uint64_t letter = prng_next_below(&prng, sizeof(alphabet) - 1);
+      text[j] = alphabet[letter];
     }
     text[length] = '\0';
     const double expected_value = strtod(text, NULL);
@@ -407,7 +382,7 @@ static int check_random_doubles(void) {
     double value = UNTOUCHED_DOUBLE;
     const int status = st_parse_double(text, &value);
     const double wanted_value = (expected_status == 0) ? expected_value : UNTOUCHED_DOUBLE;
-    if (status != expected_status || is_same_double(value, wanted_value) == 0) {
+    if (status != expected_status || unit_test_is_same_number(value, wanted_value) == 0) {
       printf("[Failed] st_parse_double(\"%s\"), a random text, returned %d with %.17g, expected %d with %.17g.\n", text, status, value, expected_status, wanted_value);
       return EXIT_FAILURE;
     }
