@@ -3,6 +3,12 @@
 #include "../include/strutils.h"
 
 /**
+ * What st_hexadecimal_value() assumes about the letters. C promises it only for
+ * the digits.
+ */
+_Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to f to follow each other: it counts from the first one");
+
+/**
  * The characters from which UTF-8 needs two bytes, three and four.
  */
 #define FIRST_TWO_BYTE_CHARACTER 0x80

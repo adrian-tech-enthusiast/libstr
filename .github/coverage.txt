@@ -1,4 +1,5 @@
 # The lines and branches that no test runs; c-library-ci's README explains the check.
 # <file> | <function> | <the line's text> | <the reason>
-src/numeric_string.c | st_ldtos | if (written < 0 || written >= (int)sizeof(buffer)) { | only when snprintf() itself fails, and #64 writes this function anew
-src/numeric_string.c | st_ldtos | return NULL; | only when snprintf() itself fails, and #64 writes this function anew
+src/numeric_string.c | st_ldtos | if (written != length) { | only when snprintf() itself fails the second time
+src/numeric_string.c | st_ldtos | allocator_free(text); | only when snprintf() itself fails the second time
+src/numeric_string.c | st_ldtos | return NULL; | only when snprintf() itself fails the second time

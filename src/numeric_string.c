@@ -7,16 +7,22 @@
 #include "../include/strutils.h"
 
 /**
+ * What libstr assumes about the machine. A compiler that has it otherwise stops
+ * here with the message.
+ */
+_Static_assert(CHAR_BIT == 8, "libstr needs bytes of 8 bits: it reads and writes UTF-8, and the sizes of its numbers are counted in them");
+_Static_assert(INT_MAX == 2147483647, "libstr needs an int of 32 bits: ITOS_MAX_SIZE has room for 10 digits");
+_Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libstr needs the usual double of 64 bits (IEEE 754): ST_DOUBLE_TEXT_SIZE has room for its exponents");
+_Static_assert(DBL_DECIMAL_DIG == 17, "libstr needs a double of 17 digits: ST_DOUBLE_TEXT_SIZE has room for them");
+
+/**
  * Room for any int as a string: the sign, up to 10 digits, and the NUL terminator.
  */
 #define ITOS_MAX_SIZE 12
+
 /**
- * Room for the worst case of the st_ldtos conversion below: the sign, up to 4933
- * integer digits (a long double reaches about 1.19e4932), the decimal sign of the
- * program's language, the NUMERIC_STRING_PRECISION decimals, and the NUL
- * terminator.
+ * The number of decimals that st_ldtos() writes.
  */
-#define NUMERIC_STRING_MAX_SIZE (4950 + MB_LEN_MAX)
 #define NUMERIC_STRING_PRECISION 13
 
 /**
@@ -65,26 +71,22 @@ char *st_itos(int value) {
 
 /** {@inheritdoc} */
 char *st_ldtos(long double value) {
-  // Format into a buffer sized for the conversion's worst case, so the string
-  // is never truncated.
-  char buffer[NUMERIC_STRING_MAX_SIZE];
-  // Convert the value; the return value counts the characters written.
-  int written = snprintf(buffer, sizeof(buffer), "%.*Lf", NUMERIC_STRING_PRECISION, value);
-  // The buffer covers the worst case of today's long double, but the copy below
-  // must never read past it: reject a conversion that failed or did not fit.
-  if (written < 0 || written >= (int)sizeof(buffer)) {
+  // Ask for the length first: the largest numbers have 4933 digits before the
+  // point, and most have only a few. After an error the length is negative, and
+  // the allocator refuses the size that this gives.
+  const int length = snprintf(NULL, 0, "%.*Lf", NUMERIC_STRING_PRECISION, value);
+  const size_t size = (size_t)length + 1;
+  char *text = allocator_allocate(size, sizeof(char));
+  if (text == NULL) {
     return NULL;
   }
-  put_point(buffer);
-  // Allocate the exact room the conversion needs, its NUL terminator included.
-  size_t size = strlen(buffer) + 1;
-  char *str = allocator_allocate(size, sizeof(char));
-  if (str == NULL) {
-    return NULL; // Memory allocation failed
+  const int written = snprintf(text, size, "%.*Lf", NUMERIC_STRING_PRECISION, value);
+  if (written != length) {
+    allocator_free(text);
+    return NULL;
   }
-  // Copy the conversion into the allocated string.
-  memcpy(str, buffer, size);
-  return str;
+  put_point(text);
+  return text;
 }
 
 /** {@inheritdoc} */

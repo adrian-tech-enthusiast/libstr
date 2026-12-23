@@ -26,11 +26,8 @@ struct string_tokenizer *st_create(char *string) {
 
 /** {@inheritdoc} */
 struct string_tokenizer *st_create_empty(const size_t string_size) {
-  // The closing NUL needs one byte more, which the largest size has no room for.
-  if (string_size == SIZE_MAX) {
-    return NULL;
-  }
-  // Create the empty string.
+  // Create the empty string, with one byte more for the closing NUL. For the
+  // largest size that wraps around to 0, which the allocator refuses.
   char *string = allocator_allocate(string_size + 1, sizeof(char));
   if (string == NULL) {
     return NULL;
@@ -55,7 +52,6 @@ struct string_tokenizer *st_create_empty(const size_t string_size) {
 /** {@inheritdoc} */
 void st_destroy(struct string_tokenizer *tokenizer) {
   allocator_free(tokenizer);
-  tokenizer = NULL;
 }
 
 /** {@inheritdoc} */
@@ -109,6 +105,7 @@ char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, 
     return NULL;
   }
   // Move to the next token in the tokenizer.
+  const size_t original_position = tokenizer->position;
   tokenizer->position++;
   token = st_current_token(tokenizer);
   // Calculate the length of the string.
@@ -116,6 +113,12 @@ char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, 
   while (token != '\0' && token != end_delim) {
     tokenizer->position++;
     token = st_current_token(tokenizer);
+  }
+  // The string ended before the end delimiter came, so nothing is closed. The
+  // closing NUL can be the end delimiter itself.
+  if (token != end_delim) {
+    tokenizer->position = original_position;
+    return NULL;
   }
   size_t end = tokenizer->position;
   size_t length = end - start;
@@ -247,32 +250,23 @@ int st_starts_with(struct string_tokenizer *tokenizer, const char *needle) {
   if (tokenizer == NULL || needle == NULL) {
     return 0;
   }
-  // Save current tokenizer position.
-  size_t original_position = tokenizer->position;
-  // Get the maximum number of characters to be extracted.
-  size_t length = strlen(needle);
-  // Extract the slice; the API takes the length as an int, so narrow it.
-  char *extracted_string = st_slice_string(tokenizer, (int)length);
-  // Check if the extraction succeeded.
-  if (extracted_string == NULL) {
-    tokenizer->position = original_position;
+  // The position must be on the string: past the end, the subtraction in the
+  // check below would underflow.
+  if (tokenizer->position > tokenizer->length) {
     return 0;
   }
-  // Check the extracted value vs the expected value.
-  if (strncmp(extracted_string, needle, length) != 0) {
-    tokenizer->position = original_position;
-    allocator_free(extracted_string);
+  const size_t length = strlen(needle);
+  if (length > tokenizer->length - tokenizer->position) {
     return 0;
   }
-  // Free the memory used for the extracted string.
-  allocator_free(extracted_string);
-  // Step back so the position stays on the value's last character, as
-  // st_extract_numbers() and st_sub_string() leave it: the slice moved the
-  // position one past the value, and the next st_next_token() would then skip
-  // the character that follows the value. An empty needle matches without
-  // moving the position, so step back only on a non-empty match.
+  if (strncmp(&tokenizer->string[tokenizer->position], needle, length) != 0) {
+    return 0;
+  }
+  // Put the position on the value's last character, as st_extract_numbers() and
+  // st_sub_string() leave it. The next st_next_token() moves to the character
+  // that follows. An empty needle matches without moving the position.
   if (length > 0) {
-    tokenizer->position--;
+    tokenizer->position += length - 1;
   }
   // Returns a success response.
   return 1;

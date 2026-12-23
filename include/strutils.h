@@ -5,6 +5,11 @@
 #include <stdlib.h>
 
 /**
+ * Every block that these functions give comes from liballocator. The caller gives
+ * it back with allocator_free(), and never with free().
+ */
+
+/**
  * Room for the text of any double that st_write_double() writes: the sign, 17
  * digits, the point, an exponent such as e-308, and the closing NUL.
  */
@@ -54,7 +59,9 @@ struct string_tokenizer {
  * The tokenizer does not own the string: the caller keeps it and frees it.
  *
  * @param char *string
- *   The string to be tokenized.
+ *   The string to be tokenized. To read it, any string will do, also a local
+ *   array. To let it grow, it has to be a block of liballocator, such as
+ *   st_copy_string() gives; see st_expand_string().
  *
  * @return struct string_tokenizer*
  *   Pointer to the tokenizer, or NULL on failure.
@@ -66,8 +73,8 @@ struct string_tokenizer *st_create(char *string);
  *
  * The function allocates the buffer that holds the string. st_destroy()
  * frees the tokenizer instance only, not the buffer: the caller owns the
- * buffer and frees it. Save the tokenizer->string pointer before calling
- * st_destroy(), which frees the instance.
+ * buffer, and frees it with allocator_free(). Save the tokenizer->string pointer
+ * before calling st_destroy(), which frees the instance.
  *
  * @param const size_t string_size
  *   The size of the string.
@@ -125,9 +132,8 @@ char st_current_token(struct string_tokenizer *tokenizer);
  * String tokenizer, extracts a substring between the given delimiters.
  *
  * The current character must be start_delim. The substring begins after it and
- * ends before the next end_delim, and the position stays on that end_delim.
- * When end_delim never comes, the function returns the rest of the string, and
- * the position stays on the closing NUL.
+ * ends before the next end_delim, and the position stays on that end_delim. With
+ * '\0' as end_delim, it is the rest of the string.
  *
  * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
@@ -138,9 +144,10 @@ char st_current_token(struct string_tokenizer *tokenizer);
  *
  * @return char*
  *   Pointer to the extracted substring, or NULL on failure, also when the
- *   tokenizer is NULL. When the current character isn't start_delim, or the
- *   position is at the end of the string or past it, the function returns NULL
- *   and the position doesn't move.
+ *   tokenizer is NULL. When the current character isn't start_delim, end_delim
+ *   never comes, or the position is at the end of the string or past it, the
+ *   function returns NULL and the position doesn't move. The caller frees the
+ *   substring with allocator_free().
  */
 char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, const char end_delim);
 
@@ -154,7 +161,7 @@ char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, 
  *
  * @return char*
  *   Pointer to the extracted substring, or NULL on failure, also when the
- *   tokenizer is NULL.
+ *   tokenizer is NULL. The caller frees it with allocator_free().
  */
 char *st_slice_string(struct string_tokenizer *tokenizer, const int length);
 
@@ -168,7 +175,8 @@ char *st_slice_string(struct string_tokenizer *tokenizer, const int length);
  *   Pointer to the extracted numbers substring, or NULL on failure, also when
  *   the tokenizer is NULL. When the current character isn't numeric, or the
  *   position is at the end of the string or past it, the function returns NULL
- *   and the position doesn't move.
+ *   and the position doesn't move. The caller frees the substring with
+ *   allocator_free().
  */
 char *st_extract_numbers(struct string_tokenizer *tokenizer);
 
@@ -186,7 +194,7 @@ char *st_extract_numbers(struct string_tokenizer *tokenizer);
  *
  * @return double*
  *   Pointer to the extracted double value, or NULL on failure, also when the
- *   tokenizer is NULL.
+ *   tokenizer is NULL. The caller frees it with allocator_free().
  */
 double *st_extract_double(struct string_tokenizer *tokenizer);
 
@@ -202,7 +210,7 @@ double *st_extract_double(struct string_tokenizer *tokenizer);
  *
  * @return int*
  *   Pointer to the extracted boolean value as an int, or NULL on failure, also
- *   when a pointer is NULL.
+ *   when a pointer is NULL. The caller frees it with allocator_free().
  */
 int *st_extract_boolean(struct string_tokenizer *tokenizer, const char *bool_value, const int int_value);
 
@@ -228,7 +236,11 @@ int st_starts_with(struct string_tokenizer *tokenizer, const char *needle);
 /**
  * Checks if the tokenizer buffer has enough space for the requested string size.
  *
- * This function will try to reallocate more space if needed.
+ * Without enough space, the string gets a larger block. So it has to be a block of
+ * liballocator: one of st_create_empty(), or one that the caller gave to
+ * st_create(). A local array must never grow. Afterwards tokenizer->string has
+ * the address of the string, and an address that the caller kept is no longer
+ * valid.
  *
  * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
@@ -246,6 +258,8 @@ int st_expand_string(struct string_tokenizer *tokenizer, const size_t size);
 /**
  * String tokenizer, appends the given string to the tokenizer buffer.
  *
+ * The string can move to a larger block; see st_expand_string().
+ *
  * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  * @param const char *string
@@ -261,6 +275,8 @@ int st_append_string(struct string_tokenizer *tokenizer, const char *string);
  * String tokenizer, appends the given string to the tokenizer buffer, wrapped in double quotes.
  *
  * This function wraps the given string in double-quotes.
+ *
+ * The string can move to a larger block; see st_expand_string().
  *
  * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
@@ -279,6 +295,8 @@ int st_append_quoted_string(struct string_tokenizer *tokenizer, const char *stri
  * The value is appended as its decimal text, without quotes, so callers that
  * encode numbers, such as a JSON encoder, can write it as a number. It is the
  * text that st_write_double() gives.
+ *
+ * The string can move to a larger block; see st_expand_string().
  *
  * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
@@ -324,7 +342,7 @@ static inline int st_is_numeric(const char token) {
  *
  * @return char*
  *   A pointer to the resulting numeric string, or NULL on failure.
- *   The caller is responsible for freeing the allocated memory.
+ *   The caller frees it with allocator_free().
  */
 char *st_itos(int value);
 
@@ -338,7 +356,7 @@ char *st_itos(int value);
  *
  * @return char*
  *   A pointer to the resulting numeric string, or NULL on failure.
- *   The caller is responsible for freeing the allocated memory.
+ *   The caller frees it with allocator_free().
  */
 char *st_ldtos(long double value);
 
@@ -425,17 +443,15 @@ int st_parse_double(const char *text, double *value_out);
 /**
  * Copies a string to a new block.
  *
- * The copy holds the string's characters and its closing NUL. The caller owns
- * the copy and frees it with free(). The function is plain C11: it measures
- * with strlen(), allocates with malloc() and copies with memcpy(), so callers
- * need no POSIX string function.
+ * The copy holds the string's characters and its closing NUL. The function is
+ * plain C11, so callers need no POSIX string function.
  *
  * @param const char *string
  *   The string to copy.
  *
  * @return char*
  *   A pointer to the new copy, or NULL when string is NULL or the allocation
- *   fails. The caller is responsible for freeing the allocated memory.
+ *   fails. The caller frees it with allocator_free().
  */
 char *st_copy_string(const char *string);
 
@@ -450,8 +466,8 @@ char *st_copy_string(const char *string);
  *   The number of characters to copy. The text must have as many.
  *
  * @return char*
- *   The copy, which the caller frees. NULL when text is NULL, the length is too
- *   large for a block, or the memory is missing.
+ *   The copy, which the caller frees with allocator_free(). NULL when text is NULL,
+ *   the length is too large for a block, or the memory is missing.
  */
 char *st_copy_characters(const char *text, size_t length);
 
