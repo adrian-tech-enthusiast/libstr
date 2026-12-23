@@ -34,12 +34,12 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
-version 4.0.0:
+version 4.1.0:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v4.0.0
+   VERSION=v4.1.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so -o /usr/local/lib/libstr.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstr/$VERSION/include/strutils.h -o /usr/local/include/strutils.h
    ```
