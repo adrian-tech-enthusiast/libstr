@@ -1,5 +1,8 @@
+#include <errno.h>
 #include <float.h>
 #include <limits.h>
+#include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +27,18 @@ _Static_assert(DBL_DECIMAL_DIG == 17, "libstr needs a double of 17 digits: ST_DO
  * The number of decimals that st_ldtos() writes.
  */
 #define NUMERIC_STRING_PRECISION 13
+
+/**
+ * Room for a double as printf() writes it: its text, and the decimal sign of every
+ * language.
+ */
+#define WRITTEN_DOUBLE_SIZE (ST_DOUBLE_TEXT_SIZE + MB_LEN_MAX)
+
+/**
+ * The largest whole number that st_write_short_double() writes in full: 2^53. A
+ * double has every whole number up to here, and only some of the larger ones.
+ */
+#define LARGEST_FULL_NUMBER 9007199254740992.0
 
 /**
  * Puts a point where a written number has the decimal sign of the program's
@@ -89,16 +104,33 @@ char *st_ldtos(long double value) {
   return text;
 }
 
-/** {@inheritdoc} */
-int st_write_double(double value, char *text, size_t size) {
+/**
+ * Writes a double with a number of digits, and a point as its decimal sign.
+ *
+ * @param double value
+ *   The number.
+ * @param int digit_count
+ *   The number of significant digits, from 1 to 17. Zeros at the end of the
+ *   decimals are left out.
+ * @param char *text
+ *   Receives the text with its closing NUL, on success only.
+ * @param size_t size
+ *   The number of bytes at text.
+ *
+ * @return int
+ *   0 on success. 1 when text is NULL, or size is too small.
+ */
+static int write_digits(double value, int digit_count, char *text, size_t size) {
   if (text == NULL) {
     return 1;
   }
-  // DBL_DECIMAL_DIG significant digits always read back as the same value. The
-  // text always fits: there is room for every double, and for the decimal sign of
-  // every language.
-  char number[ST_DOUBLE_TEXT_SIZE + MB_LEN_MAX];
-  (void)snprintf(number, sizeof(number), "%.*g", DBL_DECIMAL_DIG, value);
+  char number[WRITTEN_DOUBLE_SIZE];
+  if (isnan(value) != 0) {
+    // printf() writes its sign too, which says nothing.
+    (void)snprintf(number, sizeof(number), "nan");
+  } else {
+    (void)snprintf(number, sizeof(number), "%.*g", digit_count, value);
+  }
   put_point(number);
   // Leave the caller's place alone when the text doesn't fit.
   const size_t number_size = strlen(number) + 1;
@@ -107,4 +139,70 @@ int st_write_double(double value, char *text, size_t size) {
   }
   memcpy(text, number, number_size);
   return 0;
+}
+
+/**
+ * Tells whether a number is a whole one that is written in full.
+ *
+ * @param double value
+ *   The number.
+ *
+ * @return int
+ *   1 for a whole number from -2^53 to 2^53, otherwise 0.
+ */
+static int is_full_number(double value) {
+  // Infinity and "not a number" stop here, and the rest fits the whole type.
+  if (!(value >= -LARGEST_FULL_NUMBER && value <= LARGEST_FULL_NUMBER)) {
+    return 0;
+  }
+  const int64_t whole = (int64_t)value;
+  return (double)whole == value;
+}
+
+/**
+ * Finds the fewest digits with which printf() writes a text that reads back as the
+ * same double.
+ *
+ * printf() gives the nearest text of each length. For a few powers of two, another
+ * text of one digit less reads back too. A search for it would cost more than it
+ * gives.
+ *
+ * @param double value
+ *   The number.
+ *
+ * @return int
+ *   The number of significant digits, from 1 to 17.
+ */
+static int count_needed_digits(double value) {
+  // strtod() sets errno for the largest and the smallest numbers. Nothing is wrong
+  // with them here, so the caller finds its errno as it was.
+  const int error = errno;
+  int digit_count = 0;
+  double value_back = 0.0;
+  do {
+    digit_count++;
+    // Both functions have the decimal sign of the program's language here, so the
+    // text needs no change before it is read, and no memory.
+    char number[WRITTEN_DOUBLE_SIZE];
+    (void)snprintf(number, sizeof(number), "%.*g", digit_count, value);
+    value_back = strtod(number, NULL);
+  } while (value_back != value && digit_count < DBL_DECIMAL_DIG);
+  errno = error;
+  return digit_count;
+}
+
+/** {@inheritdoc} */
+int st_write_double(double value, char *text, size_t size) {
+  // So many digits always read back as the same value.
+  return write_digits(value, DBL_DECIMAL_DIG, text, size);
+}
+
+/** {@inheritdoc} */
+int st_write_short_double(double value, char *text, size_t size) {
+  // With all the digits, printf() writes a whole number without an exponent.
+  if (is_full_number(value) == 1) {
+    return write_digits(value, DBL_DECIMAL_DIG, text, size);
+  }
+  const int digit_count = count_needed_digits(value);
+  return write_digits(value, digit_count, text, size);
 }

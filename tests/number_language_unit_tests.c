@@ -1,8 +1,8 @@
 #include <errno.h>
 #include <float.h>
+#include <inttypes.h>
 #include <locale.h>
 #include <math.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,6 +36,16 @@
  * The decimal sign of Pashto and Persian, a character with two bytes in UTF-8.
  */
 #define ARABIC_DECIMAL_SIGN "\xD9\xAB"
+
+/**
+ * The largest whole number that st_write_short_double() writes in full, 2^53.
+ */
+#define LARGEST_FULL_NUMBER 9007199254740992.0
+
+/**
+ * A function that writes a double: st_write_double() or st_write_short_double().
+ */
+typedef int (*write_function)(double value, char *text, size_t size);
 
 /**
  * Prints the result of one check.
@@ -206,8 +216,9 @@ static int check_long_text(void) {
  *   The number of failures.
  */
 static int check_write_double(void) {
-  const double values[] = {1.5, -0.1, 100.0, -0.0, 1e22, 1.5e300, -DBL_MAX, -DBL_TRUE_MIN, INFINITY, -INFINITY};
-  const char *texts[] = {"1.5", "-0.10000000000000001", "100", "-0", "1e+22", "1.5000000000000001e+300", "-1.7976931348623157e+308", "-4.9406564584124654e-324", "inf", "-inf"};
+  // The sign of "not a number" says nothing, and 0.0 / 0.0 has one on some machines.
+  const double values[] = {1.5, -0.1, 100.0, -0.0, 1e22, 1.5e300, -DBL_MAX, -DBL_TRUE_MIN, INFINITY, -INFINITY, NAN, copysign(NAN, -1.0)};
+  const char *texts[] = {"1.5", "-0.10000000000000001", "100", "-0", "1e+22", "1.5000000000000001e+300", "-1.7976931348623157e+308", "-4.9406564584124654e-324", "inf", "-inf", "nan", "nan"};
   const size_t value_count = sizeof(values) / sizeof(values[0]);
   int failure_count = 0;
   for (size_t i = 0; i < value_count; i++) {
@@ -221,27 +232,70 @@ static int check_write_double(void) {
 }
 
 /**
- * Gives st_write_double() a place that is just large enough, one that is a byte
- * too small, and none.
+ * Writes numbers with st_write_short_double().
  *
  * @return int
  *   The number of failures.
  */
-static int check_write_double_size(void) {
+static int check_write_short_double(void) {
+  // Numbers with a few digits, with 16 and with 17 of them, the limits of a double,
+  // whole numbers up to 2^53 and larger ones, and what is no number, with both
+  // signs. The last one is 2^-44: 5.684341886080802e-14 is the same double and one
+  // digit shorter, but printf() gives only the nearest text of each length.
+  const double values[] = {0.1, -1.5, 100.5, 0.00001, 1.0 / 3.0, 0.1 + 0.2, 1.5e300, DBL_MAX, DBL_MIN, -DBL_TRUE_MIN, 0.0, -0.0, 7.0, 20000.0, -123456789.0, LARGEST_FULL_NUMBER, -LARGEST_FULL_NUMBER, LARGEST_FULL_NUMBER + 2.0, 1e16, -1e22, INFINITY, -INFINITY, NAN, copysign(NAN, -1.0), 0x1p-44};
+  const char *texts[] = {"0.1", "-1.5", "100.5", "1e-05", "0.3333333333333333", "0.30000000000000004", "1.5e+300", "1.7976931348623157e+308", "2.2250738585072014e-308", "-5e-324", "0", "-0", "7", "20000", "-123456789", "9007199254740992", "-9007199254740992", "9007199254740994", "1e+16", "-1e+22", "inf", "-inf", "nan", "nan", "5.6843418860808015e-14"};
+  const size_t value_count = sizeof(values) / sizeof(values[0]);
+  int failure_count = 0;
+  for (size_t i = 0; i < value_count; i++) {
+    char text[ST_DOUBLE_TEXT_SIZE] = "";
+    errno = EDOM;
+    const int status = st_write_short_double(values[i], text, sizeof(text));
+    const int error = errno;
+    const int is_same = (strcmp(text, texts[i]) == 0);
+    printf("  st_write_short_double(%s): %d, \"%s\", errno %d\n", texts[i], status, text, error);
+    failure_count += report(status == 0 && is_same == 1, "a number is written short");
+    failure_count += report(error == EDOM, "errno stays as it was");
+  }
+  return failure_count;
+}
+
+/**
+ * Gives a function that writes a double a place that is just large enough, one that
+ * is a byte too small, and none.
+ *
+ * @param write_function write_number
+ *   The function. Both write the same text for -1.5.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_write_size(write_function write_number) {
   // The text -1.5 needs 5 bytes with its closing NUL.
   char text[] = "########";
   int failure_count = 0;
-  int status = st_write_double(-1.5, text, 4);
+  int status = write_number(-1.5, text, 4);
   int is_same = (strcmp(text, "########") == 0);
   failure_count += report(status == 1 && is_same == 1, "a place that is one byte too small is refused and left alone");
-  status = st_write_double(-1.5, text, 0);
+  status = write_number(-1.5, text, 0);
   is_same = (strcmp(text, "########") == 0);
   failure_count += report(status == 1 && is_same == 1, "a place without a byte is refused and left alone");
-  status = st_write_double(-1.5, text, 5);
+  status = write_number(-1.5, text, 5);
   is_same = (memcmp(text, "-1.5\0###", sizeof(text)) == 0);
   failure_count += report(status == 0 && is_same == 1, "a place that is just large enough is filled, and nothing behind it");
-  status = st_write_double(-1.5, NULL, ST_DOUBLE_TEXT_SIZE);
+  status = write_number(-1.5, NULL, ST_DOUBLE_TEXT_SIZE);
   failure_count += report(status == 1, "no place for the text is refused");
+  return failure_count;
+}
+
+/**
+ * Checks the size of the place for both functions that write a double.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_write_sizes(void) {
+  int failure_count = check_write_size(st_write_double);
+  failure_count += check_write_size(st_write_short_double);
   return failure_count;
 }
 
@@ -342,6 +396,110 @@ static int check_random_values(void) {
 }
 
 /**
+ * Counts the significant digits of a number's text.
+ *
+ * @param const char *text
+ *   The text, such as "-0.025" with 2 of them, or "1.5e+300" with 2.
+ *
+ * @return int
+ *   The digits before the exponent, without the zeros at the start.
+ */
+static int count_significant_digits(const char *text) {
+  const size_t start = strspn(text, "-0.");
+  int digit_count = 0;
+  for (size_t i = start; text[i] != '\0' && text[i] != 'e'; i++) {
+    if (text[i] != '.') {
+      digit_count++;
+    }
+  }
+  return digit_count;
+}
+
+/**
+ * Checks that a number reads back from its short text, and that the text which
+ * printf() writes with one digit less is another number.
+ *
+ * @param const double value
+ *   The number.
+ *
+ * @return int
+ *   The number of failures: 0 or 1.
+ */
+static int check_fewest_digits(const double value) {
+  char text[ST_DOUBLE_TEXT_SIZE] = "";
+  double value_back = UNTOUCHED_DOUBLE;
+  const int write_status = st_write_short_double(value, text, sizeof(text));
+  const int read_status = st_parse_double(text, &value_back);
+  int is_right = (write_status == 0 && read_status == 0 && has_same_bits(value, value_back) == 1);
+  const int digit_count = count_significant_digits(text);
+  if (digit_count > 1 && digit_count <= DBL_DECIMAL_DIG) {
+    // Both functions have the language's own decimal sign here.
+    char shorter_text[TOKENIZER_SIZE];
+    (void)snprintf(shorter_text, sizeof(shorter_text), "%.*g", digit_count - 1, value);
+    const double shorter_value = strtod(shorter_text, NULL);
+    is_right = (is_right == 1 && shorter_value != value);
+  }
+  if (is_right == 0) {
+    printf("  st_write_short_double(%.17g): \"%s\"\n", value, text);
+  }
+  return (is_right == 1) ? 0 : 1;
+}
+
+/**
+ * Checks that a whole number up to 2^53 stands in full, as printf() writes an
+ * integer.
+ *
+ * @param const int64_t whole
+ *   The number.
+ *
+ * @return int
+ *   The number of failures: 0 or 1.
+ */
+static int check_full_number(const int64_t whole) {
+  char text[ST_DOUBLE_TEXT_SIZE] = "";
+  char full_text[TOKENIZER_SIZE];
+  (void)snprintf(full_text, sizeof(full_text), "%" PRId64, whole);
+  const int status = st_write_short_double((double)whole, text, sizeof(text));
+  if (status == 0 && strcmp(text, full_text) == 0) {
+    return 0;
+  }
+  printf("  st_write_short_double(%s): \"%s\"\n", full_text, text);
+  return 1;
+}
+
+/**
+ * Writes random values with st_write_short_double(): of every size, with three
+ * decimals, and whole ones.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_random_short_values(void) {
+  uint64_t state = 0x9E3779B97F4A7C15ULL;
+  int wrong_count = 0;
+  for (size_t i = 0; i < RANDOM_VALUE_COUNT; i++) {
+    const uint64_t bits = draw_bits(&state);
+    double value = 0.0;
+    memcpy(&value, &bits, sizeof(value));
+    // A few of these are whole numbers up to 2^53.
+    if (fabs(value) <= LARGEST_FULL_NUMBER && (double)(int64_t)value == value) {
+      wrong_count += check_full_number((int64_t)value);
+    } else if (isfinite(value) != 0) {
+      wrong_count += check_fewest_digits(value);
+    } else {
+      // Infinity and "not a number" have no digits.
+    }
+    // Up to 8 digits. The last of the three decimals is never 0.
+    const uint64_t thousandths = 10 * (bits % 10000000) + 1 + bits % 9;
+    wrong_count += check_fewest_digits((double)thousandths / 1000.0);
+    // From 1 to 53 of the bits, so up to 16 digits.
+    const uint64_t whole = bits >> (11 + bits % 53);
+    wrong_count += check_full_number((int64_t)whole);
+  }
+  return report(wrong_count == 0, "random values are written short, and whole ones stand in full");
+}
+
+/**
  * Runs every check in the language that the program has now.
  *
  * @return int
@@ -356,10 +514,12 @@ static int check_language(void) {
     check_extract_double,
     check_long_text,
     check_write_double,
-    check_write_double_size,
+    check_write_short_double,
+    check_write_sizes,
     check_append_double,
     check_ldtos,
-    check_random_values
+    check_random_values,
+    check_random_short_values
   };
   const size_t check_count = sizeof(checks) / sizeof(checks[0]);
   int failure_count = 0;

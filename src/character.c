@@ -41,7 +41,6 @@ size_t st_write_utf8(uint32_t character, char *bytes) {
   if (bytes == NULL || is_surrogate == 1 || character > LAST_CHARACTER) {
     return 0;
   }
-  // Below the first limit, the character is its own byte.
   uint32_t mark = 0;
   size_t following_count = 0;
   if (character >= FIRST_FOUR_BYTE_CHARACTER) {
@@ -53,6 +52,8 @@ size_t st_write_utf8(uint32_t character, char *bytes) {
   } else if (character >= FIRST_TWO_BYTE_CHARACTER) {
     mark = TWO_BYTE_MARK;
     following_count = 1;
+  } else {
+    // The character is its own byte, without a mark.
   }
   // From the last byte to the second one: each takes the lowest bits that are left.
   uint32_t bits = character;

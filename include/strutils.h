@@ -10,8 +10,9 @@
  */
 
 /**
- * Room for the text of any double that st_write_double() writes: the sign, 17
- * digits, the point, an exponent such as e-308, and the closing NUL.
+ * Room for the text of any double that st_write_double() or st_write_short_double()
+ * writes: the sign, 17 digits, the point, an exponent such as e-308, and the closing
+ * NUL.
  */
 #define ST_DOUBLE_TEXT_SIZE 25
 
@@ -385,7 +386,8 @@ long double st_stold(const char *numeric_string);
  * The text has 17 significant digits, and an exponent when it needs one, such as
  * "-0.10000000000000001" or "1e+22". Its decimal sign is a point, whatever language
  * the program has set. st_parse_double() reads it back bit for bit. Infinity and
- * "not a number" become "inf" and "nan", which st_parse_double() refuses.
+ * "not a number" become "inf" and "nan", which st_parse_double() refuses. "nan"
+ * never has a sign.
  *
  * @param double value
  *   The number.
@@ -398,6 +400,33 @@ long double st_stold(const char *numeric_string);
  *   0 on success. 1 when text is NULL, or size is too small.
  */
 int st_write_double(double value, char *text, size_t size);
+
+/**
+ * Writes a double short, for a person to read: "0.1", and not
+ * "0.10000000000000001".
+ *
+ * It takes the fewest digits with which printf() writes a text that gives the same
+ * double when it is read. For a few powers of two, such as 2^-44, there is another
+ * text that is one digit shorter.
+ *
+ * A whole number from -2^53 to 2^53 stands in full, such as "20000". Every other
+ * number has 1 to 17 significant digits, and an exponent when it needs one, such as
+ * "1e+22". In everything else it is like st_write_double(): the decimal sign is a
+ * point in every language, st_parse_double() reads the text back bit for bit, and
+ * infinity and "not a number" become "inf" and "nan", the second one always
+ * without a sign.
+ *
+ * @param double value
+ *   The number.
+ * @param char *text
+ *   Receives the text with its closing NUL, on success only.
+ * @param size_t size
+ *   The number of bytes at text. ST_DOUBLE_TEXT_SIZE is enough for every double.
+ *
+ * @return int
+ *   0 on success. 1 when text is NULL, or size is too small.
+ */
+int st_write_short_double(double value, char *text, size_t size);
 
 /**
  * Reads a whole number from the first characters of a text, or refuses it.

@@ -14,7 +14,8 @@ buffer that grows as you append to it, and conversions between numbers and texts
 - **Building:** `st_create_empty()` gives an empty buffer. Each append grows it when it needs room.
 - **Numbers:** `st_itos()`, `st_ldtos()` and `st_stold()` convert between numbers and texts.
   `st_parse_size()` and `st_parse_double()` read a number or say that the text isn't one.
-  `st_write_double()` writes one that `st_parse_double()` reads back bit for bit. The decimal sign
+  `st_write_double()` writes one that `st_parse_double()` reads back bit for bit, and
+  `st_write_short_double()` does it with as few digits as `printf()` needs for that. The decimal sign
   is always a point, also in a program that is set to a language with a comma.
 - **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8, and
   `st_hexadecimal_value()` reads a hexadecimal digit.
@@ -51,8 +52,8 @@ version 4.0.0:
    ```
 
 To put the library into your program instead, link `libstr.a` from the same release, and
-`liballocator.a` after it. To build both yourself, clone the repository and run
-`.github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
+`liballocator.a` after it. To build both yourself, clone the repository, run `.github/build.sh`, and
+then `sudo .github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
 
@@ -141,7 +142,8 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_expand_string()` | makes room before many appends |
 | `st_itos()`, `st_ldtos()`, `st_stold()` | convert between numbers and texts |
 | `st_parse_size()`, `st_parse_double()` | read a text that must be one whole number, or one decimal number |
-| `st_write_double()` | writes a decimal number into a place of yours |
+| `st_write_double()` | writes a decimal number into a place of yours, with 17 digits |
+| `st_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
 | `st_is_numeric()` | checks a character |
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
 | `st_write_utf8()` | writes a character of Unicode as UTF-8 |
