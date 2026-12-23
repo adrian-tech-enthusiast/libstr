@@ -216,8 +216,9 @@ static int check_long_text(void) {
  *   The number of failures.
  */
 static int check_write_double(void) {
-  const double values[] = {1.5, -0.1, 100.0, -0.0, 1e22, 1.5e300, -DBL_MAX, -DBL_TRUE_MIN, INFINITY, -INFINITY};
-  const char *texts[] = {"1.5", "-0.10000000000000001", "100", "-0", "1e+22", "1.5000000000000001e+300", "-1.7976931348623157e+308", "-4.9406564584124654e-324", "inf", "-inf"};
+  // The sign of "not a number" says nothing, and 0.0 / 0.0 has one on some machines.
+  const double values[] = {1.5, -0.1, 100.0, -0.0, 1e22, 1.5e300, -DBL_MAX, -DBL_TRUE_MIN, INFINITY, -INFINITY, NAN, copysign(NAN, -1.0)};
+  const char *texts[] = {"1.5", "-0.10000000000000001", "100", "-0", "1e+22", "1.5000000000000001e+300", "-1.7976931348623157e+308", "-4.9406564584124654e-324", "inf", "-inf", "nan", "nan"};
   const size_t value_count = sizeof(values) / sizeof(values[0]);
   int failure_count = 0;
   for (size_t i = 0; i < value_count; i++) {
@@ -238,9 +239,11 @@ static int check_write_double(void) {
  */
 static int check_write_short_double(void) {
   // Numbers with a few digits, with 16 and with 17 of them, the limits of a double,
-  // whole numbers up to 2^53 and larger ones, and what is no number.
-  const double values[] = {0.1, -1.5, 100.5, 0.00001, 1.0 / 3.0, 0.1 + 0.2, 1.5e300, DBL_MAX, DBL_MIN, -DBL_TRUE_MIN, 0.0, -0.0, 7.0, 20000.0, -123456789.0, LARGEST_FULL_NUMBER, -LARGEST_FULL_NUMBER, LARGEST_FULL_NUMBER + 2.0, 1e16, -1e22, INFINITY, -INFINITY, NAN};
-  const char *texts[] = {"0.1", "-1.5", "100.5", "1e-05", "0.3333333333333333", "0.30000000000000004", "1.5e+300", "1.7976931348623157e+308", "2.2250738585072014e-308", "-5e-324", "0", "-0", "7", "20000", "-123456789", "9007199254740992", "-9007199254740992", "9007199254740994", "1e+16", "-1e+22", "inf", "-inf", "nan"};
+  // whole numbers up to 2^53 and larger ones, and what is no number, with both
+  // signs. The last one is 2^-44: 5.684341886080802e-14 is the same double and one
+  // digit shorter, but printf() gives only the nearest text of each length.
+  const double values[] = {0.1, -1.5, 100.5, 0.00001, 1.0 / 3.0, 0.1 + 0.2, 1.5e300, DBL_MAX, DBL_MIN, -DBL_TRUE_MIN, 0.0, -0.0, 7.0, 20000.0, -123456789.0, LARGEST_FULL_NUMBER, -LARGEST_FULL_NUMBER, LARGEST_FULL_NUMBER + 2.0, 1e16, -1e22, INFINITY, -INFINITY, NAN, copysign(NAN, -1.0), 0x1p-44};
+  const char *texts[] = {"0.1", "-1.5", "100.5", "1e-05", "0.3333333333333333", "0.30000000000000004", "1.5e+300", "1.7976931348623157e+308", "2.2250738585072014e-308", "-5e-324", "0", "-0", "7", "20000", "-123456789", "9007199254740992", "-9007199254740992", "9007199254740994", "1e+16", "-1e+22", "inf", "-inf", "nan", "nan", "5.6843418860808015e-14"};
   const size_t value_count = sizeof(values) / sizeof(values[0]);
   int failure_count = 0;
   for (size_t i = 0; i < value_count; i++) {
@@ -250,7 +253,7 @@ static int check_write_short_double(void) {
     const int error = errno;
     const int is_same = (strcmp(text, texts[i]) == 0);
     printf("  st_write_short_double(%s): %d, \"%s\", errno %d\n", texts[i], status, text, error);
-    failure_count += report(status == 0 && is_same == 1, "a number is written with the fewest digits");
+    failure_count += report(status == 0 && is_same == 1, "a number is written short");
     failure_count += report(error == EDOM, "errno stays as it was");
   }
   return failure_count;
@@ -413,8 +416,8 @@ static int count_significant_digits(const char *text) {
 }
 
 /**
- * Checks that a number reads back from its short text, and that no text with one
- * digit less gives it.
+ * Checks that a number reads back from its short text, and that the text which
+ * printf() writes with one digit less is another number.
  *
  * @param const double value
  *   The number.
@@ -493,7 +496,7 @@ static int check_random_short_values(void) {
     const uint64_t whole = bits >> (11 + bits % 53);
     wrong_count += check_full_number((int64_t)whole);
   }
-  return report(wrong_count == 0, "random values have the fewest digits, and whole ones stand in full");
+  return report(wrong_count == 0, "random values are written short, and whole ones stand in full");
 }
 
 /**
