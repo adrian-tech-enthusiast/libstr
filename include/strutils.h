@@ -112,6 +112,11 @@ char st_current_token(struct string_tokenizer *tokenizer);
 /**
  * String tokenizer, extracts a substring between the given delimiters.
  *
+ * The current character must be start_delim. The substring begins after it and
+ * ends before the next end_delim, and the position stays on that end_delim.
+ * When end_delim never comes, the function returns the rest of the string, and
+ * the position stays on the closing NUL.
+ *
  * @param struct string_tokenizer *tokenizer
  *   Pointer to the tokenizer instance.
  * @param const char start_delim
@@ -120,7 +125,9 @@ char st_current_token(struct string_tokenizer *tokenizer);
  *   The end character on the basis of which the split will be done.
  *
  * @return char*
- *   Pointer to the extracted substring, or NULL on failure.
+ *   Pointer to the extracted substring, or NULL on failure. When the current
+ *   character isn't start_delim, or the position is at the end of the string or
+ *   past it, the function returns NULL and the position doesn't move.
  */
 char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, const char end_delim);
 
@@ -144,7 +151,9 @@ char *st_slice_string(struct string_tokenizer *tokenizer, const int length);
  *   Pointer to the tokenizer instance.
  *
  * @return char*
- *   Pointer to the extracted numbers substring, or NULL on failure
+ *   Pointer to the extracted numbers substring, or NULL on failure. When the
+ *   current character isn't numeric, or the position is at the end of the string
+ *   or past it, the function returns NULL and the position doesn't move.
  */
 char *st_extract_numbers(struct string_tokenizer *tokenizer);
 
