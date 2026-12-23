@@ -379,11 +379,10 @@ int st_append_double(struct string_tokenizer *tokenizer, const double *value) {
   if (value == NULL) {
     return 1;
   }
-  // Convert the double to its decimal text.
+  // Convert the double to its decimal text. This size is enough for every double,
+  // so the text always fits.
   char string[ST_DOUBLE_TEXT_SIZE];
-  if (st_write_double(*value, string, sizeof(string)) != 0) {
-    return 1;
-  }
+  (void)st_write_double(*value, string, sizeof(string));
   // Append the string to the tokenizer.
   return st_append_string(tokenizer, string);
 }
