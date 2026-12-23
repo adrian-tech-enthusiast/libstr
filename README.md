@@ -1,5 +1,9 @@
 # libstr
 
+| **Language** | **Coverage** |
+|---|---|
+| ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libstr/actions/workflows/unit-tests.yml) |
+
 A C library that reads and builds texts: a tokenizer that takes a text apart piece by piece, a
 buffer that grows as you append to it, and conversions between numbers and texts.
 

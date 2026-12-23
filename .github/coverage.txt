@@ -1,0 +1,25 @@
+# The lines and branches that no test runs; c-library-ci's README explains the check.
+# <file> | <function> | <the line's text> | <the reason>
+src/numeric_string.c | st_itos | if (str == NULL) { | no test yet
+src/numeric_string.c | st_itos | return NULL; // Memory allocation failed | no test yet
+src/numeric_string.c | st_ldtos | if (written < 0 || written >= (int)sizeof(buffer)) { | no test yet
+src/numeric_string.c | st_ldtos | return NULL; | no test yet
+src/numeric_string.c | st_ldtos | if (str == NULL) { | no test yet
+src/numeric_string.c | st_ldtos | return NULL; // Memory allocation failed | no test yet
+src/numeric_string.c | st_write_double | if (written < 0 || written >= (int)sizeof(number)) { | no test yet
+src/numeric_string.c | st_write_double | return 1; | no test yet
+src/string_tokenizer.c | st_create | if (tokenizer != NULL) { | no test yet
+src/string_tokenizer.c | st_create_empty | if (string == NULL) { | no test yet
+src/string_tokenizer.c | st_create_empty | return NULL; | no test yet
+src/string_tokenizer.c | st_create_empty | if (tokenizer == NULL) { | no test yet
+src/string_tokenizer.c | st_create_empty | free(string); | no test yet
+src/string_tokenizer.c | st_create_empty | return NULL; | no test yet
+src/string_tokenizer.c | st_next_token | if (tokenizer->position >= tokenizer->length) { | no test yet
+src/string_tokenizer.c | st_next_token | tokenizer->position = tokenizer->length; | no test yet
+src/string_tokenizer.c | st_next_token | return; | no test yet
+src/string_tokenizer.c | st_append_quoted_string | if (st_append_string(tokenizer, string) != 0) { | no test yet
+src/string_tokenizer.c | st_append_quoted_string | return 1; | no test yet
+src/string_tokenizer.c | st_append_quoted_string | if (st_append_string(tokenizer, "\"") != 0) { | no test yet
+src/string_tokenizer.c | st_append_quoted_string | return 1; | no test yet
+src/string_tokenizer.c | st_append_double | if (st_write_double(*value, string, sizeof(string)) != 0) { | no test yet
+src/string_tokenizer.c | st_append_double | return 1; | no test yet
