@@ -131,6 +131,29 @@ static int check_white_space_for_every_byte(void) {
 }
 
 /**
+ * Checks a step from the end of a text, and from a place behind it: both end on
+ * the closing NUL.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_step_from_the_end(void) {
+  char text[] = "ab";
+  struct string_tokenizer *tokenizer = st_create(text);
+  if (tokenizer == NULL) {
+    return report(0, "a tokenizer for two characters");
+  }
+  tokenizer->position = 2;
+  st_next_token(tokenizer);
+  int failures = report(tokenizer->position == 2, "a step from the end stays there");
+  tokenizer->position = 5;
+  st_next_token(tokenizer);
+  failures += report(tokenizer->position == 2, "a step from behind the end goes back to it");
+  st_destroy(tokenizer);
+  return failures;
+}
+
+/**
  * Checks that a buffer refuses to grow by a size, and stays as it is.
  *
  * @param size_t position
@@ -280,6 +303,7 @@ int run_string_tokenizer_limits_unit_tests(void) {
   int failures = check_append_to_a_full_buffer();
   failures += check_end_of_a_grown_buffer();
   failures += check_white_space_for_every_byte();
+  failures += check_step_from_the_end();
   failures += check_sizes_near_the_largest();
   failures += check_expansion_past_the_end();
   failures += check_largest_empty_string();

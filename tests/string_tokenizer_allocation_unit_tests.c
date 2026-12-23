@@ -539,6 +539,156 @@ static int check_st_append_string_allocation_failures(void) {
   return EXIT_SUCCESS;
 }
 
+/**
+ * Write an int as a text.
+ *
+ * @return int
+ *   1 when there is a text, otherwise 0.
+ */
+static int write_int(void) {
+  char *text = st_itos(12);
+  const int is_written = (text != NULL);
+  free(text);
+  return is_written;
+}
+
+/**
+ * Write a long double as a text.
+ *
+ * @return int
+ *   1 when there is a text, otherwise 0.
+ */
+static int write_long_double(void) {
+  char *text = st_ldtos(1.5L);
+  const int is_written = (text != NULL);
+  free(text);
+  return is_written;
+}
+
+/**
+ * Create a tokenizer for a text.
+ *
+ * @return int
+ *   1 when there is a tokenizer, otherwise 0.
+ */
+static int create_tokenizer(void) {
+  char text[] = "abc";
+  struct string_tokenizer *tokenizer = st_create(text);
+  const int is_created = (tokenizer != NULL);
+  st_destroy(tokenizer);
+  return is_created;
+}
+
+/**
+ * Create an empty tokenizer that is too small, and append a text in quotes.
+ *
+ * The buffer grows for the first quote, for the text and for the last quote.
+ *
+ * @return int
+ *   1 when the text was appended, otherwise 0.
+ */
+static int append_quoted_text(void) {
+  struct string_tokenizer *tokenizer = st_create_empty(1);
+  if (tokenizer == NULL) {
+    return 0;
+  }
+  const int status = st_append_quoted_string(tokenizer, "ab");
+  free(tokenizer->string);
+  st_destroy(tokenizer);
+  return (status == 0);
+}
+
+/**
+ * One job that allocates.
+ */
+struct allocating_job {
+  /**
+   * What the job is, for the pass or fail line.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * Do the job and free everything: 1 when it succeeded, otherwise 0.
+   *
+   * @var int (*run)(void).
+   */
+  int (*run)(void);
+
+  /**
+   * How often the job calls malloc().
+   *
+   * @var int malloc_count.
+   */
+  int malloc_count;
+
+  /**
+   * How often the job calls realloc().
+   *
+   * @var int realloc_count.
+   */
+  int realloc_count;
+};
+
+/**
+ * Do one job with enough memory, and then with each of its allocations failing.
+ *
+ * AddressSanitizer and Valgrind see a block that is left after a failure.
+ *
+ * @param const struct allocating_job *job
+ *   The job.
+ *
+ * @return int
+ *   EXIT_SUCCESS when only the first run succeeded, otherwise EXIT_FAILURE.
+ */
+static int check_job(const struct allocating_job *job) {
+  malloc_wrapper_reset();
+  int is_right = job->run();
+  const int malloc_count = malloc_wrapper_call_count();
+  const int realloc_count = malloc_wrapper_realloc_call_count();
+  if (malloc_count != job->malloc_count || realloc_count != job->realloc_count) {
+    is_right = 0;
+  }
+  for (int i = 1; i <= malloc_count; i++) {
+    malloc_wrapper_reset();
+    malloc_wrapper_fail_call_number(i);
+    const int succeeded = job->run();
+    is_right = (succeeded == 0) ? is_right : 0;
+  }
+  for (int i = 1; i <= realloc_count; i++) {
+    malloc_wrapper_reset();
+    malloc_wrapper_fail_realloc_call_number(i);
+    const int succeeded = job->run();
+    is_right = (succeeded == 0) ? is_right : 0;
+  }
+  malloc_wrapper_reset();
+  printf("[%s] %s: %d calls of malloc() and %d of realloc(), and each one that fails is reported.\n", (is_right == 1) ? "Passed" : "Failed", job->name, malloc_count, realloc_count);
+  return (is_right == 1) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+/**
+ * Do each job that allocates, with enough memory and without.
+ *
+ * @return int
+ *   EXIT_SUCCESS when every job passed, otherwise EXIT_FAILURE.
+ */
+static int check_jobs(void) {
+  const struct allocating_job jobs[] = {
+    {"st_itos()", write_int, 1, 0},
+    {"st_ldtos()", write_long_double, 1, 0},
+    {"st_create()", create_tokenizer, 1, 0},
+    {"st_create_empty() and st_append_quoted_string()", append_quoted_text, 2, 3}
+  };
+  int exit_status = EXIT_SUCCESS;
+  for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
+    if (check_job(&jobs[i]) == EXIT_FAILURE) {
+      exit_status = EXIT_FAILURE;
+    }
+  }
+  return exit_status;
+}
+
 /** {@inheritdoc} */
 int run_string_tokenizer_allocation_unit_tests(void) {
   // Show friendly message.
@@ -564,6 +714,9 @@ int run_string_tokenizer_allocation_unit_tests(void) {
     exit_status = EXIT_FAILURE;
   }
   if (check_st_append_string_allocation_failures() == EXIT_FAILURE) {
+    exit_status = EXIT_FAILURE;
+  }
+  if (check_jobs() == EXIT_FAILURE) {
     exit_status = EXIT_FAILURE;
   }
   printf("\n");
