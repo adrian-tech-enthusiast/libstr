@@ -12,6 +12,8 @@ buffer that grows as you append to it, and conversions between numbers and texts
   `st_parse_size()` and `st_parse_double()` read a number or say that the text isn't one.
   `st_write_double()` writes one that `st_parse_double()` reads back bit for bit. The decimal sign
   is always a point, also in a program that is set to a language with a comma.
+- **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8, and
+  `st_hexadecimal_value()` reads a hexadecimal digit.
 - **Clear ownership:** the text in a tokenizer is yours, and `st_destroy()` leaves it alone. Each
   text a function returns is a new block, which you free.
 
@@ -132,6 +134,8 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_write_double()` | writes a decimal number into a place of yours |
 | `st_is_numeric()` | checks a character |
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
+| `st_write_utf8()` | writes a character of Unicode as UTF-8 |
+| `st_hexadecimal_value()` | gives the value of a hexadecimal digit |
 
 ## Contributing
 
