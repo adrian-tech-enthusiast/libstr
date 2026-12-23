@@ -31,9 +31,10 @@ int run_st_create_empty_unit_tests(void);
  * positions expected after them. The extraction must stop at the first
  * character that is not numeric, without including it, and leave the position
  * on the run's last character; a call that finds no number must return NULL
- * and leave the position unchanged. It compares the output of
- * st_extract_numbers with the expected string values (or NULL when the string
- * holds no numbers) and prints the results.
+ * and leave the position unchanged, also when the position is past the end of
+ * the string. It compares the output of st_extract_numbers with the expected
+ * string values (or NULL when the string holds no numbers) and prints the
+ * results.
  *
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
@@ -134,7 +135,8 @@ int run_st_current_token_unit_tests(void);
  * an empty substring, the start delimiter as the last character, a string
  * with no end delimiter, which runs to the closing NUL, and a string that
  * does not start with the start delimiter, which must return NULL and leave
- * the position unchanged.
+ * the position unchanged. The same holds at the end of the string and past it,
+ * with the closing NUL as the start delimiter too.
  *
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.

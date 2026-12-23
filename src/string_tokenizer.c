@@ -95,21 +95,23 @@ char st_current_token(struct string_tokenizer *tokenizer) {
 
 /** {@inheritdoc} */
 char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, const char end_delim) {
-  // Get the current token in the tokenizer.
-  char token = tokenizer->string[tokenizer->position];
-  // Check the start of the string.
-  if (token != start_delim) {
+  // Get the current token in the tokenizer: the closing NUL at the end of the
+  // string, and past it too.
+  char token = st_current_token(tokenizer);
+  // Check the start of the string. The closing NUL starts nothing, not even
+  // when it is the start delimiter: there is no character after it.
+  if (token == '\0' || token != start_delim) {
     // Not an string, early exit.
     return NULL;
   }
   // Move to the next token in the tokenizer.
   tokenizer->position++;
-  token = tokenizer->string[tokenizer->position];
+  token = st_current_token(tokenizer);
   // Calculate the length of the string.
   size_t start = tokenizer->position;
   while (token != '\0' && token != end_delim) {
     tokenizer->position++;
-    token = tokenizer->string[tokenizer->position];
+    token = st_current_token(tokenizer);
   }
   size_t end = tokenizer->position;
   size_t length = end - start;
@@ -168,13 +170,14 @@ char *st_slice_string(struct string_tokenizer *tokenizer, const int length) {
 
 /** {@inheritdoc} */
 char *st_extract_numbers(struct string_tokenizer *tokenizer) {
-  // Get the current token in the tokenizer.
-  char token = tokenizer->string[tokenizer->position];
+  // Get the current token in the tokenizer: the closing NUL at the end of the
+  // string, and past it too.
+  char token = st_current_token(tokenizer);
   // Calculate the length of the numeric string.
   size_t start = tokenizer->position;
   while (token != '\0' && st_is_numeric(token) == 1) {
     tokenizer->position++;
-    token = tokenizer->string[tokenizer->position];
+    token = st_current_token(tokenizer);
   }
   size_t end = tokenizer->position;
   size_t length = end - start;

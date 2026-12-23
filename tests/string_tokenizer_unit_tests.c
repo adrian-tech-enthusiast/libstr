@@ -128,6 +128,22 @@ static int check_st_extract_numbers(char *string_value, size_t start_position, c
   return EXIT_SUCCESS;
 }
 
+/**
+ * Check that st_extract_numbers() finds no numbers past the end of the text.
+ *
+ * The array holds digits after the text's closing NUL. A read past the text
+ * finds them, so the check fails without a sanitizer too.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the case passes, otherwise EXIT_FAILURE.
+ */
+static int check_numbers_past_the_end(void) {
+  char characters[] = {'a', 'b', 'c', '\0', '4', '5', '\0'};
+  // The tokenizer knows the text "abc" only. The position is on the first
+  // digit after it.
+  return check_st_extract_numbers(characters, 4, NULL, 4);
+}
+
 /** {@inheritdoc} */
 int run_st_extract_numbers_unit_tests(void) {
   // The strings to tokenize, their start positions, the numbers expected from
@@ -155,6 +171,10 @@ int run_st_extract_numbers_unit_tests(void) {
     if (check_st_extract_numbers(string_value, start_position, expected_value, expected_position) != EXIT_SUCCESS) {
       exit_status = EXIT_FAILURE;
     }
+  }
+  // Test a position past the end of the text.
+  if (check_numbers_past_the_end() != EXIT_SUCCESS) {
+    exit_status = EXIT_FAILURE;
   }
   printf("\n");
   // Return exist status
@@ -971,6 +991,43 @@ static int check_st_sub_string(char *string_value, char start_delim, char end_de
   return EXIT_SUCCESS;
 }
 
+/**
+ * Check that st_sub_string() finds nothing at the end of the text or past it.
+ *
+ * The array holds a key between quotes after the text's closing NUL. A read
+ * past the text finds it, so the check fails without a sanitizer too.
+ *
+ * @param const size_t position
+ *   The position to start from: the text's length, or more.
+ * @param const char start_delim
+ *   The character the substring starts after.
+ *
+ * @return int
+ *   EXIT_SUCCESS if the case passes, otherwise EXIT_FAILURE.
+ */
+static int check_sub_string_past_the_end(const size_t position, const char start_delim) {
+  // The tokenizer knows the text ab" only, of length 3.
+  char characters[] = {'a', 'b', '"', '\0', '"', 'k', 'e', 'y', '"', '\0'};
+  struct string_tokenizer *tokenizer = st_create(characters);
+  if (tokenizer == NULL) {
+    printf("[Failed] st_sub_string() past the end failed: the tokenizer could not be created.\n");
+    return EXIT_FAILURE;
+  }
+  tokenizer->position = position;
+  char *sub_string = st_sub_string(tokenizer, start_delim, '"');
+  // Save the position the extraction left; the destroy below frees it.
+  size_t final_position = tokenizer->position;
+  st_destroy(tokenizer);
+  // There is nothing to extract, and the position must not move.
+  if (sub_string != NULL || final_position != position) {
+    printf("[Failed] st_sub_string() with the start delimiter %d at position %zu of 3: expected NULL and position %zu, got '%s' and position %zu.\n", start_delim, position, position, (sub_string != NULL) ? sub_string : "NULL", final_position);
+    free(sub_string);
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] st_sub_string() with the start delimiter %d at position %zu of 3 is NULL, position %zu.\n", start_delim, position, final_position);
+  return EXIT_SUCCESS;
+}
+
 /** {@inheritdoc} */
 int run_st_sub_string_unit_tests(void) {
   // Show friendly message.
@@ -1003,6 +1060,16 @@ int run_st_sub_string_unit_tests(void) {
     const char *expected_value = expected_values[i];
     const size_t expected_position = expected_positions[i];
     if (check_st_sub_string(string_value, start_delim, end_delim, expected_value, expected_position) != EXIT_SUCCESS) {
+      exit_status = EXIT_FAILURE;
+    }
+  }
+  // Test the end of the text and a position past it. The closing NUL is no
+  // start delimiter, although it is the character that stands there.
+  const size_t end_positions[] = {3, 4, 4};
+  const char end_start_delimiters[] = {'\0', '"', '\0'};
+  const size_t end_count = sizeof(end_positions) / sizeof(end_positions[0]);
+  for (size_t i = 0; i < end_count; i++) {
+    if (check_sub_string_past_the_end(end_positions[i], end_start_delimiters[i]) != EXIT_SUCCESS) {
       exit_status = EXIT_FAILURE;
     }
   }
