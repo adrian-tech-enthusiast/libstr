@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -5,6 +6,7 @@
 #include <errno.h>
 #include <math.h>
 #include <allocator.h>
+#include <prng.h>
 #include "../include/strutils.h"
 #include "string_tokenizer_unit_tests.h"
 
@@ -696,7 +698,7 @@ int run_st_append_double_unit_tests(void) {
  * @return int
  *   Returns 1 if a field is wrong, otherwise 0.
  */
-static int tokenizer_fields_are_wrong(const struct string_tokenizer *tokenizer, const char *string_value) {
+static int has_wrong_fields(const struct string_tokenizer *tokenizer, const char *string_value) {
   if (tokenizer->string != string_value || tokenizer->length != 5 || tokenizer->position != 0 || tokenizer->incremental_factor != 0) {
     return 1;
   }
@@ -740,7 +742,7 @@ int run_st_create_unit_tests(void) {
   if (tokenizer == NULL) {
     printf("[Failed] st_create(\"hello\") failed: the tokenizer could not be created.\n");
     exit_status = EXIT_FAILURE;
-  } else if (tokenizer_fields_are_wrong(tokenizer, string_value) != 0) {
+  } else if (has_wrong_fields(tokenizer, string_value) != 0) {
     printf("[Failed] st_create(\"hello\") failed: expected the string as given, length 5, position 0 and incremental factor 0; got length %zu, position %zu and incremental factor %zu.\n", tokenizer->length, tokenizer->position, tokenizer->incremental_factor);
     st_destroy(tokenizer);
     exit_status = EXIT_FAILURE;
@@ -1786,9 +1788,11 @@ int run_st_append_quoted_string_unit_tests(void) {
 /**
  * The random input settings: the number of random strings one run walks
  * through the tokenizer, the longest random string, and the longest random
- * needle. They are run-size choices, not derived from the code.
+ * needle. Only about one string in a thousand begins with the random delimiter
+ * and holds the other one, or begins with the random needle: the count is large
+ * enough for several of each kind.
  */
-#define RANDOM_STRING_COUNT 256
+#define RANDOM_STRING_COUNT 10000
 #define RANDOM_STRING_MAX_LENGTH 40
 #define RANDOM_NEEDLE_MAX_LENGTH 8
 /**
@@ -1806,62 +1810,19 @@ int run_st_append_quoted_string_unit_tests(void) {
  * failed case replays from the seed on every platform and every run.
  */
 #define RANDOM_SEED 1ULL
-/**
- * The random state of the linear congruential generator below: it starts at
- * the fixed seed.
- */
-static unsigned long long random_state = RANDOM_SEED;
-
-/**
- * Advance the random state and return the next random value.
- *
- * A linear congruential generator with Knuth's 64-bit constants:
- * state = state * 6364136223846793005 + 1442695040888963407, modulo 2^64.
- * The unsigned arithmetic wraps by definition, so the run is deterministic
- * on every platform.
- *
- * @return unsigned long long
- *   The next random value.
- */
-static unsigned long long next_random_value(void) {
-  // Knuth's 64-bit LCG constants.
-  const unsigned long long multiplier = 6364136223846793005ULL;
-  const unsigned long long increment = 1442695040888963407ULL;
-  // Scale the state by the multiplier.
-  unsigned long long scaled_state = random_state * multiplier;
-  // Advance the state by the increment.
-  random_state = scaled_state + increment;
-  // Return the new state as the random value.
-  return random_state;
-}
-
-/**
- * Return a random value below the given limit.
- *
- * @param const size_t upper_exclusive
- *   The limit: the value is in [0, upper_exclusive). upper_exclusive must
- *   be greater than 0.
- *
- * @return size_t
- *   The random value.
- */
-static size_t next_random_below(const size_t upper_exclusive) {
-  // The random value modulo the limit; the bias of the modulo is irrelevant
-  // for the test.
-  size_t random_value = (size_t)(next_random_value() % (unsigned long long)upper_exclusive);
-  // Return the random value.
-  return random_value;
-}
 
 /**
  * Return a random character of the printable alphabet.
  *
+ * @param struct prng *prng
+ *   The generator of the random numbers.
+ *
  * @return char
  *   A random character from ' ' (32) to '~' (126).
  */
-static char next_random_character(void) {
+static char next_random_character(struct prng *prng) {
   // The offset of the character in the alphabet.
-  size_t offset = next_random_below(RANDOM_CHARACTER_COUNT);
+  uint64_t offset = prng_next_below(prng, RANDOM_CHARACTER_COUNT);
   // The character as a printable ASCII code.
   int char_code = RANDOM_FIRST_CHARACTER + (int)offset;
   // The character the tokenizer sees.
@@ -1872,8 +1833,8 @@ static char next_random_character(void) {
  * Walk a random string through st_current_token() and st_next_token().
  *
  * The current token must be the string's first character. st_next_token()
- * must stop on the first character that is not a space — the space is the
- * alphabet's only whitespace — at or after position 1, or on the closing
+ * must stop on the first character that is not a space (the space is the
+ * alphabet's only whitespace) at or after position 1, or on the closing
  * NUL at the string's end when every character from 1 is a space; the scan
  * must not read past the buffer, which AddressSanitizer checks. The cursor
  * stops on the closing NUL and never steps past the string's end.
@@ -1934,16 +1895,18 @@ static int check_random_token_walk(char *string) {
  *
  * @param char *string
  *   The random string, a mutable array on the caller's stack.
+ * @param struct prng *prng
+ *   The generator of the random numbers.
  *
  * @return int
  *   Returns EXIT_SUCCESS if the extraction holds, otherwise EXIT_FAILURE.
  */
-static int check_random_sub_string(char *string) {
+static int check_random_sub_string(char *string, struct prng *prng) {
   // The length of the random string.
   size_t length = strlen(string);
   // The random delimiters of the extraction.
-  char start_delim = next_random_character();
-  char end_delim = next_random_character();
+  char start_delim = next_random_character(prng);
+  char end_delim = next_random_character(prng);
   // Create the tokenizer over the random string.
   struct string_tokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
@@ -2031,15 +1994,17 @@ static int slice_holds_expected_result(const char *slice, const char *string, co
  *
  * @param char *string
  *   The random string, a mutable array on the caller's stack.
+ * @param struct prng *prng
+ *   The generator of the random numbers.
  *
  * @return int
  *   Returns EXIT_SUCCESS if the slice holds, otherwise EXIT_FAILURE.
  */
-static int check_random_slice(char *string) {
+static int check_random_slice(char *string, struct prng *prng) {
   // The length of the random string.
   size_t length = strlen(string);
   // A random slice length, up to one past the string's end.
-  size_t slice_length = next_random_below(length + 2);
+  size_t slice_length = (size_t)prng_next_below(prng, length + 2);
   // Create the tokenizer over the random string.
   struct string_tokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
@@ -2284,19 +2249,22 @@ static int check_random_extract_double(char *string) {
  *
  * @param char *string
  *   The random string, a mutable array on the caller's stack.
+ * @param struct prng *prng
+ *   The generator of the random numbers.
  *
  * @return int
  *   Returns EXIT_SUCCESS if both functions hold, otherwise EXIT_FAILURE.
  */
-static int check_random_match(char *string) {
+static int check_random_match(char *string, struct prng *prng) {
   // The length of the random string.
   size_t length = strlen(string);
   // A random needle, up to the maximum needle length; the empty needle is
   // a boundary case, so length 0 is in the range.
-  size_t needle_length = next_random_below(RANDOM_NEEDLE_MAX_LENGTH + 1);
+  size_t needle_length = (size_t)prng_next_below(prng, RANDOM_NEEDLE_MAX_LENGTH + 1);
   char needle[RANDOM_NEEDLE_MAX_LENGTH + 1];
-  for (size_t i = 0; i < needle_length; i++) {
-    needle[i] = next_random_character();
+  // Every character is drawn, and the closing NUL cuts the needle at its length.
+  for (size_t i = 0; i < RANDOM_NEEDLE_MAX_LENGTH; i++) {
+    needle[i] = next_random_character(prng);
   }
   needle[needle_length] = '\0';
   // The expected match: the needle fits in the string and equals its first
@@ -2404,16 +2372,18 @@ static int check_random_append(char *string) {
  * @param char *string
  *   The buffer to fill; it holds at least RANDOM_STRING_MAX_LENGTH + 1
  *   characters.
+ * @param struct prng *prng
+ *   The generator of the random numbers.
  *
  * @return size_t
  *   The length of the random string.
  */
-static size_t fill_random_string(char *string) {
+static size_t fill_random_string(char *string, struct prng *prng) {
   // A random length, up to the maximum string length.
-  size_t length = next_random_below(RANDOM_STRING_MAX_LENGTH + 1);
+  size_t length = (size_t)prng_next_below(prng, RANDOM_STRING_MAX_LENGTH + 1);
   // Fill the buffer with random printable characters.
   for (size_t i = 0; i < length; i++) {
-    string[i] = next_random_character();
+    string[i] = next_random_character(prng);
   }
   // Close the string with the NUL.
   string[length] = '\0';
@@ -2434,11 +2404,13 @@ static size_t fill_random_string(char *string) {
  *   The length of the random string.
  * @param const int case_index
  *   The index of the case, printed with a failure.
+ * @param struct prng *prng
+ *   The generator of the random numbers.
  *
  * @return int
  *   Returns EXIT_FAILURE if the case failed, otherwise EXIT_SUCCESS.
  */
-static int check_random_case(char *string, const size_t length, const int case_index) {
+static int check_random_case(char *string, const size_t length, const int case_index, struct prng *prng) {
   // The empty string: st_create() must fail cleanly, because there is
   // nothing to tokenize; the walk below needs at least one character.
   if (length == 0) {
@@ -2456,10 +2428,10 @@ static int check_random_case(char *string, const size_t length, const int case_i
   if (check_random_token_walk(string) == EXIT_FAILURE) {
     case_failed = 1;
   }
-  if (check_random_sub_string(string) == EXIT_FAILURE) {
+  if (check_random_sub_string(string, prng) == EXIT_FAILURE) {
     case_failed = 1;
   }
-  if (check_random_slice(string) == EXIT_FAILURE) {
+  if (check_random_slice(string, prng) == EXIT_FAILURE) {
     case_failed = 1;
   }
   if (check_random_extract_numbers(string) == EXIT_FAILURE) {
@@ -2468,7 +2440,7 @@ static int check_random_case(char *string, const size_t length, const int case_i
   if (check_random_extract_double(string) == EXIT_FAILURE) {
     case_failed = 1;
   }
-  if (check_random_match(string) == EXIT_FAILURE) {
+  if (check_random_match(string, prng) == EXIT_FAILURE) {
     case_failed = 1;
   }
   if (check_random_append(string) == EXIT_FAILURE) {
@@ -2489,12 +2461,14 @@ int run_tokenizer_random_input_unit_tests(void) {
   // The number of failed cases; the run prints one line per failed case and
   // one summary at the end.
   int failed_cases = 0;
+  struct prng prng;
+  prng_seed(&prng, RANDOM_SEED);
   // Walk the random strings through the tokenizer functions.
   for (int case_index = 0; case_index < RANDOM_STRING_COUNT; case_index++) {
     // Generate the random string and walk it through the checks.
     char string[RANDOM_STRING_MAX_LENGTH + 1];
-    size_t length = fill_random_string(string);
-    if (check_random_case(string, length, case_index) == EXIT_FAILURE) {
+    size_t length = fill_random_string(string, &prng);
+    if (check_random_case(string, length, case_index, &prng) == EXIT_FAILURE) {
       failed_cases++;
     }
   }
