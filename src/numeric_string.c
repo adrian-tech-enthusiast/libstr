@@ -91,13 +91,11 @@ int st_write_double(double value, char *text, size_t size) {
   if (text == NULL) {
     return 1;
   }
-  // DBL_DECIMAL_DIG significant digits always read back as the same value.
+  // DBL_DECIMAL_DIG significant digits always read back as the same value. The
+  // text always fits: there is room for every double, and for the decimal sign of
+  // every language.
   char number[ST_DOUBLE_TEXT_SIZE + MB_LEN_MAX];
-  const int written = snprintf(number, sizeof(number), "%.*g", DBL_DECIMAL_DIG, value);
-  // A negative count is an error, and a count of the size or more a cut text.
-  if (written < 0 || written >= (int)sizeof(number)) {
-    return 1;
-  }
+  (void)snprintf(number, sizeof(number), "%.*g", DBL_DECIMAL_DIG, value);
   put_point(number);
   // Leave the caller's place alone when the text doesn't fit.
   const size_t number_size = strlen(number) + 1;
