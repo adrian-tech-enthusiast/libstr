@@ -1,18 +1,7 @@
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <float.h>
-#include <errno.h>
-#include <math.h>
 #include "../include/strutils.h"
-
-/**
- * Room for the longest st_append_double() conversion: the sign, the
- * DBL_DECIMAL_DIG significant digits, the decimal point, the exponent, and
- * the NUL terminator; 25 bytes at most, so 32 covers every double.
- */
-#define DOUBLE_STRING_MAX_SIZE 32
 
 /** {@inheritdoc} */
 struct string_tokenizer *st_create(char *string) {
@@ -224,37 +213,6 @@ char *st_extract_numbers(struct string_tokenizer *tokenizer) {
   return numbers;
 }
 
-/**
- * Check whether a converted numeric run is invalid.
- *
- * The run is invalid when the conversion's end pointer stops before the
- * run's closing NUL, so the run is not one number, such as "1.2.3" or "-";
- * or when the conversion overflows a double, which sets ERANGE with
- * HUGE_VAL or -HUGE_VAL. A value that underflows toward 0 stays valid, as
- * the conversion returns it.
- *
- * @param const char *end
- *   The end pointer strtod() set, on the first character after the number.
- * @param const char *numbers
- *   The numeric run the conversion read.
- * @param const size_t numbers_length
- *   The length of the numeric run.
- * @param const double converted
- *   The value the conversion returned.
- * @param const int errno_value
- *   The errno the conversion set.
- *
- * @return int
- *   Returns 1 if the run is not one number or overflows a double, otherwise
- *   0.
- */
-static int double_conversion_is_invalid(const char *end, const char *numbers, const size_t numbers_length, const double converted, const int errno_value) {
-  if (end != numbers + numbers_length || (errno_value == ERANGE && (converted == HUGE_VAL || converted == -HUGE_VAL))) {
-    return 1;
-  }
-  return 0;
-}
-
 /** {@inheritdoc} */
 double *st_extract_double(struct string_tokenizer *tokenizer) {
   // Extract numbers from string.
@@ -262,20 +220,11 @@ double *st_extract_double(struct string_tokenizer *tokenizer) {
   if (numbers == NULL) {
     return NULL;
   }
-  // Convert the string numbers into a double value. strtod() reads as much
-  // of the run as forms one number, and its end pointer says where the
-  // number stops. Clear errno first: the call sets it only on a range
-  // error, and a stale ERANGE would reject a valid value.
-  char *end = NULL;
-  errno = 0;
-  double converted = strtod(numbers, &end);
-  size_t numbers_length = strlen(numbers);
-  // The run must be one number, and the number must fit a double: the
-  // predicate names the check.
-  if (double_conversion_is_invalid(end, numbers, numbers_length, converted, errno) != 0) {
-    // Not one number, or an overflow: free the run and return NULL. The
-    // position stays where the scan left it, as on the allocation failure
-    // path (#14).
+  // The run must be one number, and the number must fit a double.
+  double converted = 0.0;
+  if (st_parse_double(numbers, &converted) != 0) {
+    // Free the run and return NULL. The position stays where the scan left it,
+    // as when an allocation fails.
     free(numbers);
     return NULL;
   }
@@ -430,15 +379,9 @@ int st_append_double(struct string_tokenizer *tokenizer, const double *value) {
   if (value == NULL) {
     return 1;
   }
-  // Buffer to hold the converted double value as a string.
-  char string[DOUBLE_STRING_MAX_SIZE];
-  // Convert the double to its decimal text. DBL_DECIMAL_DIG significant
-  // digits always read back as the same value through strtod(): the text
-  // keeps the full precision of a double.
-  int written = snprintf(string, sizeof(string), "%.*g", DBL_DECIMAL_DIG, *value);
-  // Check the conversion: a negative count is an encoding error, and a count
-  // of the buffer size or more means the text was truncated.
-  if (written < 0 || written >= (int)sizeof(string)) {
+  // Convert the double to its decimal text.
+  char string[ST_DOUBLE_TEXT_SIZE];
+  if (st_write_double(*value, string, sizeof(string)) != 0) {
     return 1;
   }
   // Append the string to the tokenizer.

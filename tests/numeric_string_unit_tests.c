@@ -106,7 +106,7 @@ static int check_ldtos_largest_values(void) {
 /** {@inheritdoc} */
 int run_ldtos_unit_tests(void) {
   // Define long double and expected string values used for testing.
-  long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648, -118.0472176809648};
+  long double ld_values[] = {0.0000000000000L, -123.4561295663786L, 789.0123456788999L, 118.0472176809648L, -118.0472176809648L};
   const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648"};
   // Calculate the number of values to test.
   int num_tests = sizeof(ld_values) / sizeof(ld_values[0]);
@@ -166,7 +166,9 @@ static int compare_floats(long double a, long double b, long double epsilon) {
 int run_stold_unit_tests(void) {
   // Define string and expected long double values used for testing.
   const char *string_values[] = {"0.0000000000000", "-123.4561295663786", "789.0123456788999", "118.0472176809648", "-118.0472176809648", "invalid"};
-  long double ld_values[] = {0.0000000000000, -123.4561295663786, 789.0123456788999, 118.0472176809648, -118.0472176809648, 0.0L};
+  long double ld_values[] = {0.0000000000000L, -123.4561295663786L, 789.0123456788999L, 118.0472176809648L, -118.0472176809648L, 0.0L};
+  // Says for each text whether it is refused, with errno set.
+  const int is_refused[] = {0, 0, 0, 0, 0, 1};
   // Calculate the number of values to test.
   int num_tests = sizeof(string_values) / sizeof(string_values[0]);
   // Show friendly message.
@@ -177,13 +179,12 @@ int run_stold_unit_tests(void) {
     const char *string_value = string_values[i];
     long double ld_value = ld_values[i];
     long double result = st_stold(string_value);
-    if (errno != 0 && i != 5) {
-      // Only "invalid" should set errno.
+    if (errno != 0 && is_refused[i] == 0) {
       printf("[Failed]  st_stold(\"%s\") failed: expected %.13Lf, got %.13Lf, and errno set to %d.\n", string_value, ld_value, result, errno);
       exit_status = EXIT_FAILURE;
       continue;
     }
-    if (i == 5 && errno == 0) {
+    if (errno == 0 && is_refused[i] == 1) {
       printf("[Failed]  st_stold(\"%s\") failed: expected %.13Lf, got %.13Lf, and expected errno to be set.\n", string_value, ld_value, result);
       exit_status = EXIT_FAILURE;
       continue;

@@ -1,8 +1,17 @@
+#include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../include/strutils.h"
+
+/**
+ * Room for the decimal sign of a language as a text: one character, which can
+ * have several bytes, and what printf() writes around it for 0.5.
+ */
+#define DECIMAL_SIGN_SIZE (MB_LEN_MAX + 4)
 
 /** {@inheritdoc} */
 int st_parse_size(const char *text, size_t length, size_t *value_out) {
@@ -83,6 +92,168 @@ static int is_decimal_number(const char *text) {
   return text[position] == '\0';
 }
 
+/**
+ * Finds the decimal sign of the program's language: a point, a comma or another.
+ *
+ * printf() writes it between the two digits of 0.5. localeconv() knows it too,
+ * but two threads must not call that at the same time.
+ *
+ * @param char *sign
+ *   Receives the sign with its closing NUL. It has room for DECIMAL_SIGN_SIZE
+ *   bytes.
+ */
+static void find_decimal_sign(char *sign) {
+  char sample[DECIMAL_SIGN_SIZE] = "";
+  (void)snprintf(sample, sizeof(sample), "%.1f", 0.5);
+  const size_t sign_length = strcspn(&sample[1], "5");
+  memcpy(sign, &sample[1], sign_length);
+  sign[sign_length] = '\0';
+}
+
+/**
+ * Copies the text of a number, with another decimal sign in place of its point.
+ *
+ * Only the first point is replaced, since a number has no second one.
+ *
+ * @param const char *text
+ *   The text of the number.
+ * @param const char *sign
+ *   The decimal sign for the copy.
+ *
+ * @return char*
+ *   The copy, or NULL when there is no memory. The caller frees it.
+ */
+static char *copy_with_sign(const char *text, const char *sign) {
+  const size_t length = strlen(text);
+  const size_t sign_length = strlen(sign);
+  char *copy = malloc(length + sign_length + 1);
+  if (copy == NULL) {
+    return NULL;
+  }
+  // The part before the point, or all of a text without one.
+  const size_t point = strcspn(text, ".");
+  memcpy(copy, text, point);
+  copy[point] = '\0';
+  if (text[point] == '.') {
+    // The sign, and the part after the point with its closing NUL.
+    memcpy(&copy[point], sign, sign_length);
+    memcpy(&copy[point + sign_length], &text[point + 1], length - point);
+  }
+  return copy;
+}
+
+/**
+ * Reads a whole text as a double, with the decimal sign of the program's
+ * language.
+ *
+ * @param const char *text
+ *   The text.
+ * @param double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return int
+ *   0 on success. 1 when strtod() stops before the end of the text.
+ */
+static int read_double(const char *text, double *value_out) {
+  char *end = NULL;
+  const double value = strtod(text, &end);
+  if (*end != '\0') {
+    return 1;
+  }
+  *value_out = value;
+  return 0;
+}
+
+/**
+ * Reads a decimal number as a double. Its decimal sign is a point in every
+ * language.
+ *
+ * @param const char *text
+ *   The text, which has the form of a decimal number.
+ * @param double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return int
+ *   0 on success. 1 when there is no memory.
+ */
+static int read_double_with_point(const char *text, double *value_out) {
+  if (read_double(text, value_out) == 0) {
+    return 0;
+  }
+  // strtod() stopped at the point: this language has another decimal sign.
+  char sign[DECIMAL_SIGN_SIZE];
+  find_decimal_sign(sign);
+  char *copy = copy_with_sign(text, sign);
+  if (copy == NULL) {
+    return 1;
+  }
+  const int status = read_double(copy, value_out);
+  free(copy);
+  return status;
+}
+
+/**
+ * Reads a whole text as a long double, with the decimal sign of the program's
+ * language.
+ *
+ * @param const char *text
+ *   The text.
+ * @param long double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return int
+ *   0 on success, otherwise the reason as errno has it: EINVAL when the text
+ *   isn't one number, or ERANGE when the number doesn't fit a long double.
+ */
+static int read_long_double(const char *text, long double *value_out) {
+  char *end = NULL;
+  errno = 0;
+  const long double value = strtold(text, &end);
+  const int error = errno;
+  // Refuse a text without a number, and one that goes on after it.
+  if (end == text || *end != '\0') {
+    return EINVAL;
+  }
+  if (error != 0) {
+    return error;
+  }
+  *value_out = value;
+  return 0;
+}
+
+/**
+ * Reads a whole text as a long double. Its decimal sign is a point in every
+ * language.
+ *
+ * @param const char *text
+ *   The text.
+ * @param long double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return int
+ *   0 on success, otherwise the reason as errno has it: EINVAL when the text
+ *   isn't one number, ERANGE when the number doesn't fit a long double, or
+ *   ENOMEM.
+ */
+static int read_long_double_with_point(const char *text, long double *value_out) {
+  char sign[DECIMAL_SIGN_SIZE];
+  find_decimal_sign(sign);
+  if (strcmp(sign, ".") == 0) {
+    return read_long_double(text, value_out);
+  }
+  // strtold() would take the sign of this language for the point.
+  if (strstr(text, sign) != NULL) {
+    return EINVAL;
+  }
+  char *copy = copy_with_sign(text, sign);
+  if (copy == NULL) {
+    return ENOMEM;
+  }
+  const int error = read_long_double(copy, value_out);
+  free(copy);
+  return error;
+}
+
 /** {@inheritdoc} */
 int st_parse_double(const char *text, double *value_out) {
   if (text == NULL || value_out == NULL) {
@@ -92,10 +263,8 @@ int st_parse_double(const char *text, double *value_out) {
   if (is_decimal_number(text) == 0) {
     return 1;
   }
-  char *end = NULL;
-  const double value = strtod(text, &end);
-  // In a language that writes a decimal comma, strtod() stops at the point.
-  if (*end != '\0') {
+  double value = 0.0;
+  if (read_double_with_point(text, &value) != 0) {
     return 1;
   }
   // A number that is too large gives infinity.
@@ -104,4 +273,16 @@ int st_parse_double(const char *text, double *value_out) {
   }
   *value_out = value;
   return 0;
+}
+
+/** {@inheritdoc} */
+long double st_stold(const char *numeric_string) {
+  // No text is no number.
+  if (numeric_string == NULL) {
+    errno = EINVAL;
+    return 0;
+  }
+  long double value = 0;
+  errno = read_long_double_with_point(numeric_string, &value);
+  return value;
 }

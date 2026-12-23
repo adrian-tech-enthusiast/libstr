@@ -10,6 +10,8 @@ buffer that grows as you append to it, and conversions between numbers and texts
 - **Building:** `st_create_empty()` gives an empty buffer. Each append grows it when it needs room.
 - **Numbers:** `st_itos()`, `st_ldtos()` and `st_stold()` convert between numbers and texts.
   `st_parse_size()` and `st_parse_double()` read a number or say that the text isn't one.
+  `st_write_double()` writes one that `st_parse_double()` reads back bit for bit. The decimal sign
+  is always a point, also in a program that is set to a language with a comma.
 - **Clear ownership:** the text in a tokenizer is yours, and `st_destroy()` leaves it alone. Each
   text a function returns is a new block, which you free.
 
@@ -127,6 +129,7 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_expand_string()` | makes room before many appends |
 | `st_itos()`, `st_ldtos()`, `st_stold()` | convert between numbers and texts |
 | `st_parse_size()`, `st_parse_double()` | read a text that must be one whole number, or one decimal number |
+| `st_write_double()` | writes a decimal number into a place of yours |
 | `st_is_numeric()` | checks a character |
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
 
