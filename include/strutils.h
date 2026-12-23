@@ -1,13 +1,22 @@
+/**
+ * @file strutils.h
+ * @brief Reads and builds texts: a tokenizer, a buffer that grows, and numbers as
+ *   texts.
+ *
+ * Every block that these functions give comes from liballocator. The caller gives
+ * it back with allocator_free(), and never with free().
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc3629
+ *   RFC 3629, "UTF-8, a transformation format of ISO 10646", 2003.
+ * @see https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf
+ *   The C11 standard in its last public draft, N1570, 2011.
+ */
+
 #ifndef STRUTILS_H
 #define STRUTILS_H
 
 #include <stdint.h>
 #include <stdlib.h>
-
-/**
- * Every block that these functions give comes from liballocator. The caller gives
- * it back with allocator_free(), and never with free().
- */
 
 /**
  * Room for the text of any double that st_write_double() or st_write_short_double()
@@ -364,9 +373,10 @@ char *st_ldtos(long double value);
 /**
  * Converts a numeric string into a long double.
  *
- * The whole text must be one number, but for spaces before it. The decimal sign
- * is a point, whatever language the program has set. Hexadecimal numbers, "inf"
- * and "nan" are read too.
+ * The whole text must be one number, but for spaces before it. It can have each
+ * form that strtold() reads (C11, section 7.22.1.3), so hexadecimal numbers, "inf"
+ * and "nan" are read too. The decimal sign is a point, whatever language the
+ * program has set.
  *
  * @param const char *numeric_string
  *   A pointer to the null-terminated numeric string to convert.
@@ -383,11 +393,12 @@ long double st_stold(const char *numeric_string);
 /**
  * Writes a double as a text that gives the same double when it is read.
  *
- * The text has 17 significant digits, and an exponent when it needs one, such as
- * "-0.10000000000000001" or "1e+22". Its decimal sign is a point, whatever language
- * the program has set. st_parse_double() reads it back bit for bit. Infinity and
- * "not a number" become "inf" and "nan", which st_parse_double() refuses. "nan"
- * never has a sign.
+ * The text has 17 significant digits, as many as any double needs to be read back
+ * (DBL_DECIMAL_DIG in C11, section 5.2.4.2.2), and an exponent when it needs one,
+ * such as "-0.10000000000000001" or "1e+22". Its decimal sign is a point, whatever
+ * language the program has set. st_parse_double() reads it back bit for bit.
+ * Infinity and "not a number" become "inf" and "nan", which st_parse_double()
+ * refuses. "nan" never has a sign.
  *
  * @param double value
  *   The number.
@@ -450,12 +461,13 @@ int st_parse_size(const char *text, size_t length, size_t *value_out);
 /**
  * Reads a decimal number from a whole text, or refuses the text.
  *
- * The text must be one number and nothing else: a sign or none, digits with one
- * point or none, and an exponent or none, such as "-12.5e3". "1." and ".5" are
- * numbers too. A space, text around the number, hexadecimal digits, "inf" and
- * "nan" are refused. The decimal sign is a point, whatever language the program
- * has set. A number that is too small for a double gives what strtod() gives: the
- * nearest one, or 0.
+ * The text must be one number and nothing else, in the first of the forms that
+ * strtod() reads (C11, section 7.22.1.3): a sign or none, digits with one point or
+ * none, and an exponent or none, such as "-12.5e3". "1." and ".5" are numbers too.
+ * A space, text around the number, hexadecimal digits, "inf" and "nan" are
+ * refused. The decimal sign is a point, whatever language the program has set. A
+ * number that is too small for a double gives what strtod() gives: the nearest
+ * one, or 0.
  *
  * @param const char *text
  *   The text, with its closing NUL.
@@ -501,7 +513,7 @@ char *st_copy_string(const char *string);
 char *st_copy_characters(const char *text, size_t length);
 
 /**
- * Writes a character as UTF-8.
+ * Writes a character as UTF-8, as section 3 of RFC 3629 describes it.
  *
  * It writes no closing NUL, so a caller can put characters one after the other.
  *

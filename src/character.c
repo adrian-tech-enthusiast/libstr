@@ -9,7 +9,8 @@
 _Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to f to follow each other: it counts from the first one");
 
 /**
- * The characters from which UTF-8 needs two bytes, three and four.
+ * The characters from which UTF-8 needs two bytes, three and four: the first
+ * column of the table in section 3 of RFC 3629.
  */
 #define FIRST_TWO_BYTE_CHARACTER 0x80
 #define FIRST_THREE_BYTE_CHARACTER 0x800
@@ -17,7 +18,8 @@ _Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to 
 
 /**
  * The numbers that are no characters: the halves of a surrogate pair, from the
- * first one to the last one, and everything above the last character.
+ * first one to the last one, and everything above the last character. Section 3 of
+ * RFC 3629 prohibits the halves, and its characters end at U+10FFFF.
  */
 #define FIRST_SURROGATE 0xD800
 #define LAST_SURROGATE 0xDFFF
@@ -25,8 +27,8 @@ _Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to 
 
 /**
  * The marks of UTF-8 on the first of two, three and four bytes, and on each byte
- * that follows. A byte that follows holds FOLLOWING_BITS bits of the character,
- * and FOLLOWING_MASK takes them.
+ * that follows: the second column of the same table. A byte that follows holds
+ * FOLLOWING_BITS bits of the character, and FOLLOWING_MASK takes them.
  */
 #define TWO_BYTE_MARK 0xC0
 #define THREE_BYTE_MARK 0xE0
@@ -55,7 +57,8 @@ size_t st_write_utf8(uint32_t character, char *bytes) {
   } else {
     // The character is its own byte, without a mark.
   }
-  // From the last byte to the second one: each takes the lowest bits that are left.
+  // From the last byte to the second one: each takes the lowest bits that are left
+  // (step 3 in section 3 of RFC 3629).
   uint32_t bits = character;
   for (size_t i = following_count; i > 0; --i) {
     bytes[i] = (char)(FOLLOWING_MARK | (bits & FOLLOWING_MASK));
