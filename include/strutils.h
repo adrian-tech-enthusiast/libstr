@@ -1,6 +1,7 @@
 #ifndef STRUTILS_H
 #define STRUTILS_H
 
+#include <stdint.h>
 #include <stdlib.h>
 
 /**
@@ -137,8 +138,9 @@ char st_current_token(struct string_tokenizer *tokenizer);
  *
  * @return char*
  *   Pointer to the extracted substring, or NULL on failure, also when the
- *   tokenizer is NULL. When the current character isn't start_delim, or the position is at the end of the string or
- *   past it, the function returns NULL and the position doesn't move.
+ *   tokenizer is NULL. When the current character isn't start_delim, or the
+ *   position is at the end of the string or past it, the function returns NULL
+ *   and the position doesn't move.
  */
 char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, const char end_delim);
 
@@ -164,8 +166,9 @@ char *st_slice_string(struct string_tokenizer *tokenizer, const int length);
  *
  * @return char*
  *   Pointer to the extracted numbers substring, or NULL on failure, also when
- *   the tokenizer is NULL. When the current character isn't numeric, or the position is at the end of the string
- *   or past it, the function returns NULL and the position doesn't move.
+ *   the tokenizer is NULL. When the current character isn't numeric, or the
+ *   position is at the end of the string or past it, the function returns NULL
+ *   and the position doesn't move.
  */
 char *st_extract_numbers(struct string_tokenizer *tokenizer);
 
@@ -451,5 +454,33 @@ char *st_copy_string(const char *string);
  *   large for a block, or the memory is missing.
  */
 char *st_copy_characters(const char *text, size_t length);
+
+/**
+ * Writes a character as UTF-8.
+ *
+ * It writes no closing NUL, so a caller can put characters one after the other.
+ *
+ * @param uint32_t character
+ *   The number of the character in Unicode.
+ * @param char *bytes
+ *   Receives the bytes of the character, on success only. It needs room for as
+ *   many as the character has; 4 are enough for each.
+ *
+ * @return size_t
+ *   The number of bytes written, 1 to 4. 0 when bytes is NULL or the number is no
+ *   character: half of a surrogate pair, 0xD800 to 0xDFFF, or above 0x10FFFF.
+ */
+size_t st_write_utf8(uint32_t character, char *bytes);
+
+/**
+ * Reads the value of a hexadecimal digit.
+ *
+ * @param char digit
+ *   The digit, in capitals or not.
+ *
+ * @return int
+ *   The value from 0 to 15, or -1 when the character is no such digit.
+ */
+int st_hexadecimal_value(char digit);
 
 #endif // STRUTILS_H
