@@ -66,7 +66,8 @@ struct string_tokenizer *st_create(char *string);
  *   The size of the string.
  *
  * @return struct string_tokenizer*
- *   Pointer to the tokenizer, or NULL on failure.
+ *   Pointer to the tokenizer, or NULL on failure: when the size is 0 or
+ *   SIZE_MAX, or the memory is missing.
  */
 struct string_tokenizer *st_create_empty(const size_t string_size);
 
@@ -88,8 +89,12 @@ void st_destroy(struct string_tokenizer *tokenizer);
  * position never goes past length, and st_current_token() then returns
  * '\0', the character callers test for the end of the input.
  *
+ * The characters from 1 to 32 are skipped: the space, the tab, the line ends and
+ * the other control characters. All others are valid, also those above 127, such
+ * as the bytes of a letter with an accent in UTF-8.
+ *
  * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
+ *   Pointer to the tokenizer instance; nothing happens when it is NULL.
  */
 void st_next_token(struct string_tokenizer *tokenizer);
 
@@ -105,7 +110,7 @@ void st_next_token(struct string_tokenizer *tokenizer);
  *
  * @return char
  *   The current token character, or '\0' when the position is past the end
- *   of the string.
+ *   of the string or the tokenizer is NULL.
  */
 char st_current_token(struct string_tokenizer *tokenizer);
 
@@ -125,8 +130,8 @@ char st_current_token(struct string_tokenizer *tokenizer);
  *   The end character on the basis of which the split will be done.
  *
  * @return char*
- *   Pointer to the extracted substring, or NULL on failure. When the current
- *   character isn't start_delim, or the position is at the end of the string or
+ *   Pointer to the extracted substring, or NULL on failure, also when the
+ *   tokenizer is NULL. When the current character isn't start_delim, or the position is at the end of the string or
  *   past it, the function returns NULL and the position doesn't move.
  */
 char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, const char end_delim);
@@ -140,7 +145,8 @@ char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, 
  *   The length of the substring.
  *
  * @return char*
- *   Pointer to the extracted substring, or NULL on failure.
+ *   Pointer to the extracted substring, or NULL on failure, also when the
+ *   tokenizer is NULL.
  */
 char *st_slice_string(struct string_tokenizer *tokenizer, const int length);
 
@@ -151,8 +157,8 @@ char *st_slice_string(struct string_tokenizer *tokenizer, const int length);
  *   Pointer to the tokenizer instance.
  *
  * @return char*
- *   Pointer to the extracted numbers substring, or NULL on failure. When the
- *   current character isn't numeric, or the position is at the end of the string
+ *   Pointer to the extracted numbers substring, or NULL on failure, also when
+ *   the tokenizer is NULL. When the current character isn't numeric, or the position is at the end of the string
  *   or past it, the function returns NULL and the position doesn't move.
  */
 char *st_extract_numbers(struct string_tokenizer *tokenizer);
@@ -170,7 +176,8 @@ char *st_extract_numbers(struct string_tokenizer *tokenizer);
  *   Pointer to the tokenizer instance.
  *
  * @return double*
- *   Pointer to the extracted double value, or NULL on failure.
+ *   Pointer to the extracted double value, or NULL on failure, also when the
+ *   tokenizer is NULL.
  */
 double *st_extract_double(struct string_tokenizer *tokenizer);
 
@@ -185,7 +192,8 @@ double *st_extract_double(struct string_tokenizer *tokenizer);
  *   The integer representation of the boolean value.
  *
  * @return int*
- *   Pointer to the extracted boolean value as an int, or NULL on failure.
+ *   Pointer to the extracted boolean value as an int, or NULL on failure, also
+ *   when a pointer is NULL.
  */
 int *st_extract_boolean(struct string_tokenizer *tokenizer, const char *bool_value, const int int_value);
 
@@ -203,7 +211,8 @@ int *st_extract_boolean(struct string_tokenizer *tokenizer, const char *bool_val
  *   The substring to search for.
  *
  * @return int
- *   Returns 1 if the tokenizer starts with a given substring, otherwise 0.
+ *   Returns 1 if the tokenizer starts with a given substring, otherwise 0, also
+ *   when a pointer is NULL.
  */
 int st_starts_with(struct string_tokenizer *tokenizer, const char *needle);
 
@@ -218,7 +227,10 @@ int st_starts_with(struct string_tokenizer *tokenizer, const char *needle);
  *   The requested string size to check.
  *
  * @return int
- *   Returns 0 if the tokenizer has enough space for the requested size, otherwise 1.
+ *   Returns 0 if the tokenizer has enough space for the requested size and a
+ *   closing NUL, otherwise 1: when the tokenizer is NULL, its position is past
+ *   the end of the string, the size is too large for a block, or the memory is
+ *   missing. The tokenizer doesn't change then.
  */
 int st_expand_string(struct string_tokenizer *tokenizer, const size_t size);
 
@@ -231,7 +243,8 @@ int st_expand_string(struct string_tokenizer *tokenizer, const size_t size);
  *   The string to append.
  *
  * @return int
- *   Returns 0 when the string was appended, otherwise 1.
+ *   Returns 0 when the string was appended, otherwise 1, also when a pointer is
+ *   NULL.
  */
 int st_append_string(struct string_tokenizer *tokenizer, const char *string);
 
@@ -246,7 +259,8 @@ int st_append_string(struct string_tokenizer *tokenizer, const char *string);
  *   The string to append.
  *
  * @return int
- *   Returns 0 when the string was appended, otherwise 1.
+ *   Returns 0 when the string was appended, otherwise 1, also when a pointer is
+ *   NULL.
  */
 int st_append_quoted_string(struct string_tokenizer *tokenizer, const char *string);
 
@@ -264,7 +278,8 @@ int st_append_quoted_string(struct string_tokenizer *tokenizer, const char *stri
  *   The double value to append.
  *
  * @return int
- *   Returns 0 when the value was appended, otherwise 1.
+ *   Returns 0 when the value was appended, otherwise 1, also when a pointer is
+ *   NULL.
  */
 int st_append_double(struct string_tokenizer *tokenizer, const double *value);
 
@@ -324,7 +339,8 @@ char *st_ldtos(long double value);
  *   A pointer to the null-terminated numeric string to convert.
  *
  * @return long double
- *   The resulting long double. If the conversion fails, returns 0 and sets errno appropriately.
+ *   The resulting long double. If the conversion fails, returns 0 and sets errno
+ *   appropriately: EINVAL when the pointer is NULL.
  */
 long double st_stold(const char *numeric_string);
 

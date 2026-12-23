@@ -53,6 +53,11 @@ char *st_ldtos(long double value) {
 
 /** {@inheritdoc} */
 long double st_stold(const char *numeric_string) {
+  // No text is no number.
+  if (numeric_string == NULL) {
+    errno = EINVAL;
+    return 0;
+  }
   char *endptr;
   errno = 0; // Reset errno before the call
   long double value = strtold(numeric_string, &endptr);
