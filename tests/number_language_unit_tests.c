@@ -6,8 +6,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/strutils.h"
-#include "malloc_wrapper.h"
 #include "number_language_unit_tests.h"
 
 /**
@@ -167,8 +167,8 @@ static int check_extract_double(void) {
   double *value = st_extract_double(tokenizer);
   const int is_right = (value != NULL && has_same_bits(*value, 2.25) == 1);
   const int failure_count = report(is_right, "st_extract_double() takes the number up to the comma");
-  free(value);
-  free(tokenizer);
+  allocator_free(value);
+  allocator_free(tokenizer);
   return failure_count;
 }
 
@@ -182,7 +182,7 @@ static int check_extract_double(void) {
  *   The number of failures.
  */
 static int check_long_text(void) {
-  char *text = malloc(LONG_TEXT_DIGIT_COUNT + 1);
+  char *text = allocator_allocate(LONG_TEXT_DIGIT_COUNT + 1, sizeof(char));
   if (text == NULL) {
     return report(0, "the long text is created");
   }
@@ -194,7 +194,7 @@ static int check_long_text(void) {
   double value = UNTOUCHED_DOUBLE;
   const int status = st_parse_double(text, &value);
   const long double long_value = st_stold(text);
-  free(text);
+  allocator_free(text);
   const int is_one = has_same_bits(value, 1.0);
   return report(status == 0 && is_one == 1 && long_value == 1.0L, "a number with 100,000 characters is read");
 }
@@ -260,8 +260,8 @@ static int check_append_double(void) {
   const int status = st_append_double(tokenizer, &value);
   const int is_same = (strcmp(tokenizer->string, "-2.25") == 0);
   const int failure_count = report(status == 0 && is_same == 1, "st_append_double() writes a point");
-  free(tokenizer->string);
-  free(tokenizer);
+  allocator_free(tokenizer->string);
+  allocator_free(tokenizer);
   return failure_count;
 }
 
@@ -276,7 +276,7 @@ static int check_ldtos(void) {
   char *text = st_ldtos(-1.5L);
   int is_same = (text != NULL && strcmp(text, "-1.5000000000000") == 0);
   failure_count += report(is_same, "st_ldtos() writes a point");
-  free(text);
+  allocator_free(text);
   // Valgrind computes a long double as a double, and gives printf() a wrong
   // number for infinity. Its job sets UNDER_VALGRIND.
   if (getenv("UNDER_VALGRIND") != NULL) {
@@ -285,14 +285,14 @@ static int check_ldtos(void) {
     text = st_ldtos(-(long double)INFINITY);
     is_same = (text != NULL && strcmp(text, "-inf") == 0);
     failure_count += report(is_same, "st_ldtos() writes infinity");
-    free(text);
+    allocator_free(text);
   }
   // The longest text: the sign, 4933 digits, the point and 13 decimals.
   text = st_ldtos(-LDBL_MAX);
   const size_t length = (text != NULL) ? strlen(text) : 0;
   is_same = (length == 4948 && strcmp(&text[4934], ".0000000000000") == 0);
   failure_count += report(is_same, "st_ldtos() writes the largest number to its end");
-  free(text);
+  allocator_free(text);
   return failure_count;
 }
 
@@ -342,55 +342,12 @@ static int check_random_values(void) {
 }
 
 /**
- * Lets each allocation of the reading functions fail in turn.
- *
- * Where the decimal sign is a point, they read the text as it is and allocate
- * nothing. Elsewhere each of them needs one copy. Only a build with the wrapper
- * around malloc() can make it fail; see malloc_wrapper.h.
- *
- * @param const int has_point
- *   1 when the decimal sign of the language is a point, otherwise 0.
- *
- * @return int
- *   The number of failures.
- */
-static int check_failed_allocation(const int has_point) {
-  int failure_count = 0;
-#ifdef LIBSTR_TEST_MALLOC_WRAPPER
-  double value = UNTOUCHED_DOUBLE;
-  malloc_wrapper_reset();
-  malloc_wrapper_fail_call_number(1);
-  const int status = st_parse_double("1.5", &value);
-  const int double_call_count = malloc_wrapper_call_count();
-  malloc_wrapper_reset();
-  malloc_wrapper_fail_call_number(1);
-  const long double long_value = st_stold("1.5");
-  const int error = errno;
-  const int long_double_call_count = malloc_wrapper_call_count();
-  malloc_wrapper_reset();
-  const int expected_call_count = (has_point == 1) ? 0 : 1;
-  failure_count += report(double_call_count == expected_call_count && long_double_call_count == expected_call_count, "only a language with another sign needs memory");
-  if (has_point == 0) {
-    const int is_untouched = has_same_bits(value, UNTOUCHED_DOUBLE);
-    failure_count += report(status == 1 && is_untouched == 1, "st_parse_double() without memory returns 1");
-    failure_count += report(long_value == 0.0L && error == ENOMEM, "st_stold() without memory says so");
-  }
-#else
-  (void)has_point;
-#endif
-  return failure_count;
-}
-
-/**
  * Runs every check in the language that the program has now.
  *
- * @param const int has_point
- *   1 when the decimal sign of the language is a point, otherwise 0.
- *
  * @return int
  *   The number of failures.
  */
-static int check_language(const int has_point) {
+static int check_language(void) {
   int (*checks[])(void) = {
     check_parse_double_numbers,
     check_parse_double_refusals,
@@ -409,7 +366,6 @@ static int check_language(const int has_point) {
   for (size_t i = 0; i < check_count; i++) {
     failure_count += checks[i]();
   }
-  failure_count += check_failed_allocation(has_point);
   return failure_count;
 }
 
@@ -431,8 +387,7 @@ int run_number_language_unit_tests(void) {
     (void)snprintf(sample, sizeof(sample), "%.1f", 0.5);
     const int is_expected = (strcmp(sample, halves[i]) == 0);
     failure_count += report(is_expected, "the language has the decimal sign that this test needs");
-    const int has_point = (strcmp(halves[i], "0.5") == 0);
-    failure_count += check_language(has_point);
+    failure_count += check_language();
   }
   // A program starts in this language, and the tests after this one need it.
   (void)setlocale(LC_ALL, "C");

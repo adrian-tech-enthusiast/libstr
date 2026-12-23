@@ -1,6 +1,6 @@
-#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/strutils.h"
 
 /** {@inheritdoc} */
@@ -9,26 +9,18 @@ char *st_copy_string(const char *string) {
   if (string == NULL) {
     return NULL;
   }
-  // Measure the string, so the block holds its characters and the NUL.
-  size_t string_length = strlen(string);
-  // Allocate the block: the length plus one for the closing NUL.
-  char *string_copy = malloc((string_length + 1) * sizeof(char));
-  if (string_copy == NULL) {
-    return NULL;
-  }
-  // Copy the characters and the closing NUL.
-  memcpy(string_copy, string, string_length + 1);
-  // Return the copy.
-  return string_copy;
+  const size_t length = strlen(string);
+  return st_copy_characters(string, length);
 }
 
 /** {@inheritdoc} */
 char *st_copy_characters(const char *text, size_t length) {
-  // The block has one byte more than the characters, for the closing NUL.
-  if (text == NULL || length == SIZE_MAX) {
+  if (text == NULL) {
     return NULL;
   }
-  char *copy = malloc(length + 1);
+  // The block has one byte more than the characters, for the closing NUL. For the
+  // largest length that wraps around to 0, which the allocator refuses.
+  char *copy = allocator_allocate(length + 1, sizeof(char));
   if (copy == NULL) {
     return NULL;
   }

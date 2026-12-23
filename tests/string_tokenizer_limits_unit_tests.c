@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/strutils.h"
 #include "string_tokenizer_limits_unit_tests.h"
 
@@ -41,13 +42,13 @@ static int report(int passed, const char *check_name) {
  * Frees a tokenizer and the buffer that it reads.
  *
  * @param struct string_tokenizer *tokenizer
- *   The tokenizer; its string comes from malloc().
+ *   The tokenizer; its string comes from allocator_allocate().
  */
 static void destroy_with_string(struct string_tokenizer *tokenizer) {
   if (tokenizer == NULL) {
     return;
   }
-  free(tokenizer->string);
+  allocator_free(tokenizer->string);
   st_destroy(tokenizer);
 }
 
@@ -65,7 +66,7 @@ static int check_append_to_a_full_buffer(void) {
   char *text = st_copy_string("abc");
   struct string_tokenizer *tokenizer = st_create(text);
   if (tokenizer == NULL) {
-    free(text);
+    allocator_free(text);
     return report(0, "a tokenizer for the full buffer");
   }
   tokenizer->position = tokenizer->length;
@@ -196,6 +197,30 @@ static int check_sizes_near_the_largest(void) {
 }
 
 /**
+ * Checks st_starts_with() from a position behind the end, and with a word that
+ * goes on after the end: a caller can make the text shorter with its length.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_start_behind_the_end(void) {
+  char text[] = "ab";
+  struct string_tokenizer *tokenizer = st_create(text);
+  if (tokenizer == NULL) {
+    return report(0, "a tokenizer for two characters");
+  }
+  tokenizer->position = 5;
+  const int found = st_starts_with(tokenizer, "a");
+  int failures = report(found == 0 && tokenizer->position == 5, "nothing starts behind the end, and the position stays");
+  tokenizer->position = 0;
+  tokenizer->length = 1;
+  const int found_longer = st_starts_with(tokenizer, "ab");
+  failures += report(found_longer == 0 && tokenizer->position == 0, "a word that goes on after the end isn't found");
+  st_destroy(tokenizer);
+  return failures;
+}
+
+/**
  * Checks a position past the end: there is no room to count from there.
  *
  * @return int
@@ -306,6 +331,7 @@ int run_string_tokenizer_limits_unit_tests(void) {
   failures += check_step_from_the_end();
   failures += check_sizes_near_the_largest();
   failures += check_expansion_past_the_end();
+  failures += check_start_behind_the_end();
   failures += check_largest_empty_string();
   failures += check_reading_without_a_tokenizer();
   failures += check_writing_without_a_tokenizer();

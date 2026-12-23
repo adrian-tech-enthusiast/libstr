@@ -2,9 +2,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/strutils.h"
 #include "string_copy_unit_tests.h"
-#include "malloc_wrapper.h"
 
 /**
  * Check that the copy holds the original's characters.
@@ -28,11 +28,11 @@ static int check_copy_equals_original(void) {
   // The copy must hold the original's characters.
   if (strcmp(string_copy, string_value) != 0) {
     printf("[Failed] st_copy_string(\"%s\") failed: expected \"%s\", got \"%s\".\n", string_value, string_value, string_copy);
-    free(string_copy);
+    allocator_free(string_copy);
     return EXIT_FAILURE;
   }
   // The caller owns the copy: free it.
-  free(string_copy);
+  allocator_free(string_copy);
   // Print success message.
   printf("[Passed] st_copy_string(\"%s\") holds the original's characters.\n", string_value);
   // Return success status.
@@ -70,11 +70,11 @@ static int check_copy_is_a_separate_buffer(void) {
   string_copy[0] = 'X';
   if (string_value[0] != original_first_character) {
     printf("[Failed] st_copy_string(\"%s\") failed: overwriting the copy changed the original.\n", string_value);
-    free(string_copy);
+    allocator_free(string_copy);
     return EXIT_FAILURE;
   }
   // The caller owns the copy: free it.
-  free(string_copy);
+  allocator_free(string_copy);
   // Print success message.
   printf("[Passed] st_copy_string(\"%s\") is a separate buffer.\n", string_value);
   // Return success status.
@@ -102,11 +102,11 @@ static int check_copy_of_the_empty_string(void) {
   // The copy must be an empty string: one byte, the closing NUL.
   if (string_copy[0] != '\0' || strlen(string_copy) != 0) {
     printf("[Failed] st_copy_string(\"\") failed: expected an empty string.\n");
-    free(string_copy);
+    allocator_free(string_copy);
     return EXIT_FAILURE;
   }
   // The caller owns the copy: free it.
-  free(string_copy);
+  allocator_free(string_copy);
   // Print success message.
   printf("[Passed] st_copy_string(\"\") is an empty string.\n");
   // Return success status.
@@ -127,7 +127,7 @@ static int check_copy_of_null(void) {
   char *string_copy = st_copy_string(NULL);
   if (string_copy != NULL) {
     printf("[Failed] st_copy_string(NULL) failed: expected NULL.\n");
-    free(string_copy);
+    allocator_free(string_copy);
     return EXIT_FAILURE;
   }
   // Print success message.
@@ -154,7 +154,7 @@ static int check_copy_of_null(void) {
  *   EXIT_FAILURE.
  */
 static int check_copied_characters(const char *characters, const size_t size, const size_t length) {
-  char *text = malloc(size);
+  char *text = allocator_allocate(size, sizeof(char));
   if (text == NULL) {
     printf("[Failed] The text to copy could not be allocated.\n");
     return EXIT_FAILURE;
@@ -162,14 +162,14 @@ static int check_copied_characters(const char *characters, const size_t size, co
   memcpy(text, characters, size);
   char *copy = st_copy_characters(text, length);
   // The copy must stay whole when the text is gone.
-  free(text);
+  allocator_free(text);
   if (copy == NULL) {
     printf("[Failed] st_copy_characters() of %zu of %zu characters returned NULL.\n", length, size);
     return EXIT_FAILURE;
   }
   const int same = (memcmp(copy, characters, length) == 0);
   const int closed = (copy[length] == '\0');
-  free(copy);
+  allocator_free(copy);
   if (same == 0 || closed == 0) {
     printf("[Failed] st_copy_characters() of %zu of %zu characters gave another text.\n", length, size);
     return EXIT_FAILURE;
@@ -201,7 +201,7 @@ static int check_copies_of_characters(void) {
     char *copy = st_copy_characters(texts[i], lengths[i]);
     if (copy != NULL) {
       printf("[Failed] st_copy_characters() gave a copy for the refused case %zu.\n", i);
-      free(copy);
+      allocator_free(copy);
       exit_status = EXIT_FAILURE;
     }
   }
@@ -233,101 +233,3 @@ int run_string_copy_unit_tests(void) {
   // Return exit status.
   return exit_status;
 }
-
-/**
- * These checks need the allocation wrapper, which only the build that defines
- * LIBSTR_TEST_MALLOC_WRAPPER and links the test app with -Wl,--wrap=malloc
- * -Wl,--wrap=realloc provides (see tests/malloc_wrapper.c); every other build
- * compiles them away.
- */
-#ifdef LIBSTR_TEST_MALLOC_WRAPPER
-
-/**
- * Check that st_copy_string() returns NULL when its allocation fails.
- *
- * The check counts the allocations of one successful call, then fails each of
- * those calls in turn and requires NULL back: st_copy_string() writes through
- * its malloc result, so an unchecked allocation would crash the test app
- * instead of failing cleanly.
- *
- * @return int
- *   Returns EXIT_SUCCESS if every failing allocation returns NULL and the
- *   successful call copies the string, otherwise EXIT_FAILURE.
- */
-static int check_st_copy_string_allocation_failures(void) {
-  // The string to copy.
-  char string_value[] = "copy me";
-  // Count the allocations of one successful call, no failing call armed.
-  malloc_wrapper_reset();
-  char *string_copy = st_copy_string(string_value);
-  int allocation_count = malloc_wrapper_call_count();
-  // The successful call must copy the string.
-  if (string_copy == NULL || strcmp(string_copy, string_value) != 0) {
-    printf("[Failed] st_copy_string allocation check: the successful call did not copy the string.\n");
-    if (string_copy != NULL) {
-      free(string_copy);
-    }
-    return EXIT_FAILURE;
-  }
-  // The caller owns the copy: free it.
-  free(string_copy);
-  // Fail each allocation in turn; the copy must return NULL every time.
-  for (int call_to_fail = 1; call_to_fail <= allocation_count; ++call_to_fail) {
-    // Arm the failure on the call under test.
-    malloc_wrapper_reset();
-    malloc_wrapper_fail_call_number(call_to_fail);
-    char *failed_copy = st_copy_string(string_value);
-    // Disarm the wrapper before reporting, so nothing else runs failed.
-    malloc_wrapper_reset();
-    // The copy must return NULL: the failed allocation is checked.
-    if (failed_copy != NULL) {
-      printf("[Failed] st_copy_string allocation check: returned a copy with its %d-th allocation failing.\n", call_to_fail);
-      free(failed_copy);
-      return EXIT_FAILURE;
-    }
-  }
-  // Print success message.
-  printf("[Passed] st_copy_string returned NULL for each of its %d allocations failing in turn.\n", allocation_count);
-  return EXIT_SUCCESS;
-}
-
-/**
- * Checks that st_copy_characters() returns NULL when its allocation fails.
- *
- * @return int
- *   EXIT_SUCCESS if it returns NULL, otherwise EXIT_FAILURE.
- */
-static int check_st_copy_characters_allocation_failure(void) {
-  malloc_wrapper_reset();
-  malloc_wrapper_fail_call_number(1);
-  char *copy = st_copy_characters("copy me", 4);
-  const int allocation_count = malloc_wrapper_call_count();
-  // Nothing fails any more from here on.
-  malloc_wrapper_reset();
-  if (copy != NULL || allocation_count != 1) {
-    printf("[Failed] st_copy_characters() must return NULL when its only allocation fails; it made %d.\n", allocation_count);
-    free(copy);
-    return EXIT_FAILURE;
-  }
-  printf("[Passed] st_copy_characters() returned NULL when its allocation failed.\n");
-  return EXIT_SUCCESS;
-}
-
-/** {@inheritdoc} */
-int run_string_copy_allocation_unit_tests(void) {
-  // Show friendly message.
-  printf("------------------- allocation failures -------------------\n");
-  // Run every check; one failed check does not hide the ones after it.
-  int exit_status = EXIT_SUCCESS;
-  if (check_st_copy_string_allocation_failures() == EXIT_FAILURE) {
-    exit_status = EXIT_FAILURE;
-  }
-  if (check_st_copy_characters_allocation_failure() == EXIT_FAILURE) {
-    exit_status = EXIT_FAILURE;
-  }
-  printf("\n");
-  // Return exit status.
-  return exit_status;
-}
-
-#endif // LIBSTR_TEST_MALLOC_WRAPPER

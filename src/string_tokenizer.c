@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <allocator.h>
 #include "../include/strutils.h"
 
 /** {@inheritdoc} */
@@ -12,8 +13,7 @@ struct string_tokenizer *st_create(char *string) {
   if (length == 0) {
     return NULL;
   }
-  size_t size = sizeof(struct string_tokenizer);
-  struct string_tokenizer *tokenizer = malloc(size);
+  struct string_tokenizer *tokenizer = allocator_allocate(1, sizeof(*tokenizer));
   if (tokenizer != NULL) {
     // Init String Tokenizer object properties.
     tokenizer->string = string;
@@ -26,12 +26,9 @@ struct string_tokenizer *st_create(char *string) {
 
 /** {@inheritdoc} */
 struct string_tokenizer *st_create_empty(const size_t string_size) {
-  // The closing NUL needs one byte more, which the largest size has no room for.
-  if (string_size == SIZE_MAX) {
-    return NULL;
-  }
-  // Create the empty string.
-  char *string = malloc(string_size + sizeof(""));
+  // Create the empty string, with one byte more for the closing NUL. For the
+  // largest size that wraps around to 0, which the allocator refuses.
+  char *string = allocator_allocate(string_size + 1, sizeof(char));
   if (string == NULL) {
     return NULL;
   }
@@ -43,7 +40,7 @@ struct string_tokenizer *st_create_empty(const size_t string_size) {
   // Do the normal create.
   struct string_tokenizer *tokenizer = st_create(string);
   if (tokenizer == NULL) {
-    free(string);
+    allocator_free(string);
     return NULL;
   }
   // Set the incremental factor.
@@ -54,8 +51,7 @@ struct string_tokenizer *st_create_empty(const size_t string_size) {
 
 /** {@inheritdoc} */
 void st_destroy(struct string_tokenizer *tokenizer) {
-  free(tokenizer);
-  tokenizer = NULL;
+  allocator_free(tokenizer);
 }
 
 /** {@inheritdoc} */
@@ -109,6 +105,7 @@ char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, 
     return NULL;
   }
   // Move to the next token in the tokenizer.
+  const size_t original_position = tokenizer->position;
   tokenizer->position++;
   token = st_current_token(tokenizer);
   // Calculate the length of the string.
@@ -117,10 +114,16 @@ char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, 
     tokenizer->position++;
     token = st_current_token(tokenizer);
   }
+  // The string ended before the end delimiter came, so nothing is closed. The
+  // closing NUL can be the end delimiter itself.
+  if (token != end_delim) {
+    tokenizer->position = original_position;
+    return NULL;
+  }
   size_t end = tokenizer->position;
   size_t length = end - start;
   // Allocate enough space for the sub string.
-  char *sub_string = malloc(length + sizeof(""));
+  char *sub_string = allocator_allocate(length + 1, sizeof(char));
   if (sub_string == NULL) {
     return NULL;
   }
@@ -154,7 +157,7 @@ char *st_slice_string(struct string_tokenizer *tokenizer, const int length) {
     return NULL;
   }
   // Allocate enough space for the requested string.
-  char *sub_string = malloc(slice_length + sizeof(""));
+  char *sub_string = allocator_allocate(slice_length + 1, sizeof(char));
   if (sub_string == NULL) {
     return NULL;
   }
@@ -197,7 +200,7 @@ char *st_extract_numbers(struct string_tokenizer *tokenizer) {
   // Set the pointer to the previous valid numeric character.
   tokenizer->position--;
   // Allocate enough space for the string value.
-  char *numbers = malloc(length + sizeof(""));
+  char *numbers = allocator_allocate(length + 1, sizeof(char));
   if (numbers == NULL) {
     return NULL;
   }
@@ -225,20 +228,19 @@ double *st_extract_double(struct string_tokenizer *tokenizer) {
   if (st_parse_double(numbers, &converted) != 0) {
     // Free the run and return NULL. The position stays where the scan left it,
     // as when an allocation fails.
-    free(numbers);
+    allocator_free(numbers);
     return NULL;
   }
-  size_t size = sizeof(double);
-  double *value = malloc(size);
+  double *value = allocator_allocate(1, sizeof(*value));
   if (value == NULL) {
     // The failed step frees everything allocated so far: the numbers string
     // must not leak on the failure path.
-    free(numbers);
+    allocator_free(numbers);
     return NULL;
   }
   *value = converted;
   // Free the memory used for the string numbers.
-  free(numbers);
+  allocator_free(numbers);
   // Return the double pointer.
   return value;
 }
@@ -248,32 +250,23 @@ int st_starts_with(struct string_tokenizer *tokenizer, const char *needle) {
   if (tokenizer == NULL || needle == NULL) {
     return 0;
   }
-  // Save current tokenizer position.
-  size_t original_position = tokenizer->position;
-  // Get the maximum number of characters to be extracted.
-  size_t length = strlen(needle);
-  // Extract the slice; the API takes the length as an int, so narrow it.
-  char *extracted_string = st_slice_string(tokenizer, (int)length);
-  // Check if the extraction succeeded.
-  if (extracted_string == NULL) {
-    tokenizer->position = original_position;
+  // The position must be on the string: past the end, the subtraction in the
+  // check below would underflow.
+  if (tokenizer->position > tokenizer->length) {
     return 0;
   }
-  // Check the extracted value vs the expected value.
-  if (strncmp(extracted_string, needle, length) != 0) {
-    tokenizer->position = original_position;
-    free(extracted_string);
+  const size_t length = strlen(needle);
+  if (length > tokenizer->length - tokenizer->position) {
     return 0;
   }
-  // Free the memory used for the extracted string.
-  free(extracted_string);
-  // Step back so the position stays on the value's last character, as
-  // st_extract_numbers() and st_sub_string() leave it: the slice moved the
-  // position one past the value, and the next st_next_token() would then skip
-  // the character that follows the value. An empty needle matches without
-  // moving the position, so step back only on a non-empty match.
+  if (strncmp(&tokenizer->string[tokenizer->position], needle, length) != 0) {
+    return 0;
+  }
+  // Put the position on the value's last character, as st_extract_numbers() and
+  // st_sub_string() leave it. The next st_next_token() moves to the character
+  // that follows. An empty needle matches without moving the position.
   if (length > 0) {
-    tokenizer->position--;
+    tokenizer->position += length - 1;
   }
   // Returns a success response.
   return 1;
@@ -286,7 +279,7 @@ int *st_extract_boolean(struct string_tokenizer *tokenizer, const char *bool_val
     return NULL;
   }
   // Allocate space for the bool value as int.
-  int *value = malloc(sizeof(int));
+  int *value = allocator_allocate(1, sizeof(*value));
   if (value == NULL) {
     return NULL;
   }
@@ -315,7 +308,7 @@ int st_expand_string(struct string_tokenizer *tokenizer, const size_t size) {
   }
   size_t new_length = tokenizer->length + add_size;
   // Add more space to the buffer.
-  char *string = realloc(tokenizer->string, new_length + sizeof(""));
+  char *string = allocator_resize(tokenizer->string, new_length + 1, sizeof(char));
   if (string == NULL) {
     // Failed to add more space.
     return 1;

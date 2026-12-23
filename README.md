@@ -19,17 +19,21 @@ buffer that grows as you append to it, and conversions between numbers and texts
 - **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8, and
   `st_hexadecimal_value()` reads a hexadecimal digit.
 - **Clear ownership:** the text in a tokenizer is yours, and `st_destroy()` leaves it alone. Each
-  text a function returns is a new block, which you free.
+  text a function returns is a new block, which you free with `allocator_free()`.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`.
+You need a C compiler, such as `gcc` or `clang`. This library comes first:
+
+| Library | Version | What it does here |
+|---|---|---|
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.0.0) or later | gives the memory, and lets your program replace where it comes from |
 
 ## Installation
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
-version 3.0.0:
+version 3.1.0:
 
 1. Download the library and its header:
 
@@ -46,9 +50,9 @@ version 3.0.0:
    ldconfig -p | grep libstr.so
    ```
 
-To put the library into your program instead, link `libstr.a` from the same release. To build both
-yourself, clone the repository and run `.github/build.sh install`, which writes to `/usr/local`, or
-to the folder in `PREFIX`.
+To put the library into your program instead, link `libstr.a` from the same release, and
+`liballocator.a` after it. To build both yourself, clone the repository and run
+`.github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
 
@@ -57,6 +61,7 @@ to the folder in `PREFIX`.
 ```c
 #include <stdio.h>
 #include <stdlib.h>
+#include <allocator.h>
 #include <strutils.h>
 
 int main(void) {
@@ -73,7 +78,7 @@ int main(void) {
     printf("%s\n", buffer->string);
   }
   // The text is the caller's: st_destroy() frees the tokenizer only.
-  free(buffer->string);
+  allocator_free(buffer->string);
   st_destroy(buffer);
   return status == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
@@ -86,6 +91,7 @@ It prints `"price": 12.5`.
 ```c
 #include <stdio.h>
 #include <stdlib.h>
+#include <allocator.h>
 #include <strutils.h>
 
 int main(void) {
@@ -98,7 +104,7 @@ int main(void) {
   double *number = st_extract_double(tokenizer);
   while (number != NULL) {
     sum += *number;
-    free(number);
+    allocator_free(number);
     // The cursor is on the number's last digit: step onto the comma, then past it.
     st_next_token(tokenizer);
     st_next_token(tokenizer);
@@ -114,10 +120,10 @@ It prints `The sum is -8.5.`
 
 ### Compiling
 
-Save an example as `my_program.c`, and link it with the library:
+Save an example as `my_program.c`, and link it with both libraries:
 
 ```bash
-gcc -o my_program my_program.c -lstr
+gcc -o my_program my_program.c -lstr -lallocator
 ```
 
 ## API
