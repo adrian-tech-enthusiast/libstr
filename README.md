@@ -5,7 +5,9 @@
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libstr/actions/workflows/unit-tests.yml) |
 
 A C library that reads and builds texts: a tokenizer that takes a text apart piece by piece, a
-buffer that grows as you append to it, and conversions between numbers and texts.
+buffer that grows as you append to it, and conversions between numbers and texts. It writes UTF-8 as
+[RFC 3629](https://www.rfc-editor.org/rfc/rfc3629) defines it, and reads numbers in the forms that
+the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) gives `strtod()`.
 
 ## Features
 
@@ -21,6 +23,19 @@ buffer that grows as you append to it, and conversions between numbers and texts
   `st_hexadecimal_value()` reads a hexadecimal digit.
 - **Clear ownership:** the text in a tokenizer is yours, and `st_destroy()` leaves it alone. Each
   text a function returns is a new block, which you free with `allocator_free()`.
+
+## Standards and papers
+
+| Source | What the library takes from it | Where |
+|---|---|---|
+| [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | the one to four bytes of each character, and the numbers that are refused: U+D800 to U+DFFF, and above U+10FFFF | `st_write_utf8()` |
+| [C11, its last public draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) (ISO/IEC 9899, 2011), section 7.22.1.3 | every form of a number that `strtold()` reads, also hexadecimal ones, `inf` and `nan` | `st_stold()` |
+| the same section | only the first of these forms: a sign or none, decimal digits with one point or none, and an exponent or none | `st_parse_double()`, `st_extract_double()` |
+| C11, section 5.2.4.2.2 | `DBL_DECIMAL_DIG`: with 17 digits, every `double` reads back without a change | `st_write_double()` |
+
+Three things are different from `strtod()` and `strtold()`: the whole text has to be one number, the
+decimal sign is a point in every language, and a number that is too large is refused. UTF-8 is only
+written: no function reads or checks it.
 
 ## Requirements
 

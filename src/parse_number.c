@@ -51,9 +51,10 @@ static size_t count_digits(const char *text) {
 /**
  * Checks whether a whole text has the form of a decimal number.
  *
- * The form is: a sign or none, digits with one point or none, and an exponent or
- * none. The digits may stand on one side of the point only. The exponent is an e
- * in either case, a sign or none, and digits.
+ * The form is the first one that strtod() reads (C11, section 7.22.1.3): a sign or
+ * none, digits with one point or none, and an exponent or none. The digits may
+ * stand on one side of the point only. The exponent is an e in either case, a sign
+ * or none, and digits.
  *
  * @param const char *text
  *   The text to check.
@@ -260,7 +261,8 @@ int st_parse_double(const char *text, double *value_out) {
   if (text == NULL || value_out == NULL) {
     return 1;
   }
-  // strtod() takes more than a decimal number, such as spaces and "inf".
+  // strtod() takes more than a decimal number, such as spaces and "inf" (C11,
+  // section 7.22.1.3).
   if (is_decimal_number(text) == 0) {
     return 1;
   }

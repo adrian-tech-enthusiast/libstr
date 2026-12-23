@@ -193,7 +193,7 @@ static int count_needed_digits(double value) {
 
 /** {@inheritdoc} */
 int st_write_double(double value, char *text, size_t size) {
-  // So many digits always read back as the same value.
+  // So many digits always read back as the same value (C11, section 5.2.4.2.2).
   return write_digits(value, DBL_DECIMAL_DIG, text, size);
 }
 
