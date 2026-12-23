@@ -247,6 +247,8 @@ static enum job_result grow_buffer(const char *text) {
     result = (tokenizer->length > SMALL_BUFFER_SIZE) ? JOB_DONE : JOB_WRONG;
   } else if (tokenizer->length == SMALL_BUFFER_SIZE && tokenizer->position == 0) {
     result = (strcmp(tokenizer->string, "    ") == 0) ? JOB_REFUSED : JOB_WRONG;
+  } else {
+    // The buffer changed although it couldn't grow: the job stays wrong.
   }
   allocator_free(tokenizer->string);
   st_destroy(tokenizer);
@@ -345,6 +347,25 @@ static enum job_result read_long_double_in_spanish(void) {
 }
 
 /**
+ * Writes a double with the fewest digits in a program that is set to Spanish.
+ *
+ * @return enum job_result
+ *   How the job ended.
+ */
+static enum job_result write_short_double_in_spanish(void) {
+  if (setlocale(LC_ALL, "es_ES.utf8") == NULL) {
+    return JOB_WRONG;
+  }
+  char text[ST_DOUBLE_TEXT_SIZE] = "";
+  const int status = st_write_short_double(0.1, text, sizeof(text));
+  (void)setlocale(LC_ALL, "C");
+  if (status != 0) {
+    return JOB_REFUSED;
+  }
+  return (strcmp(text, "0.1") == 0) ? JOB_DONE : JOB_WRONG;
+}
+
+/**
  * Does one job with enough memory, and then with each of its allocations failing:
  * first only that one, and then all from that one on.
  *
@@ -397,7 +418,8 @@ int run_allocation_unit_tests(struct allocator_counter *counter) {
     {"st_append_quoted_string()", append_quoted_string, 5},
     {"st_parse_double()", parse_double, 0},
     {"st_parse_double() in Spanish", parse_double_in_spanish, 1},
-    {"st_stold() in Spanish", read_long_double_in_spanish, 1}
+    {"st_stold() in Spanish", read_long_double_in_spanish, 1},
+    {"st_write_short_double() in Spanish", write_short_double_in_spanish, 0}
   };
   printf("------------------- each allocation fails -------------------\n");
   int failure_count = 0;
