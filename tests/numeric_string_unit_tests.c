@@ -8,6 +8,32 @@
 #include "../include/strutils.h"
 #include "numeric_string_unit_tests.h"
 
+/**
+ * Room for the name of a check: its text, a number, and two texts of numbers.
+ */
+#define NAME_SIZE 256
+
+/**
+ * Checks the text that a function gave for a number.
+ *
+ * @param const char *subject
+ *   The function that is tested.
+ * @param const char *expected_text
+ *   The text that is expected.
+ * @param const char *text
+ *   The text that came, or NULL.
+ *
+ * @return int
+ *   0 when the texts are the same, otherwise 1.
+ */
+static int check_number_text(const char *subject, const char *expected_text, const char *text) {
+  const char *shown_text = (text != NULL) ? text : "NULL";
+  const int is_right = (text != NULL && strcmp(text, expected_text) == 0);
+  char name[NAME_SIZE];
+  snprintf(name, sizeof(name), "%s comes out as a text (%s)", expected_text, shown_text);
+  return unit_test_report(subject, is_right, name);
+}
+
 /** {@inheritdoc} */
 int run_itos_unit_tests(void) {
   // Define int and expected string values used for testing.
@@ -18,29 +44,14 @@ int run_itos_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_itos(x) -------------------\n");
   // Test the values.
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   for (int i = 0; i < num_tests; i++) {
-    int int_value = int_values[i];
-    const char *string_value = string_values[i];
-    char *result = st_itos(int_value);
-    if (result == NULL) {
-      printf("st_itos(%d) failed: returned NULL.\n", int_value);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    if (strcmp(result, string_value) != 0) {
-      printf("st_itos(%d) failed: expected '%s', got '%s'\n", int_value, string_value, result);
-      allocator_free(result);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    // Print success message.
-    printf("[Passed] st_itos(%d) is '%s'.\n", int_value, result);
+    char *result = st_itos(int_values[i]);
+    failures += check_number_text("st_itos()", string_values[i], result);
     allocator_free(result);
   }
   printf("\n");
-  // Return exist status
-  return exit_status;
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 /**
@@ -52,56 +63,42 @@ int run_itos_unit_tests(void) {
  * value adds the sign: 4948 characters.
  *
  * @return int
- *   Returns EXIT_SUCCESS if both conversions are complete, otherwise
- *   EXIT_FAILURE.
+ *   The number of failed checks.
  */
 static int check_ldtos_largest_values(void) {
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
+  char name[NAME_SIZE];
   // Check the largest long double.
   char *max_string = st_ldtos(LDBL_MAX);
   if (max_string == NULL) {
-    printf("[Failed] st_ldtos(LDBL_MAX) failed: returned NULL.\n");
-    exit_status = EXIT_FAILURE;
+    failures += unit_test_report("st_ldtos()", 0, "LDBL_MAX comes out as a text");
   } else {
     size_t max_length = strlen(max_string);
+    snprintf(name, sizeof(name), "LDBL_MAX has 4947 characters (%zu)", max_length);
+    failures += unit_test_report("st_ldtos()", max_length == 4947, name);
+    const int beginning_is_right = (strncmp(max_string, "118973149535723", 15) == 0);
+    failures += unit_test_report("st_ldtos()", beginning_is_right, "LDBL_MAX begins with 118973149535723");
     // The point and the 13 decimals end the conversion: 14 characters, so the
     // point sits at 4933, the 4947 characters minus the 14.
-    size_t decimals_start = 4933;
-    if (max_length != 4947) {
-      printf("[Failed] st_ldtos(LDBL_MAX) failed: expected 4947 characters, got %zu.\n", max_length);
-      exit_status = EXIT_FAILURE;
-    } else if (strncmp(max_string, "118973149535723", 15) != 0) {
-      printf("[Failed] st_ldtos(LDBL_MAX) failed: expected it to begin with '118973149535723'.\n");
-      exit_status = EXIT_FAILURE;
-    } else if (strcmp(&max_string[decimals_start], ".0000000000000") != 0) {
-      printf("[Failed] st_ldtos(LDBL_MAX) failed: expected it to end with '.0000000000000'.\n");
-      exit_status = EXIT_FAILURE;
-    } else {
-      printf("[Passed] st_ldtos(LDBL_MAX) is the whole conversion, %zu characters.\n", max_length);
-    }
+    const size_t decimals_start = 4933;
+    const int ending_is_right = (max_length == 4947 && strcmp(&max_string[decimals_start], ".0000000000000") == 0);
+    failures += unit_test_report("st_ldtos()", ending_is_right, "LDBL_MAX ends with .0000000000000");
     // Free the converted string; the caller owns it.
     allocator_free(max_string);
   }
   // Check the negative of the largest long double: the sign adds one character.
   char *min_string = st_ldtos(-LDBL_MAX);
   if (min_string == NULL) {
-    printf("[Failed] st_ldtos(-LDBL_MAX) failed: returned NULL.\n");
-    exit_status = EXIT_FAILURE;
+    failures += unit_test_report("st_ldtos()", 0, "-LDBL_MAX comes out as a text");
   } else {
     size_t min_length = strlen(min_string);
-    if (min_length != 4948) {
-      printf("[Failed] st_ldtos(-LDBL_MAX) failed: expected 4948 characters, got %zu.\n", min_length);
-      exit_status = EXIT_FAILURE;
-    } else if (min_string[0] != '-') {
-      printf("[Failed] st_ldtos(-LDBL_MAX) failed: expected it to begin with '-'.\n");
-      exit_status = EXIT_FAILURE;
-    } else {
-      printf("[Passed] st_ldtos(-LDBL_MAX) is the whole conversion, %zu characters.\n", min_length);
-    }
+    snprintf(name, sizeof(name), "-LDBL_MAX has 4948 characters (%zu)", min_length);
+    failures += unit_test_report("st_ldtos()", min_length == 4948, name);
+    failures += unit_test_report("st_ldtos()", min_string[0] == '-', "-LDBL_MAX begins with a minus");
     // Free the converted string; the caller owns it.
     allocator_free(min_string);
   }
-  return exit_status;
+  return failures;
 }
 
 /** {@inheritdoc} */
@@ -114,33 +111,16 @@ int run_ldtos_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_ldtos(x) -------------------\n");
   // Test the values.
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   for (int i = 0; i < num_tests; i++) {
-    long double ld_value = ld_values[i];
-    const char *string_value = string_values[i];
-    char *result = st_ldtos(ld_value);
-    if (result == NULL) {
-      printf("[Failed] st_ldtos(%.13Lf) failed: returned NULL.\n", ld_value);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    if (strcmp(result, string_value) != 0) {
-      printf("[Failed] st_ldtos(%.13Lf) failed: expected '%s', got '%s'\n", ld_value, string_value, result);
-      allocator_free(result);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    // Print success message.
-    printf("[Passed] st_ldtos(%.13Lf) is '%s'.\n", ld_value, result);
+    char *result = st_ldtos(ld_values[i]);
+    failures += check_number_text("st_ldtos()", string_values[i], result);
     allocator_free(result);
   }
   // Check the largest long double and its negative convert in full.
-  if (check_ldtos_largest_values() == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
+  failures += check_ldtos_largest_values();
   printf("\n");
-  // Return exist status
-  return exit_status;
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 /** {@inheritdoc} */
@@ -155,49 +135,28 @@ int run_stold_unit_tests(void) {
   // Show friendly message.
   printf("------------------- st_stold(x) -------------------\n");
   // Test the values.
-  int exit_status = EXIT_SUCCESS;
+  int failures = 0;
   for (int i = 0; i < num_tests; i++) {
-    const char *string_value = string_values[i];
-    long double ld_value = ld_values[i];
-    long double result = st_stold(string_value);
-    if (errno != 0 && is_refused[i] == 0) {
-      printf("[Failed]  st_stold(\"%s\") failed: expected %.13Lf, got %.13Lf, and errno set to %d.\n", string_value, ld_value, result, errno);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    if (errno == 0 && is_refused[i] == 1) {
-      printf("[Failed]  st_stold(\"%s\") failed: expected %.13Lf, got %.13Lf, and expected errno to be set.\n", string_value, ld_value, result);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    const int is_same = unit_test_is_same_numberl(result, ld_value);
-    if (is_same == 0) {
-      printf("[Failed]  st_stold(\"%s\") failed: expected %.13Lf, got %.13Lf.\n", string_value, ld_value, result);
-      exit_status = EXIT_FAILURE;
-      continue;
-    }
-    // Print success message.
-    printf("[Passed]  st_stold(\"%s\") is %.13Lf.\n", string_value, result);
+    long double result = st_stold(string_values[i]);
+    const int error = errno;
+    char name[NAME_SIZE];
+    snprintf(name, sizeof(name), "st_stold(): the value of \"%s\"", string_values[i]);
+    failures += unit_test_valuel(name, result, ld_values[i], 0.0L);
+    snprintf(name, sizeof(name), "\"%s\" %s (errno %d)", string_values[i], (is_refused[i] == 1) ? "sets errno" : "leaves errno at 0", error);
+    failures += unit_test_report("st_stold()", (error != 0) == (is_refused[i] == 1), name);
   }
   printf("\n");
-  // Return exist status
-  return exit_status;
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 /** {@inheritdoc} */
 int run_numeric_string_tests(void) {
-  // Run st_itos(x) unit tests.
-  if (run_itos_unit_tests() == EXIT_FAILURE) {
+  // Every test runs, also after one that failed.
+  const int itos_status = run_itos_unit_tests();
+  const int ldtos_status = run_ldtos_unit_tests();
+  const int stold_status = run_stold_unit_tests();
+  if (itos_status != EXIT_SUCCESS || ldtos_status != EXIT_SUCCESS || stold_status != EXIT_SUCCESS) {
     return EXIT_FAILURE;
   }
-  // Run st_ldtos(x) unit tests.
-  if (run_ldtos_unit_tests() == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  // Run st_stold(x) unit tests.
-  if (run_stold_unit_tests() == EXIT_FAILURE) {
-    return EXIT_FAILURE;
-  }
-  // Return success status.
   return EXIT_SUCCESS;
 }

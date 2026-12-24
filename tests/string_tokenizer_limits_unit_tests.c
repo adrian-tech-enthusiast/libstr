@@ -104,7 +104,7 @@ static int check_white_space_for_every_byte(void) {
     st_next_token(tokenizer);
     size_t expected_position = (byte <= LAST_WHITE_SPACE) ? 2 : 1;
     if (tokenizer->position != expected_position) {
-      printf("[Failed] After the byte %d the position is %zu, expected %zu.\n", byte, tokenizer->position, expected_position);
+      printf("  After the byte %d the position is %zu instead of %zu.\n", byte, tokenizer->position, expected_position);
       failures++;
     }
     st_destroy(tokenizer);
