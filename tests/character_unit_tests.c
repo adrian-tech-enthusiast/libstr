@@ -140,6 +140,65 @@ static int check_utf8_word(void) {
 }
 
 /**
+ * Checks the end of one text for every length, from none to one more than it has.
+ *
+ * @param const char *text
+ *   The text.
+ * @param const size_t *starts
+ *   For each length, where the end has to start.
+ * @param const char *text_name
+ *   What the text holds, for the name of the check.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_text_end(const char *text, const size_t *starts, const char *text_name) {
+  const size_t text_length = strlen(text);
+  int wrong_count = 0;
+  for (size_t length = 0; length <= text_length + 1; ++length) {
+    const char *end = st_text_end(text, length);
+    if (end != &text[starts[length]]) {
+      printf("  The end of %zu bytes starts at another place than %zu.\n", length, starts[length]);
+      wrong_count++;
+    }
+  }
+  return unit_test_report("st_text_end()", wrong_count == 0, text_name);
+}
+
+/**
+ * Checks the ends of texts whose characters have one byte to four bytes.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_text_ends(void) {
+  int failures = 0;
+  const size_t empty_starts[] = {0, 0};
+  failures += check_text_end("", empty_starts, "an empty text");
+  const size_t plain_starts[] = {4, 3, 2, 1, 0, 0};
+  failures += check_text_end("a/bc", plain_starts, "characters of one byte");
+  // A character of two bytes, three and four, each between two letters.
+  const size_t two_byte_starts[] = {4, 3, 3, 1, 0, 0};
+  failures += check_text_end("a\xC3\xA9" "b", two_byte_starts, "a character of two bytes");
+  const size_t three_byte_starts[] = {5, 4, 4, 4, 1, 0, 0};
+  failures += check_text_end("a\xE2\x82\xAC" "b", three_byte_starts, "a character of three bytes");
+  const size_t four_byte_starts[] = {6, 5, 5, 5, 5, 1, 0, 0};
+  failures += check_text_end("a\xF0\x9F\x98\x80" "b", four_byte_starts, "a character of four bytes");
+  // The last character of a text can be the one that has no room.
+  const size_t last_starts[] = {3, 3, 1, 0, 0};
+  failures += check_text_end("a\xC3\xA9", last_starts, "a last character without room");
+  // A text that fits is given whole, also when it begins in the middle of a character.
+  const size_t cut_starts[] = {2, 1, 0, 0};
+  failures += check_text_end("\xA9" "b", cut_starts, "a text that begins with a following byte");
+  const char text[] = "abc";
+  const char *whole = st_text_end(text, SIZE_MAX);
+  failures += unit_test_report("st_text_end()", whole == text, "the largest length gives the whole text");
+  const char *nothing = st_text_end(NULL, 3);
+  failures += unit_test_report("st_text_end()", nothing == NULL, "it gives NULL without a text");
+  return failures;
+}
+
+/**
  * Gives the value that a character must have as a hexadecimal digit.
  *
  * @param const char character
@@ -184,7 +243,7 @@ static int check_hexadecimal_values(void) {
 /** {@inheritdoc} */
 int run_character_unit_tests(void) {
   // Show friendly message.
-  printf("------------------- st_write_utf8(x), st_hexadecimal_value(x) -------------------\n");
+  printf("------------------- st_write_utf8(x), st_text_end(x), st_hexadecimal_value(x) -------------------\n");
   // Run every check; one failed check does not hide the ones after it.
   int failures = 0;
   for (size_t i = 0; i < sizeof(utf8_cases) / sizeof(utf8_cases[0]); ++i) {
@@ -192,6 +251,7 @@ int run_character_unit_tests(void) {
   }
   failures += check_utf8_without_place();
   failures += check_utf8_word();
+  failures += check_text_ends();
   failures += check_hexadecimal_values();
   printf("\n");
   // Return exit status.
