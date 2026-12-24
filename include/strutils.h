@@ -530,6 +530,25 @@ char *st_copy_characters(const char *text, size_t length);
 size_t st_write_utf8(uint32_t character, char *bytes);
 
 /**
+ * Gives the end of a text, with no more bytes than asked for: of a long path in a
+ * message, for example, the part with the name of the file.
+ *
+ * It never starts in the middle of a character of UTF-8, but at the next one. For
+ * that it looks at the mark of the bytes that follow the first one (section 3 of
+ * RFC 3629), and at nothing else: it doesn't check that the text is UTF-8.
+ *
+ * @param const char *text
+ *   The text.
+ * @param size_t length
+ *   The most bytes that the end may have, without the closing NUL.
+ *
+ * @return const char*
+ *   A place in the text itself: its start when the whole text fits. NULL when text
+ *   is NULL.
+ */
+const char *st_text_end(const char *text, size_t length);
+
+/**
  * Reads the value of a hexadecimal digit.
  *
  * @param char digit

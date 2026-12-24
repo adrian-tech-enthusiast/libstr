@@ -19,8 +19,8 @@ the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) g
   `st_write_double()` writes one that `st_parse_double()` reads back bit for bit, and
   `st_write_short_double()` does it with as few digits as `printf()` needs for that. The decimal sign
   is always a point, also in a program that is set to a language with a comma.
-- **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8, and
-  `st_hexadecimal_value()` reads a hexadecimal digit.
+- **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8, `st_text_end()` gives
+  the end of a long text without cutting one, and `st_hexadecimal_value()` reads a hexadecimal digit.
 - **Clear ownership:** the text in a tokenizer is yours, and `st_destroy()` leaves it alone. Each
   text a function returns is a new block, which you free with `allocator_free()`.
 
@@ -29,13 +29,14 @@ the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) g
 | Source | What the library takes from it | Where |
 |---|---|---|
 | [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | the one to four bytes of each character, and the numbers that are refused: U+D800 to U+DFFF, and above U+10FFFF | `st_write_utf8()` |
+| the same section | the mark of the bytes that follow the first one | `st_text_end()` |
 | [C11, its last public draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) (ISO/IEC 9899, 2011), section 7.22.1.3 | every form of a number that `strtold()` reads, also hexadecimal ones, `inf` and `nan` | `st_stold()` |
-| the same section | only the first of these forms: a sign or none, decimal digits with one point or none, and an exponent or none | `st_parse_double()`, `st_extract_double()` |
+| C11, the same section | only the first of these forms: a sign or none, decimal digits with one point or none, and an exponent or none | `st_parse_double()`, `st_extract_double()` |
 | C11, section 5.2.4.2.2 | `DBL_DECIMAL_DIG`: with 17 digits, every `double` reads back without a change | `st_write_double()` |
 
 Three things are different from `strtod()` and `strtold()`: the whole text has to be one number, the
-decimal sign is a point in every language, and a number that is too large is refused. UTF-8 is only
-written: no function reads or checks it.
+decimal sign is a point in every language, and a number that is too large is refused. No function
+checks whether a text is UTF-8.
 
 ## Requirements
 
@@ -162,6 +163,7 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_is_numeric()` | checks a character |
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
 | `st_write_utf8()` | writes a character of Unicode as UTF-8 |
+| `st_text_end()` | gives the end of a long text, such as a path in a message, without cutting a character |
 | `st_hexadecimal_value()` | gives the value of a hexadecimal digit |
 
 ## Contributing

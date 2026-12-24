@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include "../include/strutils.h"
 
 /**
@@ -28,7 +29,8 @@ _Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to 
 /**
  * The marks of UTF-8 on the first of two, three and four bytes, and on each byte
  * that follows: the second column of the same table. A byte that follows holds
- * FOLLOWING_BITS bits of the character, and FOLLOWING_MASK takes them.
+ * FOLLOWING_BITS bits of the character, and FOLLOWING_MASK takes them. MARK_MASK
+ * takes its mark.
  */
 #define TWO_BYTE_MARK 0xC0
 #define THREE_BYTE_MARK 0xE0
@@ -36,6 +38,7 @@ _Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to 
 #define FOLLOWING_MARK 0x80
 #define FOLLOWING_BITS 6
 #define FOLLOWING_MASK 0x3F
+#define MARK_MASK 0xC0
 
 /** {@inheritdoc} */
 size_t st_write_utf8(uint32_t character, char *bytes) {
@@ -67,6 +70,24 @@ size_t st_write_utf8(uint32_t character, char *bytes) {
   // The first byte holds the highest bits, after its mark.
   bytes[0] = (char)(mark | bits);
   return following_count + 1;
+}
+
+/** {@inheritdoc} */
+const char *st_text_end(const char *text, size_t length) {
+  if (text == NULL) {
+    return NULL;
+  }
+  const size_t text_length = strlen(text);
+  if (text_length <= length) {
+    return text;
+  }
+  const char *end = &text[text_length - length];
+  // The two highest bits of a byte that follows are its mark. The closing NUL has
+  // another one, so the search ends there at the latest.
+  while (((unsigned char)*end & MARK_MASK) == FOLLOWING_MARK) {
+    end++;
+  }
+  return end;
 }
 
 /** {@inheritdoc} */
