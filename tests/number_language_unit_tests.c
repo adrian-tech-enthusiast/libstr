@@ -112,8 +112,9 @@ static int check_parse_double_refusals(const char *language) {
  *   The number of failures.
  */
 static int check_stold_numbers(const char *language) {
-  const char *texts[] = {"1.5", "-.5", "1.e2", " 15", "0x1.8p1", "118.0472176809648", "1.5e999"};
-  const long double values[] = {1.5L, -0.5L, 100.0L, 15.0L, 3.0L, 118.0472176809648L, 1.5e999L};
+  const char *texts[] = {"1.5", "-.5", "1.e2", " 15", "0x1.8p1", "118.0472176809648", "0x1.8p+3320"};
+  // The last number is one that only a type wider than double holds.
+  const long double values[] = {1.5L, -0.5L, 100.0L, 15.0L, 3.0L, 118.0472176809648L, 0x1.8p+3320L};
   const size_t text_count = sizeof(texts) / sizeof(texts[0]);
   int failure_count = 0;
   for (size_t i = 0; i < text_count; i++) {
