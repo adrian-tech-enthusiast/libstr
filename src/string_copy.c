@@ -1,3 +1,8 @@
+/**
+ * @file string_copy.c
+ * @brief Copy a text, or its first characters, to a new block.
+ */
+
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
@@ -5,11 +10,10 @@
 
 /** {@inheritdoc} */
 char *st_copy_string(const char *string) {
-  // Check the incoming pointer before measuring it.
   if (string == NULL) {
     return NULL;
   }
-  const size_t length = strlen(string);
+  size_t length = strlen(string);
   return st_copy_characters(string, length);
 }
 
@@ -18,8 +22,8 @@ char *st_copy_characters(const char *text, size_t length) {
   if (text == NULL) {
     return NULL;
   }
-  // The block has one byte more than the characters, for the closing NUL. For the
-  // largest length that wraps around to 0, which the allocator refuses.
+  // One byte more for the closing NUL. For the largest length that wraps around to 0,
+  // which the allocator refuses.
   char *copy = allocator_allocate(length + 1, sizeof(char));
   if (copy == NULL) {
     return NULL;
