@@ -29,7 +29,7 @@ int main(void) {
   static const struct unit_test_group groups[] = {
     {"the reader", run_reader_unit_tests},
     {"the buffer", run_buffer_unit_tests},
-    {"numbers as texts", run_numeric_string_tests},
+    {"numbers as texts", run_numeric_string_unit_tests},
     {"texts as numbers", run_parse_number_unit_tests},
     {"numbers in every language", run_number_language_unit_tests},
     {"copies", run_string_copy_unit_tests},
