@@ -87,7 +87,7 @@ enum st_number_status st_parse_size(const char *text, size_t length, size_t *val
  * @return const char*
  *   The place behind the sign, or text itself when it starts with none.
  */
-static const char *skip_sign(const char *text) {
+static const char* skip_sign(const char *text) {
   if (*text == '-' || *text == '+') {
     return &text[1];
   }
@@ -103,7 +103,7 @@ static const char *skip_sign(const char *text) {
  * @return const char*
  *   The first place without a digit.
  */
-static const char *skip_digits(const char *text) {
+static const char* skip_digits(const char *text) {
   return &text[strspn(text, "0123456789")];
 }
 
@@ -116,7 +116,7 @@ static const char *skip_digits(const char *text) {
  * @return const char*
  *   The place behind them, or text itself when it starts with no such digits.
  */
-static const char *skip_digits_with_point(const char *text) {
+static const char* skip_digits_with_point(const char *text) {
   const char *end = skip_digits(text);
   if (*end != '.') {
     return end;
@@ -139,7 +139,7 @@ static const char *skip_digits_with_point(const char *text) {
  * @return const char*
  *   The place behind it, or text itself when it starts with no whole exponent.
  */
-static const char *skip_exponent(const char *text) {
+static const char* skip_exponent(const char *text) {
   if (*text != 'e' && *text != 'E') {
     return text;
   }
@@ -200,7 +200,7 @@ static void find_decimal_sign(char *sign) {
  * @return char*
  *   The copy, or NULL when there is no memory. The caller frees it.
  */
-static char *copy_for_language(const char *text) {
+static char* copy_for_language(const char *text) {
   char sign[DECIMAL_SIGN_SIZE];
   find_decimal_sign(sign);
   size_t sign_length = strlen(sign);

@@ -32,7 +32,7 @@
  * @return const char*
  *   The rest. An empty text without a reader, and for one that was never started.
  */
-static const char *find_rest(const struct st_reader *reader) {
+static const char* find_rest(const struct st_reader *reader) {
   return (reader != NULL && reader->rest != NULL) ? reader->rest : "";
 }
 
@@ -50,7 +50,7 @@ int st_reader_start(struct st_reader *reader, const char *text) {
 }
 
 /** {@inheritdoc} */
-const char *st_reader_rest(const struct st_reader *reader) {
+const char* st_reader_rest(const struct st_reader *reader) {
   return find_rest(reader);
 }
 
@@ -109,7 +109,7 @@ int st_reader_take_text(struct st_reader *reader, const char *text) {
 }
 
 /** {@inheritdoc} */
-char *st_reader_take_characters(struct st_reader *reader, size_t count) {
+char* st_reader_take_characters(struct st_reader *reader, size_t count) {
   const char *rest = find_rest(reader);
   // A NUL among them is the end of the text: there are fewer.
   if (reader == NULL || memchr(rest, '\0', count) != NULL) {
@@ -123,7 +123,7 @@ char *st_reader_take_characters(struct st_reader *reader, size_t count) {
 }
 
 /** {@inheritdoc} */
-char *st_reader_take_between(struct st_reader *reader, char first_mark, char last_mark) {
+char* st_reader_take_between(struct st_reader *reader, char first_mark, char last_mark) {
   // The closing NUL is no mark for a start: nothing follows it.
   char first = st_reader_character(reader);
   if (first == '\0' || first != first_mark) {

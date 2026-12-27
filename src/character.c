@@ -136,7 +136,7 @@ static int is_following_byte(char byte) {
 }
 
 /** {@inheritdoc} */
-const char *st_text_end(const char *text, size_t most_bytes) {
+const char* st_text_end(const char *text, size_t most_bytes) {
   if (text == NULL) {
     return NULL;
   }

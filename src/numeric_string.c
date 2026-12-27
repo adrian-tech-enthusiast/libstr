@@ -65,7 +65,7 @@ _Static_assert(DBL_DECIMAL_DIG == 17, "libstr needs a double of 17 digits: ST_DO
  * @return char*
  *   The first byte of the sign, or NULL when the number has a point or no sign.
  */
-static char *find_other_sign(char *number) {
+static char* find_other_sign(char *number) {
   char *digits = (number[0] == '-') ? &number[1] : number;
   // The sign follows the first digits. "inf" and "nan" have none.
   char *sign = &digits[strspn(digits, DIGITS)];
@@ -100,7 +100,7 @@ static void put_point(char *number) {
 }
 
 /** {@inheritdoc} */
-char *st_itos(int value) {
+char* st_itos(int value) {
   char *text = allocator_allocate(ITOS_MAX_SIZE, sizeof(char));
   if (text == NULL) {
     return NULL;
@@ -112,7 +112,7 @@ char *st_itos(int value) {
 }
 
 /** {@inheritdoc} */
-char *st_ldtos(long double value) {
+char* st_ldtos(long double value) {
   // printf() writes the sign of a "nan" too, which says nothing.
   if (isnan(value)) {
     return st_copy_string("nan");

@@ -129,7 +129,7 @@ char st_reader_character(const struct st_reader *reader);
  *   The place in the caller's text itself. An empty text at its end, or when the
  *   reader is NULL.
  */
-const char *st_reader_rest(const struct st_reader *reader);
+const char* st_reader_rest(const struct st_reader *reader);
 
 /**
  * Step over the next character. At the end of the text, nothing happens.
@@ -177,7 +177,7 @@ int st_reader_take_text(struct st_reader *reader, const char *text);
  *   The characters with a closing NUL, which the caller frees with allocator_free().
  *   NULL when fewer are left, the reader is NULL, or the memory is missing.
  */
-char *st_reader_take_characters(struct st_reader *reader, size_t count);
+char* st_reader_take_characters(struct st_reader *reader, size_t count);
 
 /**
  * Take the part between two marks, such as the quotes around a text. The marks are
@@ -195,7 +195,7 @@ char *st_reader_take_characters(struct st_reader *reader, size_t count);
  *   The part with a closing NUL, which the caller frees with allocator_free(). NULL
  *   when a mark isn't there, the reader is NULL, or the memory is missing.
  */
-char *st_reader_take_between(struct st_reader *reader, char first_mark, char last_mark);
+char* st_reader_take_between(struct st_reader *reader, char first_mark, char last_mark);
 
 /**
  * Take a number, in the form that st_parse_double() reads.
@@ -230,7 +230,7 @@ enum st_number_status st_reader_take_double(struct st_reader *reader, double *va
  *   the capacity is too large for a block. Every function below takes that NULL, and
  *   refuses.
  */
-struct st_buffer *st_buffer_create(size_t capacity);
+struct st_buffer* st_buffer_create(size_t capacity);
 
 /**
  * Free a buffer, with the text that nobody took.
@@ -294,7 +294,7 @@ int st_buffer_append_double(struct st_buffer *buffer, double value);
  *   nothing was appended. NULL when a piece was refused, the buffer is NULL, or the
  *   memory is missing.
  */
-char *st_buffer_take_text(struct st_buffer *buffer);
+char* st_buffer_take_text(struct st_buffer *buffer);
 
 /**
  * Write a whole number as a text.
@@ -306,7 +306,7 @@ char *st_buffer_take_text(struct st_buffer *buffer);
  *   The text, which the caller frees with allocator_free(). NULL when the memory is
  *   missing.
  */
-char *st_itos(int value);
+char* st_itos(int value);
 
 /**
  * Write a long double as a text for a person to read.
@@ -325,7 +325,7 @@ char *st_itos(int value);
  *   The text, which the caller frees with allocator_free(). NULL when the memory is
  *   missing.
  */
-char *st_ldtos(long double value);
+char* st_ldtos(long double value);
 
 /**
  * Write a double as a text that gives the same double when it is read.
@@ -449,7 +449,7 @@ enum st_number_status st_parse_long_double(const char *text, long double *value_
  *   The copy with its closing NUL, which the caller frees with allocator_free(). NULL
  *   when string is NULL, or the memory is missing.
  */
-char *st_copy_string(const char *string);
+char* st_copy_string(const char *string);
 
 /**
  * Copy the first characters of a text to a new block, and add a closing NUL.
@@ -465,7 +465,7 @@ char *st_copy_string(const char *string);
  *   The copy, which the caller frees with allocator_free(). NULL when text is NULL,
  *   the length is too large for a block, or the memory is missing.
  */
-char *st_copy_characters(const char *text, size_t length);
+char* st_copy_characters(const char *text, size_t length);
 
 /**
  * Write a character as UTF-8, as section 3 of RFC 3629 describes it.
@@ -501,7 +501,7 @@ size_t st_write_utf8(uint32_t character, char *bytes);
  *   A place in the text itself: its start when the whole text fits. NULL when text
  *   is NULL.
  */
-const char *st_text_end(const char *text, size_t most_bytes);
+const char* st_text_end(const char *text, size_t most_bytes);
 
 /**
  * Find out how much of a text fits without a character that is cut: for a message with

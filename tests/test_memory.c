@@ -6,7 +6,7 @@
 #include "test_memory.h"
 
 /** {@inheritdoc} */
-struct allocator_counter *test_memory_counter(void) {
+struct allocator_counter* test_memory_counter(void) {
   static struct allocator_counter counter;
   return &counter;
 }

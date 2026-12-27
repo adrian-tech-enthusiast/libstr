@@ -450,7 +450,7 @@ static int check_taken_double(const char *language) {
  * @return char*
  *   The text, which the caller frees with allocator_free(); NULL when there is no memory.
  */
-static char *create_long_text(void) {
+static char* create_long_text(void) {
   char *text = allocator_allocate(LONG_TEXT_DIGIT_COUNT + 1, sizeof(char));
   if (text == NULL) {
     return NULL;
