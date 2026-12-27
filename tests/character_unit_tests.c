@@ -1,6 +1,6 @@
 /**
  * @file character_unit_tests.c
- * @brief The tests of UTF-8, the end of a text, and hexadecimal digits.
+ * @brief The tests of UTF-8, the end and the start of a text, and control characters.
  */
 
 #include <stdint.h>
@@ -26,11 +26,6 @@
  * What every byte of a buffer holds before a test writes to it.
  */
 #define UNTOUCHED_BYTE '#'
-
-/**
- * The number of values that a char can have.
- */
-#define CHAR_VALUE_COUNT 256
 
 /**
  * One character and its bytes.
@@ -117,13 +112,6 @@ static const struct utf8_case utf8_cases[] = {
   {0x110000, 0, ""},
   {UINT32_MAX, 0, ""}
 };
-
-/**
- * The hexadecimal digits in the order of their values, first in small letters
- * and then in capitals.
- */
-static const char small_digits[] = "0123456789abcdef";
-static const char capital_digits[] = "0123456789ABCDEF";
 
 /**
  * Check what st_write_utf8() writes for one character, and that the bytes after
@@ -382,48 +370,6 @@ static int check_missing_controls(void) {
   return failure_count;
 }
 
-/**
- * Give the value that a character must have as a hexadecimal digit.
- *
- * @param char character
- *   The character.
- *
- * @return int
- *   Its place in one of the two lists of digits, or -1 when neither has it.
- */
-static int find_digit_value(char character) {
-  for (int value = 0; value < 16; value++) {
-    if (small_digits[value] == character || capital_digits[value] == character) {
-      return value;
-    }
-  }
-  return -1;
-}
-
-/**
- * Check the value of all 256 characters as a hexadecimal digit.
- *
- * @return int
- *   The number of failed checks.
- */
-static int check_hexadecimal_values(void) {
-  int wrong_count = 0;
-  int digit_count = 0;
-  for (int i = 0; i < CHAR_VALUE_COUNT; i++) {
-    char character = (char)i;
-    int expected = find_digit_value(character);
-    int value = st_hexadecimal_value(character);
-    digit_count += (value >= 0);
-    if (value != expected) {
-      printf("  The character %d gave %d instead of %d.\n", i, value, expected);
-      wrong_count++;
-    }
-  }
-  char name[NAME_SIZE];
-  snprintf(name, sizeof(name), "each of the %d characters has its value, and %d are digits", CHAR_VALUE_COUNT, digit_count);
-  return unit_test_report("st_hexadecimal_value()", wrong_count == 0, name);
-}
-
 /** {@inheritdoc} */
 int run_character_unit_tests(void) {
   int failure_count = check_utf8_cases();
@@ -433,6 +379,5 @@ int run_character_unit_tests(void) {
   failure_count += check_text_starts();
   failure_count += check_control_lengths();
   failure_count += check_missing_controls();
-  failure_count += check_hexadecimal_values();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

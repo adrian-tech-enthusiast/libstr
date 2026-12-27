@@ -1,6 +1,9 @@
 /**
  * @file buffer.c
- * @brief Build a text that grows at its end.
+ * @brief Build a text that grows at its end. number_write.c writes the numbers in it.
+ *
+ * Each piece asks make_room() first. A piece that finds no room is remembered, and every later
+ * one is refused too, so the caller can append many pieces and look once.
  */
 
 #include <stdint.h>
@@ -148,7 +151,7 @@ static int append_between(struct st_buffer *buffer, const char *text, const char
 }
 
 /** {@inheritdoc} */
-struct st_buffer *st_buffer_create(size_t capacity) {
+struct st_buffer* st_buffer_create(size_t capacity) {
   struct st_buffer *buffer = allocator_allocate_zeroed(1, sizeof(*buffer));
   if (buffer == NULL) {
     return NULL;
@@ -158,15 +161,6 @@ struct st_buffer *st_buffer_create(size_t capacity) {
     return NULL;
   }
   return buffer;
-}
-
-/** {@inheritdoc} */
-void st_buffer_destroy(struct st_buffer *buffer) {
-  if (buffer == NULL) {
-    return;
-  }
-  allocator_free(buffer->text);
-  allocator_free(buffer);
 }
 
 /** {@inheritdoc} */
@@ -181,14 +175,14 @@ int st_buffer_append_quoted(struct st_buffer *buffer, const char *text) {
 
 /** {@inheritdoc} */
 int st_buffer_append_double(struct st_buffer *buffer, double value) {
-  // The size is enough for every double, so the text always fits.
   char text[ST_DOUBLE_TEXT_SIZE];
+  // It refuses only a text that doesn't fit, and this size is enough for every double.
   (void)st_write_double(value, text, sizeof(text));
   return st_buffer_append(buffer, text);
 }
 
 /** {@inheritdoc} */
-char *st_buffer_take_text(struct st_buffer *buffer) {
+char* st_buffer_take_text(struct st_buffer *buffer) {
   if (buffer == NULL) {
     return NULL;
   }
@@ -203,4 +197,13 @@ char *st_buffer_take_text(struct st_buffer *buffer) {
     return NULL;
   }
   return text;
+}
+
+/** {@inheritdoc} */
+void st_buffer_destroy(struct st_buffer *buffer) {
+  if (buffer == NULL) {
+    return;
+  }
+  allocator_free(buffer->text);
+  allocator_free(buffer);
 }

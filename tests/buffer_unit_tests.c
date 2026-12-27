@@ -186,7 +186,7 @@ static int check_capacities(void) {
  *   The number of failed checks.
  */
 static int check_exact_room(void) {
-  struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = test_memory_counter();
   size_t length = strlen(SENTENCE);
   struct st_buffer *buffer = st_buffer_create(length);
   size_t earlier_count = allocator_counter_calls(counter);
@@ -281,8 +281,11 @@ static int check_empty_buffers(void) {
 static int check_next_text(const char *name, struct st_buffer *buffer) {
   int failure_count = check_taken_text(name, buffer, NULL);
   int refused_count = append_sentence(buffer);
-  failure_count += unit_test_report("st_buffer_take_text()", refused_count == 0, "after it gave no text, the buffer takes pieces again");
-  failure_count += check_taken_text("the whole text behind the one with a hole", buffer, SENTENCE);
+  char next_name[NAME_SIZE];
+  (void)snprintf(next_name, sizeof(next_name), "after %s, the buffer takes pieces again", name);
+  failure_count += unit_test_report("st_buffer_take_text()", refused_count == 0, next_name);
+  (void)snprintf(next_name, sizeof(next_name), "the whole text after %s", name);
+  failure_count += check_taken_text(next_name, buffer, SENTENCE);
   return failure_count;
 }
 
@@ -385,7 +388,7 @@ static int check_failed_request(size_t request) {
  *   The number of failed checks.
  */
 static int check_failed_requests(void) {
-  struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = test_memory_counter();
   size_t earlier_count = allocator_counter_calls(counter);
   struct st_buffer *buffer = st_buffer_create(0);
   (void)append_sentence(buffer);
@@ -405,7 +408,7 @@ static int check_failed_requests(void) {
  *   The number of failed checks.
  */
 static int check_growth(void) {
-  struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = test_memory_counter();
   size_t earlier_count = allocator_counter_calls(counter);
   struct st_buffer *buffer = st_buffer_create(0);
   int refused_count = 0;

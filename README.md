@@ -49,7 +49,7 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [2.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v2.1.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [2.3.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v2.3.0) or later | gives the memory, and lets your program replace where it comes from |
 
 ## Installation
 
@@ -190,6 +190,29 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_text_start()` | gives the length of the longest start of a text that fits, without cutting a character |
 | `st_control_length()` | tells whether a text begins with a control character, and how many bytes that has |
 | `st_hexadecimal_value()` | gives the value of a hexadecimal digit |
+
+## How it is built
+
+Each file of `src/` is one part. The parts call each other only through the functions of
+`include/strutils.h`, so that is the only header:
+
+| File | What it does |
+|---|---|
+| `string_copy.c` | copies a text, or its first characters, to a new block |
+| `number_read.c` | reads a number from a text, and a hexadecimal digit |
+| `number_write.c` | writes a number as a text, with all digits or with as few as it needs |
+| `reader.c` | takes a text apart: what comes next, a word, the part between two marks, a number |
+| `buffer.c` | builds a text that grows at its end |
+| `character.c` | writes a character as UTF-8, cuts a text between two characters, finds a control character |
+
+The first two and the last one need none of the others. `number_write.c` needs `string_copy.c`,
+`reader.c` needs the first two, and `buffer.c` needs `number_write.c`.
+
+So `st_reader_take_double()` first finds the characters that a number can have, and
+`st_copy_characters()` makes a text of them. Then `st_parse_double()` looks whether that text has
+the form of a number, and lets `strtod()` read it. Where the language of the program has a comma,
+`strtod()` stops at the point, and reads a second copy that has a comma. Only when all of it was a
+number does the reader move behind it.
 
 ## From version 4 to version 5
 

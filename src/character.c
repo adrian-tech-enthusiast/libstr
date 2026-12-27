@@ -1,19 +1,16 @@
 /**
  * @file character.c
- * @brief Write a character as UTF-8, cut a text between two characters, find a control
- *   character, and read a hexadecimal digit.
+ * @brief Write a character as UTF-8, cut a text between two characters, and find a control
+ *   character. Programs call it; the other files of the library don't.
+ *
+ * A text is cut byte by byte: the highest bits of each one tell whether a character begins
+ * there, or goes on.
  */
 
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include "../include/strutils.h"
-
-/**
- * What st_hexadecimal_value() assumes about the letters. C promises it only for
- * the digits.
- */
-_Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to f to follow each other: it counts from the first one");
 
 /**
  * The characters from which UTF-8 needs two bytes, three and four: the first
@@ -104,24 +101,6 @@ static size_t count_following_bytes(uint32_t character) {
   return 3;
 }
 
-/** {@inheritdoc} */
-size_t st_write_utf8(uint32_t character, char *bytes) {
-  if (bytes == NULL || !is_character(character)) {
-    return 0;
-  }
-  size_t following_count = count_following_bytes(character);
-  // From the last byte to the second one: each takes the lowest bits that are left
-  // (step 3 in section 3 of RFC 3629).
-  uint32_t bits = character;
-  for (size_t i = following_count; i > 0; --i) {
-    bytes[i] = (char)(FOLLOWING_MARK | (bits & FOLLOWING_MASK));
-    bits >>= FOLLOWING_BITS;
-  }
-  // The first byte holds the highest bits, after its mark.
-  bytes[0] = (char)(first_byte_marks[following_count] | bits);
-  return following_count + 1;
-}
-
 /**
  * Tell whether a byte has the mark of the ones that follow the first byte of a character.
  *
@@ -133,23 +112,6 @@ size_t st_write_utf8(uint32_t character, char *bytes) {
  */
 static int is_following_byte(char byte) {
   return ((unsigned char)byte & MARK_MASK) == FOLLOWING_MARK;
-}
-
-/** {@inheritdoc} */
-const char *st_text_end(const char *text, size_t most_bytes) {
-  if (text == NULL) {
-    return NULL;
-  }
-  size_t text_length = strlen(text);
-  if (text_length <= most_bytes) {
-    return text;
-  }
-  const char *end = &text[text_length - most_bytes];
-  // The search ends at the closing NUL at the latest.
-  while (is_following_byte(*end)) {
-    end++;
-  }
-  return end;
 }
 
 /**
@@ -168,6 +130,41 @@ static size_t read_following_count(char first_byte) {
     count++;
   }
   return count;
+}
+
+/** {@inheritdoc} */
+size_t st_write_utf8(uint32_t character, char *bytes) {
+  if (bytes == NULL || !is_character(character)) {
+    return 0;
+  }
+  size_t following_count = count_following_bytes(character);
+  // From the last byte to the second one: each takes the lowest bits that are left
+  // (step 3 in section 3 of RFC 3629).
+  uint32_t bits = character;
+  for (size_t i = following_count; i > 0; --i) {
+    bytes[i] = (char)(FOLLOWING_MARK | (bits & FOLLOWING_MASK));
+    bits >>= FOLLOWING_BITS;
+  }
+  // The first byte holds the highest bits, after its mark.
+  bytes[0] = (char)(first_byte_marks[following_count] | bits);
+  return following_count + 1;
+}
+
+/** {@inheritdoc} */
+const char* st_text_end(const char *text, size_t most_bytes) {
+  if (text == NULL) {
+    return NULL;
+  }
+  size_t text_length = strlen(text);
+  if (text_length <= most_bytes) {
+    return text;
+  }
+  const char *end = &text[text_length - most_bytes];
+  // The search ends at the closing NUL at the latest.
+  while (is_following_byte(*end)) {
+    end++;
+  }
+  return end;
 }
 
 /** {@inheritdoc} */
@@ -205,18 +202,4 @@ size_t st_control_length(const char *text) {
     return 2;
   }
   return 0;
-}
-
-/** {@inheritdoc} */
-int st_hexadecimal_value(char digit) {
-  if (digit >= '0' && digit <= '9') {
-    return digit - '0';
-  }
-  if (digit >= 'a' && digit <= 'f') {
-    return digit - 'a' + 10;
-  }
-  if (digit >= 'A' && digit <= 'F') {
-    return digit - 'A' + 10;
-  }
-  return -1;
 }

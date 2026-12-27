@@ -15,7 +15,7 @@
  * @return struct allocator_counter*
  *   The counter, which lives as long as the program.
  */
-struct allocator_counter *test_memory_counter(void);
+struct allocator_counter* test_memory_counter(void);
 
 /**
  * Put the counter before all memory. It has to be the first call of the program.

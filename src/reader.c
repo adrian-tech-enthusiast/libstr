@@ -1,6 +1,10 @@
 /**
  * @file reader.c
- * @brief Read a text piece by piece.
+ * @brief Take a text apart piece by piece: a character, a word, the part between two marks, or
+ *   a number. string_copy.c makes the new texts, and number_read.c reads the numbers.
+ *
+ * A reader is a place in the caller's text. Each function asks st_reader_rest() for it, which
+ * takes a missing text as an empty one, and moves it only when it has taken something.
  */
 
 #include <stdlib.h>
@@ -20,20 +24,17 @@
 #define NUMBER_CHARACTERS "0123456789+-.eE"
 
 /**
- * Find what is left of the text. Every function below asks this one, so all of them take a
- * missing text as an empty one.
+ * Tell whether a character is a blank.
  *
- * They don't ask st_reader_rest(): a program can put its own function in the place of a
- * public one, so the compiler has to call that each time, and a step took twice as long.
+ * @param char character
+ *   The character.
  *
- * @param const struct st_reader *reader
- *   The reader, or NULL.
- *
- * @return const char*
- *   The rest. An empty text without a reader, and for one that was never started.
+ * @return int
+ *   1 for a space or a control character. 0 for any other one, and for the NUL.
  */
-static const char *find_rest(const struct st_reader *reader) {
-  return (reader != NULL && reader->rest != NULL) ? reader->rest : "";
+static int is_blank(char character) {
+  // A character above 127 is negative in a signed char.
+  return character != '\0' && (unsigned char)character <= LAST_BLANK;
 }
 
 /** {@inheritdoc} */
@@ -50,36 +51,22 @@ int st_reader_start(struct st_reader *reader, const char *text) {
 }
 
 /** {@inheritdoc} */
-const char *st_reader_rest(const struct st_reader *reader) {
-  return find_rest(reader);
-}
-
-/** {@inheritdoc} */
 char st_reader_character(const struct st_reader *reader) {
-  const char *rest = find_rest(reader);
+  const char *rest = st_reader_rest(reader);
   return *rest;
 }
 
 /** {@inheritdoc} */
+const char* st_reader_rest(const struct st_reader *reader) {
+  return (reader != NULL && reader->rest != NULL) ? reader->rest : "";
+}
+
+/** {@inheritdoc} */
 void st_reader_step(struct st_reader *reader) {
-  const char *rest = find_rest(reader);
+  const char *rest = st_reader_rest(reader);
   if (*rest != '\0') {
     reader->rest = &rest[1];
   }
-}
-
-/**
- * Tell whether a character is a blank.
- *
- * @param char character
- *   The character.
- *
- * @return int
- *   1 for a space or a control character. 0 for any other one, and for the NUL.
- */
-static int is_blank(char character) {
-  // A character above 127 is negative in a signed char.
-  return character != '\0' && (unsigned char)character <= LAST_BLANK;
 }
 
 /** {@inheritdoc} */
@@ -87,7 +74,7 @@ void st_reader_skip_blanks(struct st_reader *reader) {
   if (reader == NULL) {
     return;
   }
-  const char *rest = find_rest(reader);
+  const char *rest = st_reader_rest(reader);
   while (is_blank(*rest)) {
     rest++;
   }
@@ -99,7 +86,7 @@ int st_reader_take_text(struct st_reader *reader, const char *text) {
   if (reader == NULL || text == NULL) {
     return 1;
   }
-  const char *rest = find_rest(reader);
+  const char *rest = st_reader_rest(reader);
   size_t length = strlen(text);
   if (strncmp(rest, text, length) != 0) {
     return 1;
@@ -109,8 +96,8 @@ int st_reader_take_text(struct st_reader *reader, const char *text) {
 }
 
 /** {@inheritdoc} */
-char *st_reader_take_characters(struct st_reader *reader, size_t count) {
-  const char *rest = find_rest(reader);
+char* st_reader_take_characters(struct st_reader *reader, size_t count) {
+  const char *rest = st_reader_rest(reader);
   // A NUL among them is the end of the text: there are fewer.
   if (reader == NULL || memchr(rest, '\0', count) != NULL) {
     return NULL;
@@ -123,7 +110,7 @@ char *st_reader_take_characters(struct st_reader *reader, size_t count) {
 }
 
 /** {@inheritdoc} */
-char *st_reader_take_between(struct st_reader *reader, char first_mark, char last_mark) {
+char* st_reader_take_between(struct st_reader *reader, char first_mark, char last_mark) {
   // The closing NUL is no mark for a start: nothing follows it.
   char first = st_reader_character(reader);
   if (first == '\0' || first != first_mark) {
@@ -145,10 +132,11 @@ char *st_reader_take_between(struct st_reader *reader, char first_mark, char las
 
 /** {@inheritdoc} */
 enum st_number_status st_reader_take_double(struct st_reader *reader, double *value_out) {
-  if (reader == NULL) {
+  // Asked before the copy: without memory, a wrong call would look like one to try again.
+  if (reader == NULL || value_out == NULL) {
     return ST_NUMBER_WRONG;
   }
-  const char *rest = find_rest(reader);
+  const char *rest = st_reader_rest(reader);
   size_t length = strspn(rest, NUMBER_CHARACTERS);
   char *number = st_copy_characters(rest, length);
   if (number == NULL) {

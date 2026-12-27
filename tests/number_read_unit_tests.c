@@ -1,6 +1,6 @@
 /**
- * @file parse_number_unit_tests.c
- * @brief The tests of st_parse_size() and st_parse_double().
+ * @file number_read_unit_tests.c
+ * @brief The tests of st_parse_size(), st_parse_double() and st_hexadecimal_value().
  */
 
 #include <float.h>
@@ -13,7 +13,8 @@
 #include <prng.h>
 #include <test.h>
 #include "../include/strutils.h"
-#include "parse_number_unit_tests.h"
+#include "number_read_unit_tests.h"
+#include "test_memory.h"
 
 /**
  * Room for the name of a check: a few words, a text of up to 64 characters, and numbers.
@@ -42,6 +43,18 @@
  * The start of the random numbers. It draws the same texts in every run.
  */
 #define RANDOM_SEED 1
+
+/**
+ * The number of values that a char can have.
+ */
+#define CHAR_VALUE_COUNT 256
+
+/**
+ * The hexadecimal digits in the order of their values, first in small letters
+ * and then in capitals.
+ */
+static const char small_digits[] = "0123456789abcdef";
+static const char capital_digits[] = "0123456789ABCDEF";
 
 /**
  * The first characters of a text, and the size that they are.
@@ -562,8 +575,75 @@ static int check_random_doubles(void) {
   return failure_count;
 }
 
+/**
+ * Check that a text which is no number is refused before anything asks for memory: a program
+ * tries again when the memory is missing, and such a text stays wrong.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_wrong_texts_without_memory(void) {
+  static const char *const texts[] = {"", ".", "1e", "1.5e+", "x.5", "1.5x"};
+  struct allocator_counter *counter = test_memory_counter();
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
+    double value = UNTOUCHED_DOUBLE;
+    long double long_value = UNTOUCHED_DOUBLE;
+    allocator_counter_fail_from(counter, 1);
+    enum st_number_status status = st_parse_double(texts[i], &value);
+    enum st_number_status long_status = st_parse_long_double(texts[i], &long_value);
+    allocator_counter_fail_none(counter);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "\"%s\" is no number without memory either (%d, %d)", texts[i], (int)status, (int)long_status);
+    failure_count += unit_test_report("st_parse_double(), st_parse_long_double()", status == ST_NUMBER_WRONG && long_status == ST_NUMBER_WRONG, name);
+  }
+  return failure_count;
+}
+
+/**
+ * Give the value that a character must have as a hexadecimal digit.
+ *
+ * @param char character
+ *   The character.
+ *
+ * @return int
+ *   Its place in one of the two lists of digits, or -1 when neither has it.
+ */
+static int find_digit_value(char character) {
+  for (int value = 0; value < 16; value++) {
+    if (small_digits[value] == character || capital_digits[value] == character) {
+      return value;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Check the value of all 256 characters as a hexadecimal digit.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_hexadecimal_values(void) {
+  int wrong_count = 0;
+  int digit_count = 0;
+  for (int i = 0; i < CHAR_VALUE_COUNT; i++) {
+    char character = (char)i;
+    int expected = find_digit_value(character);
+    int value = st_hexadecimal_value(character);
+    digit_count += (value >= 0);
+    if (value != expected) {
+      printf("  The character %d gave %d instead of %d.\n", i, value, expected);
+      wrong_count++;
+    }
+  }
+  char name[NAME_SIZE];
+  snprintf(name, sizeof(name), "each of the %d characters has its value, and %d are digits", CHAR_VALUE_COUNT, digit_count);
+  return unit_test_report("st_hexadecimal_value()", wrong_count == 0, name);
+}
+
 /** {@inheritdoc} */
-int run_parse_number_unit_tests(void) {
+int run_number_read_unit_tests(void) {
   int failure_count = check_sizes();
   failure_count += check_missing_size_arguments();
   failure_count += check_size_limits();
@@ -574,5 +654,7 @@ int run_parse_number_unit_tests(void) {
   failure_count += check_large_doubles();
   failure_count += check_missing_double_arguments();
   failure_count += check_random_doubles();
+  failure_count += check_wrong_texts_without_memory();
+  failure_count += check_hexadecimal_values();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

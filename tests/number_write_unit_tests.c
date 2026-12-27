@@ -1,5 +1,5 @@
 /**
- * @file numeric_string_unit_tests.c
+ * @file number_write_unit_tests.c
  * @brief The tests of whole numbers and long doubles as texts, and back.
  */
 
@@ -11,7 +11,7 @@
 #include <allocator.h>
 #include <test.h>
 #include "../include/strutils.h"
-#include "numeric_string_unit_tests.h"
+#include "number_write_unit_tests.h"
 
 /**
  * Room for the name of a check: a few words, and the text of a number.
@@ -140,9 +140,9 @@ static int check_long_doubles(void) {
  */
 static int check_small_long_doubles(void) {
   char *text = st_ldtos(1e-20L);
-  int failure_count = check_text("st_ldtos()", text, "0.0000000000000");
+  int failure_count = check_text("st_ldtos(1e-20)", text, "0.0000000000000");
   text = st_ldtos(-1e-20L);
-  failure_count += check_text("st_ldtos()", text, "-0.0000000000000");
+  failure_count += check_text("st_ldtos(-1e-20)", text, "-0.0000000000000");
   return failure_count;
 }
 
@@ -208,7 +208,7 @@ static int check_parsed_long_doubles(void) {
 }
 
 /** {@inheritdoc} */
-int run_numeric_string_unit_tests(void) {
+int run_number_write_unit_tests(void) {
   int failure_count = check_ints();
   failure_count += check_long_doubles();
   failure_count += check_small_long_doubles();

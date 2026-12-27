@@ -1,6 +1,7 @@
 /**
  * @file string_copy.c
- * @brief Copy a text, or its first characters, to a new block.
+ * @brief Copy a text, or its first characters, to a new block. Programs call it, and
+ *   reader.c and number_write.c for the texts that they give.
  */
 
 #include <stdlib.h>
@@ -9,7 +10,7 @@
 #include "../include/strutils.h"
 
 /** {@inheritdoc} */
-char *st_copy_string(const char *string) {
+char* st_copy_string(const char *string) {
   if (string == NULL) {
     return NULL;
   }
@@ -18,7 +19,7 @@ char *st_copy_string(const char *string) {
 }
 
 /** {@inheritdoc} */
-char *st_copy_characters(const char *text, size_t length) {
+char* st_copy_characters(const char *text, size_t length) {
   if (text == NULL) {
     return NULL;
   }
