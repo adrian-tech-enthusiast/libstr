@@ -133,6 +133,20 @@ static int check_long_doubles(void) {
 }
 
 /**
+ * Check that a number too small for 13 decimals becomes 0, with its sign.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_small_long_doubles(void) {
+  char *text = st_ldtos(1e-20L);
+  int failure_count = check_text("st_ldtos()", text, "0.0000000000000");
+  text = st_ldtos(-1e-20L);
+  failure_count += check_text("st_ldtos()", text, "-0.0000000000000");
+  return failure_count;
+}
+
+/**
  * Check that one of the two largest long doubles is written to its end.
  *
  * @param long double value
@@ -197,6 +211,7 @@ static int check_parsed_long_doubles(void) {
 int run_numeric_string_unit_tests(void) {
   int failure_count = check_ints();
   failure_count += check_long_doubles();
+  failure_count += check_small_long_doubles();
   failure_count += check_largest_long_doubles();
   failure_count += check_parsed_long_doubles();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

@@ -418,6 +418,38 @@ static int check_takes_without_reader(void) {
 }
 
 /**
+ * Check that a reader which was never started has an empty text, for every function.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_reader_without_start(void) {
+  struct st_reader reader = {.rest = NULL};
+  char character = st_reader_character(&reader);
+  int failure_count = unit_test_report("st_reader_character()", character == '\0', "it gives the NUL for a reader that was never started");
+  const char *rest = st_reader_rest(&reader);
+  failure_count += unit_test_text("st_reader_rest(): it gives an empty text for such a reader", rest, "");
+  // Neither of the two may crash.
+  st_reader_step(&reader);
+  st_reader_skip_blanks(&reader);
+  rest = st_reader_rest(&reader);
+  failure_count += unit_test_text("st_reader_rest(): after both kinds of steps, the text is still empty", rest, "");
+  for (size_t i = 0; i < sizeof(take_cases) / sizeof(take_cases[0]); i++) {
+    const struct take_case *expected = &take_cases[i];
+    if (expected->text[0] != '\0') {
+      continue;
+    }
+    reader.rest = NULL;
+    char piece[TEXT_SIZE] = "";
+    int status = take(&expected->call, &reader, piece);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "%s is refused without a start too", expected->name);
+    failure_count += unit_test_report("st_reader_take_...()", status == 1 && piece[0] == '\0', name);
+  }
+  return failure_count;
+}
+
+/**
  * Check what the functions do without their other pointer.
  *
  * @return int
@@ -726,6 +758,7 @@ int run_reader_unit_tests(void) {
   failure_count += check_take_cases();
   failure_count += check_looks_without_reader();
   failure_count += check_takes_without_reader();
+  failure_count += check_reader_without_start();
   failure_count += check_missing_arguments();
   failure_count += check_lists();
   failure_count += check_random_texts();

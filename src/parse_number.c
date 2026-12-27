@@ -162,6 +162,8 @@ static int is_decimal_number(const char *text) {
  */
 static void find_decimal_sign(char *sign) {
   char sample[DECIMAL_SIGN_SIZE] = "";
+  // A text this short takes printf() no memory, so it can't fail. gcc counts on that, and
+  // would leave out a look at the result.
   (void)snprintf(sample, sizeof(sample), "%.1f", 0.5);
   size_t sign_length = strcspn(&sample[1], "5");
   memcpy(sign, &sample[1], sign_length);

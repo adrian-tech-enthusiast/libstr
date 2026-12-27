@@ -189,12 +189,18 @@ int st_buffer_append_double(struct st_buffer *buffer, double value) {
 
 /** {@inheritdoc} */
 char *st_buffer_take_text(struct st_buffer *buffer) {
-  // It refuses what this function has to refuse, and sees to it that there is a text
-  // when nothing was appended.
-  if (st_buffer_append(buffer, "") != 0) {
+  if (buffer == NULL) {
     return NULL;
   }
+  // It is refused when an earlier piece was, and sees to it that there is a text when
+  // nothing was appended.
+  int status = st_buffer_append(buffer, "");
   char *text = buffer->text;
   *buffer = (struct st_buffer){.text = NULL};
+  if (status != 0) {
+    // This text has a hole. The caller hears of it now, so the next text can be whole.
+    allocator_free(text);
+    return NULL;
+  }
   return text;
 }
