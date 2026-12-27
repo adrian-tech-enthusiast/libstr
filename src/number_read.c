@@ -1,6 +1,12 @@
 /**
- * @file parse_number.c
+ * @file number_read.c
  * @brief Read numbers from texts, with a point as their decimal sign in every language.
+ *   Programs call it, and reader.c for the number that comes next.
+ *
+ * A decimal number is read in two steps. First its form is looked at, because strtod() takes
+ * more than a decimal number. Then strtod() reads it. It expects the decimal sign of the
+ * program's language: where that is a comma, it stops at the point, and reads a copy with a
+ * comma.
  */
 
 #include <errno.h>
@@ -20,63 +26,10 @@
 #define DECIMAL_SIGN_SIZE (MB_LEN_MAX + 4)
 
 /**
- * Tell whether the first characters of a text are digits.
- *
- * @param const char *text
- *   The text. It may have no closing NUL.
- * @param size_t length
- *   How many of its characters are looked at.
- *
- * @return int
- *   1 when all of them are; otherwise 0.
+ * What st_hexadecimal_value() assumes about the letters. C promises it only for
+ * the digits.
  */
-static int are_digits(const char *text, size_t length) {
-  for (size_t i = 0; i < length; i++) {
-    if (text[i] < '0' || text[i] > '9') {
-      return 0;
-    }
-  }
-  return 1;
-}
-
-/**
- * Append a digit to a whole number, or refuse it.
- *
- * @param size_t *value
- *   The number. It changes on success only.
- * @param char character
- *   The digit, from '0' to '9'.
- *
- * @return int
- *   0 on success. 1 when the number doesn't fit a size_t with it.
- */
-static int append_digit(size_t *value, char character) {
-  size_t digit = (size_t)(character - '0');
-  if (*value > (SIZE_MAX - digit) / 10) {
-    return 1;
-  }
-  *value = *value * 10 + digit;
-  return 0;
-}
-
-/** {@inheritdoc} */
-enum st_number_status st_parse_size(const char *text, size_t length, size_t *value_out) {
-  if (text == NULL || value_out == NULL || length == 0) {
-    return ST_NUMBER_WRONG;
-  }
-  // First of all, because a wrong character can stand behind too many digits.
-  if (!are_digits(text, length)) {
-    return ST_NUMBER_WRONG;
-  }
-  size_t value = 0;
-  for (size_t i = 0; i < length; i++) {
-    if (append_digit(&value, text[i]) != 0) {
-      return ST_NUMBER_TOO_LARGE;
-    }
-  }
-  *value_out = value;
-  return ST_NUMBER_READ;
-}
+_Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to f to follow each other: it counts from the first one");
 
 /**
  * Skip the sign of a number.
@@ -270,21 +223,6 @@ static enum st_number_status read_double_with_point(const char *text, double *va
   return status;
 }
 
-/** {@inheritdoc} */
-enum st_number_status st_parse_double(const char *text, double *value_out) {
-  // strtod() takes more than a decimal number, such as spaces and "inf" (C11, section
-  // 7.22.1.3).
-  if (text == NULL || value_out == NULL || !is_decimal_number(text)) {
-    return ST_NUMBER_WRONG;
-  }
-  // It sets errno for a number that is too large or too small. The status says the first
-  // one, and the second one is no mistake here.
-  int error = errno;
-  enum st_number_status status = read_double_with_point(text, value_out);
-  errno = error;
-  return status;
-}
-
 /**
  * Read a whole text as a long double, with the decimal sign of the program's language.
  *
@@ -302,8 +240,9 @@ static enum st_number_status read_long_double(const char *text, long double *val
   if (*end != '\0') {
     return ST_NUMBER_WRONG;
   }
-  // A number that is too large gives infinity.
-  if (!isfinite(value)) {
+  // A number that is too large gives infinity, which minus itself is no number. isfinite()
+  // is wrong for a long double under Valgrind, which calculates it with 64 bits.
+  if (value - value != 0.0L) {
     return ST_NUMBER_TOO_LARGE;
   }
   *value_out = value;
@@ -337,6 +276,80 @@ static enum st_number_status read_long_double_with_point(const char *text, long 
   return status;
 }
 
+/**
+ * Tell whether the first characters of a text are digits.
+ *
+ * @param const char *text
+ *   The text. It may have no closing NUL.
+ * @param size_t length
+ *   How many of its characters are looked at.
+ *
+ * @return int
+ *   1 when all of them are; otherwise 0.
+ */
+static int are_digits(const char *text, size_t length) {
+  for (size_t i = 0; i < length; i++) {
+    if (text[i] < '0' || text[i] > '9') {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+/**
+ * Append a digit to a whole number, or refuse it.
+ *
+ * @param size_t *value
+ *   The number. It changes on success only.
+ * @param char character
+ *   The digit, from '0' to '9'.
+ *
+ * @return int
+ *   0 on success. 1 when the number doesn't fit a size_t with it.
+ */
+static int append_digit(size_t *value, char character) {
+  size_t digit = (size_t)(character - '0');
+  if (*value > (SIZE_MAX - digit) / 10) {
+    return 1;
+  }
+  *value = *value * 10 + digit;
+  return 0;
+}
+
+/** {@inheritdoc} */
+enum st_number_status st_parse_size(const char *text, size_t length, size_t *value_out) {
+  if (text == NULL || value_out == NULL || length == 0) {
+    return ST_NUMBER_WRONG;
+  }
+  // First of all, because a wrong character can stand behind too many digits.
+  if (!are_digits(text, length)) {
+    return ST_NUMBER_WRONG;
+  }
+  size_t value = 0;
+  for (size_t i = 0; i < length; i++) {
+    if (append_digit(&value, text[i]) != 0) {
+      return ST_NUMBER_TOO_LARGE;
+    }
+  }
+  *value_out = value;
+  return ST_NUMBER_READ;
+}
+
+/** {@inheritdoc} */
+enum st_number_status st_parse_double(const char *text, double *value_out) {
+  // strtod() takes more than a decimal number, such as spaces and "inf" (C11, section
+  // 7.22.1.3).
+  if (text == NULL || value_out == NULL || !is_decimal_number(text)) {
+    return ST_NUMBER_WRONG;
+  }
+  // It sets errno for a number that is too large or too small. The status says the first
+  // one, and the second one is no mistake here.
+  int error = errno;
+  enum st_number_status status = read_double_with_point(text, value_out);
+  errno = error;
+  return status;
+}
+
 /** {@inheritdoc} */
 enum st_number_status st_parse_long_double(const char *text, long double *value_out) {
   // strtold() takes more than a decimal number, such as spaces and "inf" (C11, section
@@ -350,4 +363,18 @@ enum st_number_status st_parse_long_double(const char *text, long double *value_
   enum st_number_status status = read_long_double_with_point(text, value_out);
   errno = error;
   return status;
+}
+
+/** {@inheritdoc} */
+int st_hexadecimal_value(char digit) {
+  if (digit >= '0' && digit <= '9') {
+    return digit - '0';
+  }
+  if (digit >= 'a' && digit <= 'f') {
+    return digit - 'a' + 10;
+  }
+  if (digit >= 'A' && digit <= 'F') {
+    return digit - 'A' + 10;
+  }
+  return -1;
 }

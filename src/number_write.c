@@ -1,6 +1,10 @@
 /**
- * @file numeric_string.c
+ * @file number_write.c
  * @brief Write numbers as texts, with a point as their decimal sign in every language.
+ *   Programs call it, and buffer.c for the number that it appends.
+ *
+ * printf() writes the digits, with the decimal sign of the program's language. put_point()
+ * puts the point there.
  */
 
 #include <errno.h>
@@ -97,34 +101,6 @@ static void put_point(char *number) {
   size_t decimals_size = strlen(decimals) + 1;
   sign[0] = '.';
   memmove(&sign[1], decimals, decimals_size);
-}
-
-/** {@inheritdoc} */
-char* st_itos(int value) {
-  char *text = allocator_allocate(ITOS_MAX_SIZE, sizeof(char));
-  if (text == NULL) {
-    return NULL;
-  }
-  // The block has room for every int, so nothing is cut. printf() needs no memory for a
-  // text this short, so it can't fail. gcc counts on that, and would leave out a look at it.
-  (void)snprintf(text, ITOS_MAX_SIZE, "%d", value);
-  return text;
-}
-
-/** {@inheritdoc} */
-char* st_ldtos(long double value) {
-  // printf() writes the sign of a "nan" too, which says nothing.
-  if (isnan(value)) {
-    return st_copy_string("nan");
-  }
-  char number[WRITTEN_LONG_DOUBLE_SIZE];
-  int length = snprintf(number, sizeof(number), "%.*Lf", NUMERIC_STRING_PRECISION, value);
-  // printf() itself needs memory for a long number.
-  if (length < 0) {
-    return NULL;
-  }
-  put_point(number);
-  return st_copy_string(number);
 }
 
 /**
@@ -243,6 +219,34 @@ static int count_needed_digits(double value) {
   }
   errno = error;
   return digit_count;
+}
+
+/** {@inheritdoc} */
+char* st_itos(int value) {
+  char *text = allocator_allocate(ITOS_MAX_SIZE, sizeof(char));
+  if (text == NULL) {
+    return NULL;
+  }
+  // The block has room for every int, so nothing is cut. printf() needs no memory for a
+  // text this short, so it can't fail. gcc counts on that, and would leave out a look at it.
+  (void)snprintf(text, ITOS_MAX_SIZE, "%d", value);
+  return text;
+}
+
+/** {@inheritdoc} */
+char* st_ldtos(long double value) {
+  // printf() writes the sign of a "nan" too, which says nothing.
+  if (isnan(value)) {
+    return st_copy_string("nan");
+  }
+  char number[WRITTEN_LONG_DOUBLE_SIZE];
+  int length = snprintf(number, sizeof(number), "%.*Lf", NUMERIC_STRING_PRECISION, value);
+  // printf() itself needs memory for a long number.
+  if (length < 0) {
+    return NULL;
+  }
+  put_point(number);
+  return st_copy_string(number);
 }
 
 /** {@inheritdoc} */

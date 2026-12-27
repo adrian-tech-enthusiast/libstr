@@ -9,8 +9,8 @@
 #include "buffer_unit_tests.h"
 #include "character_unit_tests.h"
 #include "number_language_unit_tests.h"
-#include "numeric_string_unit_tests.h"
-#include "parse_number_unit_tests.h"
+#include "number_read_unit_tests.h"
+#include "number_write_unit_tests.h"
 #include "reader_unit_tests.h"
 #include "string_copy_unit_tests.h"
 #include "test_memory.h"
@@ -29,8 +29,8 @@ int main(void) {
   static const struct unit_test_group groups[] = {
     {"the reader", run_reader_unit_tests},
     {"the buffer", run_buffer_unit_tests},
-    {"numbers as texts", run_numeric_string_unit_tests},
-    {"texts as numbers", run_parse_number_unit_tests},
+    {"numbers as texts", run_number_write_unit_tests},
+    {"texts as numbers", run_number_read_unit_tests},
     {"numbers in every language", run_number_language_unit_tests},
     {"copies", run_string_copy_unit_tests},
     {"characters", run_character_unit_tests},

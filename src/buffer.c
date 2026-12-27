@@ -1,6 +1,9 @@
 /**
  * @file buffer.c
- * @brief Build a text that grows at its end.
+ * @brief Build a text that grows at its end. number_write.c writes the numbers in it.
+ *
+ * Each piece asks make_room() first. A piece that finds no room is remembered, and every later
+ * one is refused too, so the caller can append many pieces and look once.
  */
 
 #include <stdint.h>
@@ -161,15 +164,6 @@ struct st_buffer* st_buffer_create(size_t capacity) {
 }
 
 /** {@inheritdoc} */
-void st_buffer_destroy(struct st_buffer *buffer) {
-  if (buffer == NULL) {
-    return;
-  }
-  allocator_free(buffer->text);
-  allocator_free(buffer);
-}
-
-/** {@inheritdoc} */
 int st_buffer_append(struct st_buffer *buffer, const char *text) {
   return append_between(buffer, text, "");
 }
@@ -203,4 +197,13 @@ char* st_buffer_take_text(struct st_buffer *buffer) {
     return NULL;
   }
   return text;
+}
+
+/** {@inheritdoc} */
+void st_buffer_destroy(struct st_buffer *buffer) {
+  if (buffer == NULL) {
+    return;
+  }
+  allocator_free(buffer->text);
+  allocator_free(buffer);
 }

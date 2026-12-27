@@ -306,26 +306,28 @@ static int check_refusal(const struct take_case *expected, const char *reason, i
  *
  * @param const struct take_case *expected
  *   The case.
+ * @param const char *condition
+ *   What is particular to this call, for the names of the checks; "" for nothing.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_piece(const struct take_case *expected) {
+static int check_piece(const struct take_case *expected, const char *condition) {
   struct st_reader reader;
   (void)st_reader_start(&reader, expected->text);
   char piece[TEXT_SIZE] = "(nothing)";
   int status = take(&expected->call, &reader, piece);
   const char *rest = st_reader_rest(&reader);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%s is taken", expected->name);
+  (void)snprintf(name, sizeof(name), "%s is taken%s", expected->name, condition);
   int failure_count = unit_test_report("st_reader_take_...()", status == 0, name);
-  (void)snprintf(name, sizeof(name), "%s: the piece", expected->name);
+  (void)snprintf(name, sizeof(name), "%s%s: the piece", expected->name, condition);
   failure_count += unit_test_text(name, piece, expected->piece);
-  (void)snprintf(name, sizeof(name), "%s: what is left", expected->name);
+  (void)snprintf(name, sizeof(name), "%s%s: what is left", expected->name, condition);
   failure_count += unit_test_text(name, rest, expected->rest);
   // Behind the closing NUL, an empty text can stand too, so the place itself is compared.
   size_t place = strlen(expected->text) - strlen(expected->rest);
-  (void)snprintf(name, sizeof(name), "%s: the place behind it is %zu", expected->name, place);
+  (void)snprintf(name, sizeof(name), "%s%s: the place behind it is %zu", expected->name, condition, place);
   failure_count += unit_test_report("st_reader_take_...()", rest == &expected->text[place], name);
   return failure_count;
 }
@@ -345,7 +347,7 @@ static int check_missing_memory(const struct take_case *expected) {
   allocator_counter_fail_once(counter, 1);
   int failure_count = 0;
   if (expected->call.taker == TAKE_TEXT) {
-    failure_count = check_piece(expected);
+    failure_count = check_piece(expected, " without memory");
   } else {
     int status = (expected->call.taker == TAKE_DOUBLE) ? (int)ST_NUMBER_NO_MEMORY : 1;
     failure_count = check_refusal(expected, " without memory", status);
@@ -368,7 +370,7 @@ static int check_take_cases(void) {
     if (expected->piece == NULL) {
       failure_count += check_refusal(expected, "", 1);
     } else {
-      failure_count += check_piece(expected);
+      failure_count += check_piece(expected, "");
       failure_count += check_missing_memory(expected);
     }
   }
@@ -532,6 +534,27 @@ static int check_missing_arguments(void) {
   enum st_number_status number_status = st_reader_take_double(&reader, NULL);
   rest = st_reader_rest(&reader);
   failure_count += unit_test_report("st_reader_take_double()", number_status == ST_NUMBER_WRONG && rest == text, "no place for the number is refused, and nothing is taken");
+  return failure_count;
+}
+
+/**
+ * Check that a wrong call of st_reader_take_double() gets the same answer without memory:
+ * a program tries again when the memory is missing, and a wrong call stays wrong.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_missing_arguments_without_memory(void) {
+  struct allocator_counter *counter = test_memory_counter();
+  struct st_reader reader;
+  (void)st_reader_start(&reader, "1");
+  allocator_counter_fail_once(counter, 1);
+  enum st_number_status status = st_reader_take_double(&reader, NULL);
+  int failure_count = unit_test_report("st_reader_take_double()", status == ST_NUMBER_WRONG, "no place for the number is refused for the same reason without memory");
+  double number = UNTOUCHED;
+  status = st_reader_take_double(NULL, &number);
+  failure_count += unit_test_report("st_reader_take_double()", status == ST_NUMBER_WRONG && number == UNTOUCHED, "no reader is refused for the same reason without memory");
+  allocator_counter_fail_none(counter);
   return failure_count;
 }
 
@@ -828,6 +851,7 @@ int run_reader_unit_tests(void) {
   failure_count += check_takes_without_reader();
   failure_count += check_reader_without_start();
   failure_count += check_missing_arguments();
+  failure_count += check_missing_arguments_without_memory();
   failure_count += check_lists();
   failure_count += check_random_texts();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

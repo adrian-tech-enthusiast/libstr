@@ -177,15 +177,17 @@ struct place_case {
 typedef int (*write_function)(double value, char *text, size_t size);
 
 /**
- * Tell whether the tests run under Valgrind, which computes a long double as a double.
- * Its job sets this variable.
+ * Tell whether a long double has digits of its own here. Valgrind calculates it as a double,
+ * and gives printf() a wrong number for an infinite one.
  *
  * @return int
- *   1 when they do; otherwise 0.
+ *   1 when it has; otherwise 0.
  */
-static int is_under_valgrind(void) {
-  const char *value = getenv("UNDER_VALGRIND");
-  return value != NULL;
+static int has_long_digits(void) {
+  // The number comes from a text: gcc would work the sum out itself, with all digits.
+  long double one = strtold("1", NULL);
+  long double next = one + LDBL_EPSILON;
+  return next > one;
 }
 
 /**
@@ -370,7 +372,7 @@ static int check_refused_long_doubles(const char *language) {
 }
 
 /**
- * Read the largest long double, which a double can't hold, and refuse larger ones.
+ * Read the largest long double, which a double can't hold.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -378,18 +380,31 @@ static int check_refused_long_doubles(const char *language) {
  * @return int
  *   The number of failed checks.
  */
-static int check_large_long_doubles(const char *language) {
-  if (is_under_valgrind()) {
-    printf("[Skipped] %s: large long doubles, which Valgrind doesn't have.\n", language);
+static int check_largest_long_double(const char *language) {
+  if (!has_long_digits()) {
+    printf("[Skipped] %s: the largest long double, which Valgrind doesn't have.\n", language);
     return 0;
   }
   static const struct long_double_case largest = {"1.18973149535723176502e+4932", LDBL_MAX};
+  return check_long_double(language, &largest);
+}
+
+/**
+ * Check that numbers are refused that are too large for a long double.
+ *
+ * @param const char *language
+ *   The language that the program has now.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_too_large_long_doubles(const char *language) {
   static const struct refused_case too_large[] = {
     {"1.5e99999", ST_NUMBER_TOO_LARGE},
     {"-1.5e99999", ST_NUMBER_TOO_LARGE},
     {"15e99999", ST_NUMBER_TOO_LARGE}
   };
-  int failure_count = check_long_double(language, &largest);
+  int failure_count = 0;
   for (size_t i = 0; i < sizeof(too_large) / sizeof(too_large[0]); i++) {
     failure_count += check_refused_long_double(language, &too_large[i]);
   }
@@ -504,7 +519,7 @@ static int check_written_double(const char *language, const struct double_case *
   int status = st_write_double(expected->value, text, sizeof(text));
   int is_same = strcmp(text, expected->text) == 0;
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_write_double() writes %s (%d, \"%s\")", expected->text, status, text);
+  (void)snprintf(name, sizeof(name), "st_write_double() writes %s for %g (%d, \"%s\")", expected->text, expected->value, status, text);
   return unit_test_report(language, status == 0 && is_same != 0, name);
 }
 
@@ -559,7 +574,7 @@ static int check_short_double(const char *language, const struct double_case *ex
   int error = errno;
   int is_same = strcmp(text, expected->text) == 0;
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_write_short_double() writes %s (%d, \"%s\", errno %d)", expected->text, status, text, error);
+  (void)snprintf(name, sizeof(name), "st_write_short_double() writes %s for %g (%d, \"%s\", errno %d)", expected->text, expected->value, status, text, error);
   return unit_test_report(language, status == 0 && is_same != 0 && error == EDOM, name);
 }
 
@@ -602,11 +617,13 @@ static int check_short_doubles(const char *language) {
  *   The language that the program has now.
  * @param write_function write_number
  *   The function. Both write the same text for -1.5.
+ * @param const char *function
+ *   Its name.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_places_of(const char *language, write_function write_number) {
+static int check_places_of(const char *language, write_function write_number, const char *function) {
   // The text -1.5 needs 5 bytes with its closing NUL.
   static const struct place_case cases[] = {
     {"a place without a byte is refused and left alone", 0, 1, "########"},
@@ -618,10 +635,14 @@ static int check_places_of(const char *language, write_function write_number) {
     char text[] = "########";
     int status = write_number(-1.5, text, cases[i].size);
     int is_same = memcmp(text, cases[i].bytes, sizeof(text)) == 0;
-    failure_count += unit_test_report(language, status == cases[i].status && is_same != 0, cases[i].name);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "%s: %s", function, cases[i].name);
+    failure_count += unit_test_report(language, status == cases[i].status && is_same != 0, name);
   }
   int status = write_number(-1.5, NULL, ST_DOUBLE_TEXT_SIZE);
-  failure_count += unit_test_report(language, status == 1, "no place for the text is refused");
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "%s: no place for the text is refused", function);
+  failure_count += unit_test_report(language, status == 1, name);
   return failure_count;
 }
 
@@ -635,8 +656,8 @@ static int check_places_of(const char *language, write_function write_number) {
  *   The number of failed checks.
  */
 static int check_places(const char *language) {
-  int failure_count = check_places_of(language, st_write_double);
-  failure_count += check_places_of(language, st_write_short_double);
+  int failure_count = check_places_of(language, st_write_double, "st_write_double()");
+  failure_count += check_places_of(language, st_write_short_double, "st_write_short_double()");
   return failure_count;
 }
 
@@ -696,12 +717,11 @@ static int check_written_long_doubles(const char *language) {
   int failure_count = check_written_long_double(language, -1.5L, "-1.5000000000000");
   // The sign of "not a number" says nothing, and 0.0 / 0.0 has one on some machines.
   failure_count += check_written_long_double(language, -(long double)NAN, "nan");
-  if (is_under_valgrind()) {
+  if (!has_long_digits()) {
     printf("[Skipped] %s: st_ldtos() of infinity, for which Valgrind gives printf() a wrong number.\n", language);
-  } else {
-    failure_count += check_written_long_double(language, -(long double)INFINITY, "-inf");
+    return failure_count;
   }
-  return failure_count;
+  return failure_count + check_written_long_double(language, -(long double)INFINITY, "-inf");
 }
 
 /**
@@ -942,7 +962,8 @@ static int (*const checks[])(const char *language) = {
   check_refused_doubles,
   check_parsed_long_doubles,
   check_refused_long_doubles,
-  check_large_long_doubles,
+  check_largest_long_double,
+  check_too_large_long_doubles,
   check_errno,
   check_taken_double,
   check_long_text,
