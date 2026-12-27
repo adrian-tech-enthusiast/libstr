@@ -15,7 +15,6 @@
 #include "../include/strutils.h"
 #include "allocation_unit_tests.h"
 #include "planned_print.h"
-#include "test_memory.h"
 
 /**
  * Room for the name of a check: its text and some numbers.
@@ -37,9 +36,9 @@ struct allocating_job {
    * Does the job, and frees everything it made. ALLOCATOR_JOB_FAILED says that the library
    * reported the failure as its header says. It takes no context.
    *
-   * @var allocator_job run.
+   * @var allocator_job_function run.
    */
-  allocator_job run;
+  allocator_job_function run;
 
   /**
    * How often the job asks for memory.
@@ -226,7 +225,7 @@ static enum allocator_job_result write_short_double(void *context) {
  *   The number of failed checks.
  */
 static int check_whole_job(const struct allocating_job *job) {
-  const struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   size_t earlier_call_count = allocator_counter_calls(counter);
   enum allocator_job_result result = job->run(NULL);
   size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
@@ -245,7 +244,7 @@ static int check_whole_job(const struct allocating_job *job) {
  *   The number of failed checks.
  */
 static int check_each_failure(const struct allocating_job *job) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, NULL, job->call_count + 1);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "it reports each request that fails alone (%zu wrong, the first is %zu)", report.wrong_count, report.first_wrong);
@@ -264,7 +263,7 @@ static int check_each_failure(const struct allocating_job *job) {
  *   The number of failed checks.
  */
 static int check_no_memory_from(const struct allocating_job *job, size_t request) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   allocator_counter_fail_from(counter, request);
   enum allocator_job_result result = job->run(NULL);
   allocator_counter_fail_none(counter);

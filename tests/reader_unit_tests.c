@@ -9,11 +9,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <allocator_counter.h>
 #include <prng.h>
 #include <test.h>
 #include "../include/strutils.h"
 #include "reader_unit_tests.h"
-#include "test_memory.h"
 
 /**
  * Room for the name of a check: a few words, and two texts of a test.
@@ -343,7 +343,7 @@ static int check_piece(const struct take_case *expected, const char *condition) 
  *   The number of failed checks.
  */
 static int check_missing_memory(const struct take_case *expected) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   allocator_counter_fail_once(counter, 1);
   int failure_count = 0;
   if (expected->call.taker == TAKE_TEXT) {
@@ -545,7 +545,7 @@ static int check_missing_arguments(void) {
  *   The number of failed checks.
  */
 static int check_missing_arguments_without_memory(void) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct st_reader reader;
   (void)st_reader_start(&reader, "1");
   allocator_counter_fail_once(counter, 1);
