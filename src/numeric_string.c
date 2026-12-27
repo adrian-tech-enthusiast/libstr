@@ -112,6 +112,10 @@ char *st_itos(int value) {
 
 /** {@inheritdoc} */
 char *st_ldtos(long double value) {
+  // printf() writes the sign of a "nan" too, which says nothing.
+  if (isnan(value)) {
+    return st_copy_string("nan");
+  }
   char number[WRITTEN_LONG_DOUBLE_SIZE];
   int length = snprintf(number, sizeof(number), "%.*Lf", NUMERIC_STRING_PRECISION, value);
   // printf() itself can need memory for a long number.

@@ -1,8 +1,13 @@
+/**
+ * @file numeric_string_unit_tests.h
+ * @brief The tests of whole numbers and long doubles as texts, and back.
+ */
+
 #ifndef NUMERIC_STRING_UNIT_TESTS_H
 #define NUMERIC_STRING_UNIT_TESTS_H
 
 /**
- * Runs all the unit tests for numeric string functions.
+ * Run all the unit tests for numeric string functions.
  *
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
@@ -34,15 +39,11 @@ int run_itos_unit_tests(void);
 int run_ldtos_unit_tests(void);
 
 /**
- * Run unit tests for the st_stold() function.
- *
- * This function tests the st_stold function with a set of predefined strings and their
- * corresponding long double values. It compares the output of st_stold with the expected
- * long double values and prints the results.
+ * Run the unit tests of st_parse_long_double() with the numbers that st_ldtos() writes.
  *
  * @return int
- *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
+ *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
  */
-int run_stold_unit_tests(void);
+int run_parse_long_double_unit_tests(void);
 
 #endif // NUMERIC_STRING_UNIT_TESTS_H

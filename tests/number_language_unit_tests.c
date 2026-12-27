@@ -1,3 +1,8 @@
+/**
+ * @file number_language_unit_tests.c
+ * @brief The tests of numbers in a text, in several languages.
+ */
+
 #include <errno.h>
 #include <float.h>
 #include <inttypes.h>
@@ -36,9 +41,9 @@
 #define LONG_TEXT_DIGIT_COUNT 100000
 
 /**
- * The room for the texts that a tokenizer collects.
+ * The room for a short text that a check writes.
  */
-#define TOKENIZER_SIZE 64
+#define TEXT_SIZE 64
 
 /**
  * The decimal sign of Pashto and Persian, a character with two bytes in UTF-8.
@@ -56,7 +61,7 @@
 typedef int (*write_function)(double value, char *text, size_t size);
 
 /**
- * Reads numbers with st_parse_double().
+ * Read numbers with st_parse_double().
  *
  * @param const char *language
  *   The language that the program has now.
@@ -67,12 +72,12 @@ typedef int (*write_function)(double value, char *text, size_t size);
 static int check_parse_double_numbers(const char *language) {
   const char *texts[] = {"1.5", "-.5", "1.e2", "15", "+0.25", "-12.5e-3", "1.7976931348623157e308", "4.9406564584124654e-324", "-0.0"};
   const double values[] = {1.5, -0.5, 100.0, 15.0, 0.25, -0.0125, DBL_MAX, DBL_TRUE_MIN, -0.0};
-  const size_t text_count = sizeof(texts) / sizeof(texts[0]);
+  size_t text_count = sizeof(texts) / sizeof(texts[0]);
   int failure_count = 0;
   for (size_t i = 0; i < text_count; i++) {
     double value = UNTOUCHED_DOUBLE;
-    const int status = st_parse_double(texts[i], &value);
-    const int is_same = unit_test_is_same_number(value, values[i]);
+    int status = st_parse_double(texts[i], &value);
+    int is_same = unit_test_is_same_number(value, values[i]);
     printf("  st_parse_double(\"%s\"): %d\n", texts[i], status);
     failure_count += unit_test_report(language, status == 0 && is_same == 1, "a number with a point is read");
   }
@@ -80,7 +85,7 @@ static int check_parse_double_numbers(const char *language) {
 }
 
 /**
- * Gives st_parse_double() texts that are no number in any language.
+ * Give st_parse_double() texts that are no number in any language.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -90,12 +95,12 @@ static int check_parse_double_numbers(const char *language) {
  */
 static int check_parse_double_refusals(const char *language) {
   const char *texts[] = {"", "1,5", ",5", "1.234,5", "1,234.5", "1.2.3", "1.5x", "1.5 ", ".", "1.5e999", "1" ARABIC_DECIMAL_SIGN "5"};
-  const size_t text_count = sizeof(texts) / sizeof(texts[0]);
+  size_t text_count = sizeof(texts) / sizeof(texts[0]);
   int failure_count = 0;
   for (size_t i = 0; i < text_count; i++) {
     double value = UNTOUCHED_DOUBLE;
-    const int status = st_parse_double(texts[i], &value);
-    const int is_untouched = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
+    int status = st_parse_double(texts[i], &value);
+    int is_untouched = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
     printf("  st_parse_double(\"%s\"): %d\n", texts[i], status);
     failure_count += unit_test_report(language, status == 1 && is_untouched == 1, "a text that isn't one number is refused");
   }
@@ -103,7 +108,7 @@ static int check_parse_double_refusals(const char *language) {
 }
 
 /**
- * Reads numbers with st_stold().
+ * Read numbers with st_parse_long_double().
  *
  * @param const char *language
  *   The language that the program has now.
@@ -111,24 +116,87 @@ static int check_parse_double_refusals(const char *language) {
  * @return int
  *   The number of failures.
  */
-static int check_stold_numbers(const char *language) {
-  const char *texts[] = {"1.5", "-.5", "1.e2", " 15", "0x1.8p1", "118.0472176809648", "0x1.8p+3320"};
+static int check_parse_long_double_numbers(const char *language) {
+  const char *texts[] = {"1.5", "-.5", "1.e2", "15", "118.0472176809648", "1e-9999", "1.18973149535723176502e+4932"};
   // The last number is one that only a type wider than double holds.
-  const long double values[] = {1.5L, -0.5L, 100.0L, 15.0L, 3.0L, 118.0472176809648L, 0x1.8p+3320L};
-  const size_t text_count = sizeof(texts) / sizeof(texts[0]);
+  const long double values[] = {1.5L, -0.5L, 100.0L, 15.0L, 118.0472176809648L, 0.0L, LDBL_MAX};
+  size_t text_count = sizeof(texts) / sizeof(texts[0]);
+  // Valgrind computes a long double as a double. Its job sets UNDER_VALGRIND.
+  if (getenv("UNDER_VALGRIND") != NULL) {
+    printf("  st_parse_long_double() of the largest number: skipped under Valgrind, which has no number of this size\n");
+    text_count--;
+  }
   int failure_count = 0;
   for (size_t i = 0; i < text_count; i++) {
+    long double value = UNTOUCHED_DOUBLE;
+    int status = st_parse_long_double(texts[i], &value);
+    printf("  st_parse_long_double(\"%s\"): %d, %.20Lg\n", texts[i], status, value);
+    failure_count += unit_test_report(language, status == 0 && value == values[i], "a number with a point is read as a long double");
+  }
+  return failure_count;
+}
+
+/**
+ * Give st_parse_long_double() texts that are no number in any language, and one that is
+ * too large.
+ *
+ * @param const char *language
+ *   The language that the program has now.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_parse_long_double_refusals(const char *language) {
+  const char *texts[] = {NULL, "", " ", "invalid", " 15", "0x1.8p1", "inf", "nan", "1,5", ",5", "1.234,5", "1,234.5", "1.2.3", "1.5x", "1.5 ", "1" ARABIC_DECIMAL_SIGN "5", "1.5e99999", "-1.5e99999"};
+  size_t text_count = sizeof(texts) / sizeof(texts[0]);
+  // The last two are too large. Under Valgrind, isfinite() can't tell that: it computes a
+  // long double as a double.
+  if (getenv("UNDER_VALGRIND") != NULL) {
+    printf("  st_parse_long_double() of too large numbers: skipped under Valgrind\n");
+    text_count -= 2;
+  }
+  int failure_count = 0;
+  for (size_t i = 0; i < text_count; i++) {
+    long double value = UNTOUCHED_DOUBLE;
+    int status = st_parse_long_double(texts[i], &value);
+    printf("  st_parse_long_double(\"%s\"): %d\n", (texts[i] != NULL) ? texts[i] : "(no text)", status);
+    failure_count += unit_test_report(language, status == 1 && value == UNTOUCHED_DOUBLE, "a text that isn't one long double is refused");
+  }
+  int status = st_parse_long_double("1.5", NULL);
+  failure_count += unit_test_report(language, status == 1, "no place for the long double is refused");
+  return failure_count;
+}
+
+/**
+ * Check that both functions leave errno as it was, whatever the text is.
+ *
+ * @param const char *language
+ *   The language that the program has now.
+ *
+ * @return int
+ *   The number of failures.
+ */
+static int check_errno(const char *language) {
+  const char *texts[] = {"1.5", "4.9406564584124654e-324", "1e-99999", "1e99999", "1.2.3", "x"};
+  size_t text_count = sizeof(texts) / sizeof(texts[0]);
+  int failure_count = 0;
+  for (size_t i = 0; i < text_count; i++) {
+    double value = 0.0;
     errno = EDOM;
-    const long double value = st_stold(texts[i]);
-    const int error = errno;
-    printf("  st_stold(\"%s\"): %.20Lg, errno %d\n", texts[i], value, error);
-    failure_count += unit_test_report(language, value == values[i] && error == 0, "a number with a point is read as a long double");
+    (void)st_parse_double(texts[i], &value);
+    int error = errno;
+    long double long_value = 0.0L;
+    errno = EDOM;
+    (void)st_parse_long_double(texts[i], &long_value);
+    int long_error = errno;
+    printf("  \"%s\": errno %d and %d\n", texts[i], error, long_error);
+    failure_count += unit_test_report(language, error == EDOM && long_error == EDOM, "reading a number leaves errno as it was");
   }
   return failure_count;
 }
 
 /**
- * Gives st_stold() texts that are no number in any language.
+ * Take a number out of a longer text with st_reader_take_double().
  *
  * @param const char *language
  *   The language that the program has now.
@@ -136,46 +204,18 @@ static int check_stold_numbers(const char *language) {
  * @return int
  *   The number of failures.
  */
-static int check_stold_refusals(const char *language) {
-  const char *texts[] = {"", " ", "invalid", "1,5", ",5", "1.234,5", "1,234.5", "1.2.3", "1.5x", "1.5 ", "1" ARABIC_DECIMAL_SIGN "5", "1.5e99999", "1.5e99999,", "1.5e99999x"};
-  const int errors[] = {EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, EINVAL, ERANGE, EINVAL, EINVAL};
-  const size_t text_count = sizeof(texts) / sizeof(texts[0]);
-  int failure_count = 0;
-  for (size_t i = 0; i < text_count; i++) {
-    errno = 0;
-    const long double value = st_stold(texts[i]);
-    const int error = errno;
-    printf("  st_stold(\"%s\"): %.20Lg, errno %d\n", texts[i], value, error);
-    failure_count += unit_test_report(language, value == 0.0L && error == errors[i], "a text that isn't one number is refused with its reason");
-  }
-  return failure_count;
+static int check_take_double(const char *language) {
+  struct st_reader reader;
+  (void)st_reader_start(&reader, "2.25,7");
+  double value = UNTOUCHED_DOUBLE;
+  int status = st_reader_take_double(&reader, &value);
+  char next = st_reader_character(&reader);
+  int is_right = unit_test_is_same_number(value, 2.25);
+  return unit_test_report(language, status == 0 && is_right == 1 && next == ',', "st_reader_take_double() takes the number up to the comma");
 }
 
 /**
- * Takes a number out of a longer text with st_extract_double().
- *
- * @param const char *language
- *   The language that the program has now.
- *
- * @return int
- *   The number of failures.
- */
-static int check_extract_double(const char *language) {
-  char text[] = "2.25,7";
-  struct string_tokenizer *tokenizer = st_create(text);
-  if (tokenizer == NULL) {
-    return unit_test_report(language, 0, "a tokenizer is created");
-  }
-  double *value = st_extract_double(tokenizer);
-  const int is_right = (value != NULL && unit_test_is_same_number(*value, 2.25) == 1);
-  const int failure_count = unit_test_report(language, is_right, "st_extract_double() takes the number up to the comma");
-  allocator_free(value);
-  allocator_free(tokenizer);
-  return failure_count;
-}
-
-/**
- * Reads a number with more digits than any buffer on the stack holds.
+ * Read a number with more digits than any buffer on the stack holds.
  *
  * The number is 1.000...01. The last digit is far too small to change the
  * nearest double, which is 1.
@@ -197,15 +237,18 @@ static int check_long_text(const char *language) {
   text[LONG_TEXT_DIGIT_COUNT - 1] = '1';
   text[LONG_TEXT_DIGIT_COUNT] = '\0';
   double value = UNTOUCHED_DOUBLE;
-  const int status = st_parse_double(text, &value);
-  const long double long_value = st_stold(text);
+  int status = st_parse_double(text, &value);
+  long double long_value = 0.0L;
+  int long_status = st_parse_long_double(text, &long_value);
   allocator_free(text);
-  const int is_one = unit_test_is_same_number(value, 1.0);
-  return unit_test_report(language, status == 0 && is_one == 1 && long_value == 1.0L, "a number with 100,000 characters is read");
+  int is_one = unit_test_is_same_number(value, 1.0);
+  int failure_count = unit_test_report(language, status == 0 && is_one == 1, "a number with 100,000 characters is read");
+  failure_count += unit_test_report(language, long_status == 0 && long_value == 1.0L, "a long double with 100,000 characters is read");
+  return failure_count;
 }
 
 /**
- * Writes numbers with st_write_double().
+ * Write numbers with st_write_double().
  *
  * @param const char *language
  *   The language that the program has now.
@@ -217,12 +260,12 @@ static int check_write_double(const char *language) {
   // The sign of "not a number" says nothing, and 0.0 / 0.0 has one on some machines.
   const double values[] = {1.5, -0.1, 100.0, -0.0, 1e22, 1.5e300, -DBL_MAX, -DBL_TRUE_MIN, INFINITY, -INFINITY, NAN, copysign(NAN, -1.0)};
   const char *texts[] = {"1.5", "-0.10000000000000001", "100", "-0", "1e+22", "1.5000000000000001e+300", "-1.7976931348623157e+308", "-4.9406564584124654e-324", "inf", "-inf", "nan", "nan"};
-  const size_t value_count = sizeof(values) / sizeof(values[0]);
+  size_t value_count = sizeof(values) / sizeof(values[0]);
   int failure_count = 0;
   for (size_t i = 0; i < value_count; i++) {
     char text[ST_DOUBLE_TEXT_SIZE] = "";
-    const int status = st_write_double(values[i], text, sizeof(text));
-    const int is_same = (strcmp(text, texts[i]) == 0);
+    int status = st_write_double(values[i], text, sizeof(text));
+    int is_same = (strcmp(text, texts[i]) == 0);
     printf("  st_write_double(%s): %d, \"%s\"\n", texts[i], status, text);
     failure_count += unit_test_report(language, status == 0 && is_same == 1, "a number is written with a point");
   }
@@ -230,7 +273,7 @@ static int check_write_double(const char *language) {
 }
 
 /**
- * Writes numbers with st_write_short_double().
+ * Write numbers with st_write_short_double().
  *
  * @param const char *language
  *   The language that the program has now.
@@ -245,14 +288,14 @@ static int check_write_short_double(const char *language) {
   // digit shorter, but printf() gives only the nearest text of each length.
   const double values[] = {0.1, -1.5, 100.5, 0.00001, 1.0 / 3.0, 0.1 + 0.2, 1.5e300, DBL_MAX, DBL_MIN, -DBL_TRUE_MIN, 0.0, -0.0, 7.0, 20000.0, -123456789.0, LARGEST_FULL_NUMBER, -LARGEST_FULL_NUMBER, LARGEST_FULL_NUMBER + 2.0, 1e16, -1e22, INFINITY, -INFINITY, NAN, copysign(NAN, -1.0), 0x1p-44};
   const char *texts[] = {"0.1", "-1.5", "100.5", "1e-05", "0.3333333333333333", "0.30000000000000004", "1.5e+300", "1.7976931348623157e+308", "2.2250738585072014e-308", "-5e-324", "0", "-0", "7", "20000", "-123456789", "9007199254740992", "-9007199254740992", "9007199254740994", "1e+16", "-1e+22", "inf", "-inf", "nan", "nan", "5.6843418860808015e-14"};
-  const size_t value_count = sizeof(values) / sizeof(values[0]);
+  size_t value_count = sizeof(values) / sizeof(values[0]);
   int failure_count = 0;
   for (size_t i = 0; i < value_count; i++) {
     char text[ST_DOUBLE_TEXT_SIZE] = "";
     errno = EDOM;
-    const int status = st_write_short_double(values[i], text, sizeof(text));
-    const int error = errno;
-    const int is_same = (strcmp(text, texts[i]) == 0);
+    int status = st_write_short_double(values[i], text, sizeof(text));
+    int error = errno;
+    int is_same = (strcmp(text, texts[i]) == 0);
     printf("  st_write_short_double(%s): %d, \"%s\", errno %d\n", texts[i], status, text, error);
     failure_count += unit_test_report(language, status == 0 && is_same == 1, "a number is written short");
     failure_count += unit_test_report(language, error == EDOM, "errno stays as it was");
@@ -261,7 +304,7 @@ static int check_write_short_double(const char *language) {
 }
 
 /**
- * Gives a function that writes a double a place that is just large enough, one that
+ * Give a function that writes a double a place that is just large enough, one that
  * is a byte too small, and none.
  *
  * @param const char *language
@@ -291,7 +334,7 @@ static int check_write_size(const char *language, write_function write_number) {
 }
 
 /**
- * Checks the size of the place for both functions that write a double.
+ * Check the size of the place for both functions that write a double.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -306,7 +349,7 @@ static int check_write_sizes(const char *language) {
 }
 
 /**
- * Appends a number to a tokenizer.
+ * Append a number to a buffer.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -315,21 +358,18 @@ static int check_write_sizes(const char *language) {
  *   The number of failures.
  */
 static int check_append_double(const char *language) {
-  struct string_tokenizer *tokenizer = st_create_empty(TOKENIZER_SIZE);
-  if (tokenizer == NULL) {
-    return unit_test_report(language, 0, "an empty tokenizer is created");
-  }
-  const double value = -2.25;
-  const int status = st_append_double(tokenizer, &value);
-  const int is_same = (strcmp(tokenizer->string, "-2.25") == 0);
-  const int failure_count = unit_test_report(language, status == 0 && is_same == 1, "st_append_double() writes a point");
-  allocator_free(tokenizer->string);
-  allocator_free(tokenizer);
+  struct st_buffer *buffer = st_buffer_create(0);
+  (void)st_buffer_append_double(buffer, -2.25);
+  char *text = st_buffer_take_text(buffer);
+  st_buffer_destroy(buffer);
+  printf("  The next check is about st_buffer_append_double() in %s.\n", language);
+  int failure_count = unit_test_text("st_buffer_append_double() writes a point", text, "-2.25");
+  allocator_free(text);
   return failure_count;
 }
 
 /**
- * Writes long doubles with st_ldtos().
+ * Write long doubles with st_ldtos().
  *
  * @param const char *language
  *   The language that the program has now.
@@ -353,9 +393,15 @@ static int check_ldtos(const char *language) {
     failure_count += unit_test_report(language, is_same, "st_ldtos() writes infinity");
     allocator_free(text);
   }
+  // The sign of "not a number" says nothing, and 0.0 / 0.0 has one on some machines.
+  long double negative_nan = copysignl((long double)NAN, -1.0L);
+  text = st_ldtos(negative_nan);
+  is_same = (text != NULL && strcmp(text, "nan") == 0);
+  failure_count += unit_test_report(language, is_same, "st_ldtos() writes no sign before nan");
+  allocator_free(text);
   // The longest text: the sign, 4933 digits, the point and 13 decimals.
   text = st_ldtos(-LDBL_MAX);
-  const size_t length = (text != NULL) ? strlen(text) : 0;
+  size_t length = (text != NULL) ? strlen(text) : 0;
   is_same = (length == 4948 && strcmp(&text[4934], ".0000000000000") == 0);
   failure_count += unit_test_report(language, is_same, "st_ldtos() writes the largest number to its end");
   allocator_free(text);
@@ -363,7 +409,7 @@ static int check_ldtos(const char *language) {
 }
 
 /**
- * Writes random values and reads them back: the same bits must return.
+ * Write random values and reads them back: the same bits must return.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -372,30 +418,34 @@ static int check_ldtos(const char *language) {
  *   The number of failures.
  */
 static int check_random_values(const char *language) {
-  struct prng prng;
-  prng_seed(&prng, RANDOM_SEED);
+  struct prng *prng = prng_create(RANDOM_SEED);
+  if (prng == NULL) {
+    return unit_test_report(language, 0, "there is a generator of random numbers");
+  }
+  int wrong_count = 0;
   for (size_t i = 0; i < RANDOM_VALUE_COUNT; i++) {
-    const uint64_t bits = prng_next(&prng);
+    uint64_t bits = prng_next(prng);
     double value = 0.0;
     memcpy(&value, &bits, sizeof(value));
     // One in 2048 has the bits of infinity or of "not a number".
-    if (isfinite(value) == 0) {
+    if (!isfinite(value)) {
       continue;
     }
     char text[ST_DOUBLE_TEXT_SIZE] = "";
     double value_back = UNTOUCHED_DOUBLE;
-    const int write_status = st_write_double(value, text, sizeof(text));
-    const int read_status = st_parse_double(text, &value_back);
-    if (write_status != 0 || read_status != 0 || unit_test_is_same_number(value, value_back) == 0) {
+    int write_status = st_write_double(value, text, sizeof(text));
+    int read_status = st_parse_double(text, &value_back);
+    if (write_status != 0 || read_status != 0 || !unit_test_is_same_number(value, value_back)) {
       printf("  value %zu with the bits %016llx became \"%s\"\n", i, (unsigned long long)bits, text);
-      return unit_test_report(language, 0, "random values come back bit for bit");
+      wrong_count++;
     }
   }
-  return unit_test_report(language, 1, "random values come back bit for bit");
+  prng_destroy(prng);
+  return unit_test_report(language, wrong_count == 0, "random values come back bit for bit");
 }
 
 /**
- * Counts the significant digits of a number's text.
+ * Count the significant digits of a number's text.
  *
  * @param const char *text
  *   The text, such as "-0.025" with 2 of them, or "1.5e+300" with 2.
@@ -404,7 +454,7 @@ static int check_random_values(const char *language) {
  *   The digits before the exponent, without the zeros at the start.
  */
 static int count_significant_digits(const char *text) {
-  const size_t start = strspn(text, "-0.");
+  size_t start = strspn(text, "-0.");
   int digit_count = 0;
   for (size_t i = start; text[i] != '\0' && text[i] != 'e'; i++) {
     if (text[i] != '.') {
@@ -415,27 +465,27 @@ static int count_significant_digits(const char *text) {
 }
 
 /**
- * Checks that a number reads back from its short text, and that the text which
+ * Check that a number reads back from its short text, and that the text which
  * printf() writes with one digit less is another number.
  *
- * @param const double value
+ * @param double value
  *   The number.
  *
  * @return int
  *   The number of failures: 0 or 1.
  */
-static int check_fewest_digits(const double value) {
+static int check_fewest_digits(double value) {
   char text[ST_DOUBLE_TEXT_SIZE] = "";
   double value_back = UNTOUCHED_DOUBLE;
-  const int write_status = st_write_short_double(value, text, sizeof(text));
-  const int read_status = st_parse_double(text, &value_back);
-  int is_right = (write_status == 0 && read_status == 0 && unit_test_is_same_number(value, value_back) == 1);
-  const int digit_count = count_significant_digits(text);
+  int write_status = st_write_short_double(value, text, sizeof(text));
+  int read_status = st_parse_double(text, &value_back);
+  int is_right = (write_status == 0 && read_status == 0 && unit_test_is_same_number(value, value_back));
+  int digit_count = count_significant_digits(text);
   if (digit_count > 1 && digit_count <= DBL_DECIMAL_DIG) {
     // Both functions have the language's own decimal sign here.
-    char shorter_text[TOKENIZER_SIZE];
+    char shorter_text[TEXT_SIZE];
     (void)snprintf(shorter_text, sizeof(shorter_text), "%.*g", digit_count - 1, value);
-    const double shorter_value = strtod(shorter_text, NULL);
+    double shorter_value = strtod(shorter_text, NULL);
     is_right = (is_right == 1 && shorter_value != value);
   }
   if (is_right == 0) {
@@ -445,20 +495,20 @@ static int check_fewest_digits(const double value) {
 }
 
 /**
- * Checks that a whole number up to 2^53 stands in full, as printf() writes an
+ * Check that a whole number up to 2^53 stands in full, as printf() writes an
  * integer.
  *
- * @param const int64_t whole
+ * @param int64_t whole
  *   The number.
  *
  * @return int
  *   The number of failures: 0 or 1.
  */
-static int check_full_number(const int64_t whole) {
+static int check_full_number(int64_t whole) {
   char text[ST_DOUBLE_TEXT_SIZE] = "";
-  char full_text[TOKENIZER_SIZE];
+  char full_text[TEXT_SIZE];
   (void)snprintf(full_text, sizeof(full_text), "%" PRId64, whole);
-  const int status = st_write_short_double((double)whole, text, sizeof(text));
+  int status = st_write_short_double((double)whole, text, sizeof(text));
   if (status == 0 && strcmp(text, full_text) == 0) {
     return 0;
   }
@@ -467,7 +517,7 @@ static int check_full_number(const int64_t whole) {
 }
 
 /**
- * Writes random values with st_write_short_double(): of every size, with three
+ * Write random values with st_write_short_double(): of every size, with three
  * decimals, and whole ones.
  *
  * @param const char *language
@@ -477,33 +527,36 @@ static int check_full_number(const int64_t whole) {
  *   The number of failures.
  */
 static int check_random_short_values(const char *language) {
-  struct prng prng;
-  prng_seed(&prng, RANDOM_SEED);
+  struct prng *prng = prng_create(RANDOM_SEED);
+  if (prng == NULL) {
+    return unit_test_report(language, 0, "there is a generator of random numbers");
+  }
   int wrong_count = 0;
   for (size_t i = 0; i < RANDOM_VALUE_COUNT; i++) {
-    const uint64_t bits = prng_next(&prng);
+    uint64_t bits = prng_next(prng);
     double value = 0.0;
     memcpy(&value, &bits, sizeof(value));
     // A few of these are whole numbers up to 2^53.
     if (fabs(value) <= LARGEST_FULL_NUMBER && (double)(int64_t)value == value) {
       wrong_count += check_full_number((int64_t)value);
-    } else if (isfinite(value) != 0) {
+    } else if (isfinite(value)) {
       wrong_count += check_fewest_digits(value);
     } else {
       // Infinity and "not a number" have no digits.
     }
     // Up to 8 digits. The last of the three decimals is never 0.
-    const uint64_t thousandths = 10 * (bits % 10000000) + 1 + bits % 9;
+    uint64_t thousandths = 10 * (bits % 10000000) + 1 + bits % 9;
     wrong_count += check_fewest_digits((double)thousandths / 1000.0);
     // From 1 to 53 of the bits, so up to 16 digits.
-    const uint64_t whole = bits >> (11 + bits % 53);
+    uint64_t whole = bits >> (11 + bits % 53);
     wrong_count += check_full_number((int64_t)whole);
   }
+  prng_destroy(prng);
   return unit_test_report(language, wrong_count == 0, "random values are written short, and whole ones stand in full");
 }
 
 /**
- * Runs every check in the language that the program has now.
+ * Run every check in the language that the program has now.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -515,9 +568,10 @@ static int check_language(const char *language) {
   int (*checks[])(const char *language) = {
     check_parse_double_numbers,
     check_parse_double_refusals,
-    check_stold_numbers,
-    check_stold_refusals,
-    check_extract_double,
+    check_parse_long_double_numbers,
+    check_parse_long_double_refusals,
+    check_errno,
+    check_take_double,
     check_long_text,
     check_write_double,
     check_write_short_double,
@@ -527,7 +581,7 @@ static int check_language(const char *language) {
     check_random_values,
     check_random_short_values
   };
-  const size_t check_count = sizeof(checks) / sizeof(checks[0]);
+  size_t check_count = sizeof(checks) / sizeof(checks[0]);
   int failure_count = 0;
   for (size_t i = 0; i < check_count; i++) {
     failure_count += checks[i](language);
@@ -541,7 +595,7 @@ int run_number_language_unit_tests(void) {
   const char *languages[] = {"C", "es_ES.utf8", "de_DE.utf8", "ps_AF.utf8"};
   // How printf() writes 0.5 in each language.
   const char *halves[] = {"0.5", "0,5", "0,5", "0" ARABIC_DECIMAL_SIGN "5"};
-  const size_t language_count = sizeof(languages) / sizeof(languages[0]);
+  size_t language_count = sizeof(languages) / sizeof(languages[0]);
   int failure_count = 0;
   for (size_t i = 0; i < language_count; i++) {
     if (setlocale(LC_ALL, languages[i]) == NULL) {
@@ -549,9 +603,9 @@ int run_number_language_unit_tests(void) {
       continue;
     }
     // With another sign than the expected one, a language would prove nothing.
-    char sample[TOKENIZER_SIZE];
+    char sample[TEXT_SIZE];
     (void)snprintf(sample, sizeof(sample), "%.1f", 0.5);
-    const int is_expected = (strcmp(sample, halves[i]) == 0);
+    int is_expected = (strcmp(sample, halves[i]) == 0);
     failure_count += unit_test_report(languages[i], is_expected, "the language has the decimal sign that this test needs");
     failure_count += check_language(languages[i]);
   }

@@ -1,20 +1,21 @@
+/**
+ * @file allocation_unit_tests.h
+ * @brief The tests of missing memory: each allocation of each job fails once.
+ */
+
 #ifndef ALLOCATION_UNIT_TESTS_H
 #define ALLOCATION_UNIT_TESTS_H
 
-#include <allocator_counter.h>
-
 /**
- * Runs each function that allocates, and lets each of its allocations fail.
+ * Run each function that allocates for a copy or a number, and lets each of its
+ * allocations fail.
  *
- * A function must report every failure, leave the caller's tokenizer as it was,
- * and leave no block. It must also ask for memory exactly as often as expected.
- *
- * @param struct allocator_counter *counter
- *   The counter that the program has set as its allocator.
+ * A function must report every failure, and leave no block. It must also ask for memory
+ * exactly as often as expected.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
  */
-int run_allocation_unit_tests(struct allocator_counter *counter);
+int run_allocation_unit_tests(void);
 
 #endif // ALLOCATION_UNIT_TESTS_H

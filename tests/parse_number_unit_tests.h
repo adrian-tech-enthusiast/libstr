@@ -1,8 +1,13 @@
+/**
+ * @file parse_number_unit_tests.h
+ * @brief The tests of st_parse_size() and st_parse_double().
+ */
+
 #ifndef PARSE_NUMBER_UNIT_TESTS_H
 #define PARSE_NUMBER_UNIT_TESTS_H
 
 /**
- * Runs the unit tests for st_parse_size() and st_parse_double().
+ * Run the unit tests for st_parse_size() and st_parse_double().
  *
  * The tests check the limits of both functions, a wrong character at each place,
  * and that a refused text leaves the caller's value alone. Random texts compare

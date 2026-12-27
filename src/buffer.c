@@ -1,0 +1,200 @@
+/**
+ * @file buffer.c
+ * @brief Build a text that grows at its end.
+ */
+
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <allocator.h>
+#include "../include/strutils.h"
+
+/**
+ * A text that grows, and the room that it has.
+ */
+struct st_buffer {
+
+  /**
+   * The text with its closing NUL. NULL while there is no block.
+   *
+   * @var char *text.
+   */
+  char *text;
+
+  /**
+   * The length of the text, without its closing NUL.
+   *
+   * @var size_t length.
+   */
+  size_t length;
+
+  /**
+   * The size of the block: the text, its closing NUL, and the room behind them.
+   *
+   * @var size_t size.
+   */
+  size_t size;
+
+  /**
+   * 1 when a piece was refused, and the text has a hole. Otherwise 0.
+   *
+   * @var int is_refused.
+   */
+  int is_refused;
+};
+
+/**
+ * Give the text a larger block.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer. It changes on success only.
+ * @param size_t added_length
+ *   The number of characters that must fit behind the text.
+ *
+ * @return int
+ *   0 on success. 1 when the text would be too long for a block, or the memory is
+ *   missing.
+ */
+static int grow(struct st_buffer *buffer, size_t added_length) {
+  // The new length and its closing NUL must fit a size_t.
+  if (added_length >= SIZE_MAX - buffer->length) {
+    return 1;
+  }
+  size_t size = buffer->length + added_length + 1;
+  // Twice the room, so that many small pieces cost few new blocks. It can't wrap
+  // around, because a block of the old size exists.
+  size_t doubled_size = buffer->size * 2;
+  if (size < doubled_size) {
+    size = doubled_size;
+  }
+  char *text = allocator_resize(buffer->text, size, sizeof(char));
+  if (text == NULL) {
+    return 1;
+  }
+  buffer->text = text;
+  buffer->size = size;
+  return 0;
+}
+
+/**
+ * Make room for one piece. When there is none, this piece and every later one are
+ * refused.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer.
+ * @param size_t length
+ *   The number of characters of the piece.
+ *
+ * @return int
+ *   0 when there is room for it and for the closing NUL, otherwise 1.
+ */
+static int make_room(struct st_buffer *buffer, size_t length) {
+  if (buffer->is_refused != 0) {
+    return 1;
+  }
+  if (length < buffer->size - buffer->length) {
+    return 0;
+  }
+  buffer->is_refused = grow(buffer, length);
+  return buffer->is_refused;
+}
+
+/**
+ * Write characters behind the text, where there is room for them.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer.
+ * @param const char *characters
+ *   The characters.
+ * @param size_t length
+ *   The number of characters.
+ */
+static void write_characters(struct st_buffer *buffer, const char *characters, size_t length) {
+  memcpy(&buffer->text[buffer->length], characters, length);
+  buffer->length += length;
+  buffer->text[buffer->length] = '\0';
+}
+
+/**
+ * Append a text with the same mark before it and behind it.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer, or NULL.
+ * @param const char *text
+ *   The text, or NULL.
+ * @param const char *mark
+ *   The mark. It can be an empty text.
+ *
+ * @return int
+ *   0 on success. 1 when the piece is refused, and nothing of it is written.
+ */
+static int append_between(struct st_buffer *buffer, const char *text, const char *mark) {
+  if (buffer == NULL) {
+    return 1;
+  }
+  if (text == NULL) {
+    buffer->is_refused = 1;
+    return 1;
+  }
+  size_t mark_length = strlen(mark);
+  size_t length = strlen(text);
+  if (make_room(buffer, length + 2 * mark_length) != 0) {
+    return 1;
+  }
+  write_characters(buffer, mark, mark_length);
+  write_characters(buffer, text, length);
+  write_characters(buffer, mark, mark_length);
+  return 0;
+}
+
+/** {@inheritdoc} */
+struct st_buffer *st_buffer_create(size_t capacity) {
+  struct st_buffer *buffer = allocator_allocate_zeroed(1, sizeof(*buffer));
+  if (buffer == NULL) {
+    return NULL;
+  }
+  if (make_room(buffer, capacity) != 0) {
+    st_buffer_destroy(buffer);
+    return NULL;
+  }
+  return buffer;
+}
+
+/** {@inheritdoc} */
+void st_buffer_destroy(struct st_buffer *buffer) {
+  if (buffer == NULL) {
+    return;
+  }
+  allocator_free(buffer->text);
+  allocator_free(buffer);
+}
+
+/** {@inheritdoc} */
+int st_buffer_append(struct st_buffer *buffer, const char *text) {
+  return append_between(buffer, text, "");
+}
+
+/** {@inheritdoc} */
+int st_buffer_append_quoted(struct st_buffer *buffer, const char *text) {
+  return append_between(buffer, text, "\"");
+}
+
+/** {@inheritdoc} */
+int st_buffer_append_double(struct st_buffer *buffer, double value) {
+  // The size is enough for every double, so the text always fits.
+  char text[ST_DOUBLE_TEXT_SIZE];
+  (void)st_write_double(value, text, sizeof(text));
+  return st_buffer_append(buffer, text);
+}
+
+/** {@inheritdoc} */
+char *st_buffer_take_text(struct st_buffer *buffer) {
+  // It refuses what this function has to refuse, and sees to it that there is a text
+  // when nothing was appended.
+  if (st_buffer_append(buffer, "") != 0) {
+    return NULL;
+  }
+  char *text = buffer->text;
+  *buffer = (struct st_buffer){.text = NULL};
+  return text;
+}

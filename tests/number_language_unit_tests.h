@@ -1,8 +1,13 @@
+/**
+ * @file number_language_unit_tests.h
+ * @brief The tests of numbers in a text, in several languages.
+ */
+
 #ifndef NUMBER_LANGUAGE_UNIT_TESTS_H
 #define NUMBER_LANGUAGE_UNIT_TESTS_H
 
 /**
- * Runs the unit tests for numbers in a text in several languages.
+ * Run the unit tests for numbers in a text in several languages.
  *
  * The program is set to one language after the other, some of them with a comma
  * as the decimal sign. In each one the functions must read the same number from
