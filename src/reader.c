@@ -144,17 +144,19 @@ char *st_reader_take_between(struct st_reader *reader, char first_mark, char las
 }
 
 /** {@inheritdoc} */
-int st_reader_take_double(struct st_reader *reader, double *value_out) {
+enum st_number_status st_reader_take_double(struct st_reader *reader, double *value_out) {
   if (reader == NULL) {
-    return 1;
+    return ST_NUMBER_WRONG;
   }
   const char *rest = find_rest(reader);
   size_t length = strspn(rest, NUMBER_CHARACTERS);
   char *number = st_copy_characters(rest, length);
-  // It refuses a missing copy, and a missing place for the number.
-  int status = st_parse_double(number, value_out);
+  if (number == NULL) {
+    return ST_NUMBER_NO_MEMORY;
+  }
+  enum st_number_status status = st_parse_double(number, value_out);
   allocator_free(number);
-  if (status == 0) {
+  if (status == ST_NUMBER_READ) {
     reader->rest = &rest[length];
   }
   return status;

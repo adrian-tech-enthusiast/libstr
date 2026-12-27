@@ -137,8 +137,29 @@ struct take_case {
 };
 
 /**
- * Every function, with what it takes and with each reason of a refusal but one: the
- * missing memory follows from the cases that take something.
+ * A text from which st_reader_take_double() takes no number, and why.
+ */
+struct refused_number {
+
+  /**
+   * The text.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * The reason.
+   *
+   * @var enum st_number_status reason.
+   */
+  enum st_number_status reason;
+};
+
+/**
+ * Every function, with what it takes and with each reason of a refusal but two: the
+ * missing memory follows from the cases that take something, and check_refused_numbers()
+ * has the numbers that are too large.
  */
 static const struct take_case take_cases[] = {
   {"a part between quotes", "\"key\":1", {TAKE_BETWEEN, '"', '"', 0, NULL}, "key", ":1"},
@@ -177,7 +198,6 @@ static const struct take_case take_cases[] = {
   {"a unit that starts like an exponent", "5em", {TAKE_DOUBLE, 0, 0, 0, NULL}, NULL, NULL},
   {"a number with two points", "1.2.3", {TAKE_DOUBLE, 0, 0, 0, NULL}, NULL, NULL},
   {"a sign alone", "-", {TAKE_DOUBLE, 0, 0, 0, NULL}, NULL, NULL},
-  {"a number that is too large", "1e999", {TAKE_DOUBLE, 0, 0, 0, NULL}, NULL, NULL},
   {"a number behind the end", "", {TAKE_DOUBLE, 0, 0, 0, NULL}, NULL, NULL}
 };
 
@@ -264,11 +284,13 @@ static int take(const struct take_call *call, struct st_reader *reader, char *pi
  *   The case.
  * @param const char *reason
  *   Why it is refused, for the name of the check.
+ * @param int expected_status
+ *   What the function has to give.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_refusal(const struct take_case *expected, const char *reason) {
+static int check_refusal(const struct take_case *expected, const char *reason, int expected_status) {
   struct st_reader reader;
   (void)st_reader_start(&reader, expected->text);
   char piece[TEXT_SIZE] = "";
@@ -276,7 +298,7 @@ static int check_refusal(const struct take_case *expected, const char *reason) {
   const char *rest = st_reader_rest(&reader);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%s is refused%s, and nothing is taken", expected->name, reason);
-  return unit_test_report("st_reader_take_...()", status == 1 && rest == expected->text && piece[0] == '\0', name);
+  return unit_test_report("st_reader_take_...()", status == expected_status && rest == expected->text && piece[0] == '\0', name);
 }
 
 /**
@@ -325,7 +347,8 @@ static int check_missing_memory(const struct take_case *expected) {
   if (expected->call.taker == TAKE_TEXT) {
     failure_count = check_piece(expected);
   } else {
-    failure_count = check_refusal(expected, " without memory");
+    int status = (expected->call.taker == TAKE_DOUBLE) ? (int)ST_NUMBER_NO_MEMORY : 1;
+    failure_count = check_refusal(expected, " without memory", status);
   }
   allocator_counter_fail_none(counter);
   return failure_count;
@@ -343,11 +366,55 @@ static int check_take_cases(void) {
   for (size_t i = 0; i < case_count; i++) {
     const struct take_case *expected = &take_cases[i];
     if (expected->piece == NULL) {
-      failure_count += check_refusal(expected, "");
+      failure_count += check_refusal(expected, "", 1);
     } else {
       failure_count += check_piece(expected);
       failure_count += check_missing_memory(expected);
     }
+  }
+  return failure_count;
+}
+
+/**
+ * Check that st_reader_take_double() says why it takes no number, and stays where it is.
+ *
+ * @param const struct refused_number *expected
+ *   The text and the reason.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_refused_number(const struct refused_number *expected) {
+  struct st_reader reader;
+  (void)st_reader_start(&reader, expected->text);
+  double number = UNTOUCHED;
+  enum st_number_status status = st_reader_take_double(&reader, &number);
+  const char *rest = st_reader_rest(&reader);
+  int is_untouched = rest == expected->text && number == UNTOUCHED;
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "it says why it takes nothing from \"%s\" (%d)", expected->text, (int)status);
+  return unit_test_report("st_reader_take_double()", status == expected->reason && is_untouched != 0, name);
+}
+
+/**
+ * Check texts from which st_reader_take_double() takes no number, for each reason but the
+ * missing memory.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_refused_numbers(void) {
+  static const struct refused_number cases[] = {
+    {"", ST_NUMBER_WRONG},
+    {"x1", ST_NUMBER_WRONG},
+    {"1e,", ST_NUMBER_WRONG},
+    {"1e999-1", ST_NUMBER_WRONG},
+    {"1e999", ST_NUMBER_TOO_LARGE},
+    {"-1e999,8", ST_NUMBER_TOO_LARGE}
+  };
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    failure_count += check_refused_number(&cases[i]);
   }
   return failure_count;
 }
@@ -462,9 +529,9 @@ static int check_missing_arguments(void) {
   int status = st_reader_take_text(&reader, NULL);
   const char *rest = st_reader_rest(&reader);
   int failure_count = unit_test_report("st_reader_take_text()", status == 1 && rest == text, "no text is refused, and nothing is taken");
-  status = st_reader_take_double(&reader, NULL);
+  enum st_number_status number_status = st_reader_take_double(&reader, NULL);
   rest = st_reader_rest(&reader);
-  failure_count += unit_test_report("st_reader_take_double()", status == 1 && rest == text, "no place for the number is refused, and nothing is taken");
+  failure_count += unit_test_report("st_reader_take_double()", number_status == ST_NUMBER_WRONG && rest == text, "no place for the number is refused, and nothing is taken");
   return failure_count;
 }
 
@@ -756,6 +823,7 @@ int run_reader_unit_tests(void) {
   failure_count += check_steps();
   failure_count += check_blanks();
   failure_count += check_take_cases();
+  failure_count += check_refused_numbers();
   failure_count += check_looks_without_reader();
   failure_count += check_takes_without_reader();
   failure_count += check_reader_without_start();

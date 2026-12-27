@@ -105,8 +105,8 @@ char *st_itos(int value) {
   if (text == NULL) {
     return NULL;
   }
-  // The block has room for every int, so nothing is cut. A text this short takes printf()
-  // no memory, so it can't fail. gcc counts on that, and would leave out a look at it.
+  // The block has room for every int, so nothing is cut. printf() needs no memory for a
+  // text this short, so it can't fail. gcc counts on that, and would leave out a look at it.
   (void)snprintf(text, ITOS_MAX_SIZE, "%d", value);
   return text;
 }

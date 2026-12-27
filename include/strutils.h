@@ -26,6 +26,33 @@
 #define ST_DOUBLE_TEXT_SIZE 25
 
 /**
+ * What came of reading a number. Only a number that was read is 0.
+ */
+enum st_number_status {
+
+  /**
+   * The number was read.
+   */
+  ST_NUMBER_READ = 0,
+
+  /**
+   * The text isn't one number, such as "", "1e" and "5em", or a pointer is NULL.
+   */
+  ST_NUMBER_WRONG = 1,
+
+  /**
+   * The text is a number, but its type can't hold one this large, such as "1e999" for a
+   * double.
+   */
+  ST_NUMBER_TOO_LARGE = 2,
+
+  /**
+   * There is no memory. The text can be a number that is read well the next time.
+   */
+  ST_NUMBER_NO_MEMORY = 3
+};
+
+/**
  * A text that is read piece by piece, from its start to its end.
  *
  * The reader needs no memory of its own, so it stands on the caller's stack, and
@@ -177,19 +204,19 @@ char *st_reader_take_between(struct st_reader *reader, char first_mark, char las
  * digits, "+", "-", ".", "e" and "E". All of it must be one number: "10-20" and "5em"
  * are refused.
  *
- * A refusal has one answer for several reasons: no number comes next, it is wrong, it
- * is too large, or the memory is missing. To tell the end of a list from a mistake,
- * look at st_reader_character(): it is '\0' only at the end of the text.
+ * When no number comes next, it is ST_NUMBER_WRONG, also at the end of the text. To tell
+ * the end of a list from a mistake, look at st_reader_character(): it is '\0' only there.
  *
  * @param struct st_reader *reader
  *   The reader.
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return int
- *   0 on success, otherwise 1, also when a pointer is NULL.
+ * @return enum st_number_status
+ *   ST_NUMBER_READ, which is 0, when the number was taken. Otherwise the reason why not,
+ *   and nothing is taken. In every language, the number is copied, so it needs memory.
  */
-int st_reader_take_double(struct st_reader *reader, double *value_out);
+enum st_number_status st_reader_take_double(struct st_reader *reader, double *value_out);
 
 /**
  * Create an empty buffer.
@@ -362,11 +389,11 @@ int st_write_short_double(double value, char *text, size_t size);
  * @param size_t *value_out
  *   Receives the number, on success only.
  *
- * @return int
- *   0 on success. 1 when a pointer is NULL, the length is 0, a character is no
- *   digit, or the number doesn't fit a size_t.
+ * @return enum st_number_status
+ *   ST_NUMBER_READ, which is 0, on success; otherwise the reason why not. With a length of
+ *   0, it is ST_NUMBER_WRONG. It needs no memory, so it never gives ST_NUMBER_NO_MEMORY.
  */
-int st_parse_size(const char *text, size_t length, size_t *value_out);
+enum st_number_status st_parse_size(const char *text, size_t length, size_t *value_out);
 
 /**
  * Read a decimal number from a whole text, or refuse the text.
@@ -386,12 +413,11 @@ int st_parse_size(const char *text, size_t length, size_t *value_out);
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return int
- *   0 on success. 1 when a pointer is NULL, the text isn't one number, the
- *   number is too large for a double, or there is no memory. Only a language
- *   with another decimal sign needs memory.
+ * @return enum st_number_status
+ *   ST_NUMBER_READ, which is 0, on success; otherwise the reason why not. Memory is only
+ *   needed for a text with a point, in a language with another decimal sign.
  */
-int st_parse_double(const char *text, double *value_out);
+enum st_number_status st_parse_double(const char *text, double *value_out);
 
 /**
  * Read a decimal number from a whole text as a long double, or refuse the text.
@@ -405,11 +431,11 @@ int st_parse_double(const char *text, double *value_out);
  * @param long double *value_out
  *   Receives the number, on success only.
  *
- * @return int
- *   0 on success. 1 when a pointer is NULL, the text isn't one number, the
- *   number is too large for a long double, or there is no memory.
+ * @return enum st_number_status
+ *   ST_NUMBER_READ, which is 0, on success; otherwise the reason why not, as
+ *   st_parse_double() gives it.
  */
-int st_parse_long_double(const char *text, long double *value_out);
+enum st_number_status st_parse_long_double(const char *text, long double *value_out);
 
 /**
  * Copy a text to a new block.
