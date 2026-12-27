@@ -1,3 +1,9 @@
+/**
+ * @file character.c
+ * @brief Write a character as UTF-8, cut a text between two characters, and read a
+ *   hexadecimal digit.
+ */
+
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -27,39 +33,65 @@ _Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to 
 #define LAST_CHARACTER 0x10FFFF
 
 /**
- * The marks of UTF-8 on the first of two, three and four bytes, and on each byte
- * that follows: the second column of the same table. A byte that follows holds
- * FOLLOWING_BITS bits of the character, and FOLLOWING_MASK takes them. MARK_MASK
- * takes its mark.
+ * The mark of UTF-8 on each byte that follows the first one: the second column of
+ * the same table. Such a byte holds FOLLOWING_BITS bits of the character, and
+ * FOLLOWING_MASK takes them. MARK_MASK takes its mark.
  */
-#define TWO_BYTE_MARK 0xC0
-#define THREE_BYTE_MARK 0xE0
-#define FOUR_BYTE_MARK 0xF0
 #define FOLLOWING_MARK 0x80
 #define FOLLOWING_BITS 6
 #define FOLLOWING_MASK 0x3F
 #define MARK_MASK 0xC0
 
-/** {@inheritdoc} */
-size_t st_write_utf8(uint32_t character, char *bytes) {
-  const int is_surrogate = (character >= FIRST_SURROGATE && character <= LAST_SURROGATE);
-  if (bytes == NULL || is_surrogate == 1 || character > LAST_CHARACTER) {
+/**
+ * The marks of UTF-8 on the first byte, from the same column, by the number of bytes
+ * that follow it. A character of one byte has none.
+ */
+static const uint32_t first_byte_marks[] = {0x00, 0xC0, 0xE0, 0xF0};
+
+/**
+ * Tell whether a number is a character of Unicode that UTF-8 can write.
+ *
+ * @param uint32_t number
+ *   The number.
+ *
+ * @return int
+ *   1 when it is. 0 for half of a surrogate pair, and above the last character.
+ */
+static int is_character(uint32_t number) {
+  if (number >= FIRST_SURROGATE && number <= LAST_SURROGATE) {
     return 0;
   }
-  uint32_t mark = 0;
-  size_t following_count = 0;
-  if (character >= FIRST_FOUR_BYTE_CHARACTER) {
-    mark = FOUR_BYTE_MARK;
-    following_count = 3;
-  } else if (character >= FIRST_THREE_BYTE_CHARACTER) {
-    mark = THREE_BYTE_MARK;
-    following_count = 2;
-  } else if (character >= FIRST_TWO_BYTE_CHARACTER) {
-    mark = TWO_BYTE_MARK;
-    following_count = 1;
-  } else {
-    // The character is its own byte, without a mark.
+  return number <= LAST_CHARACTER;
+}
+
+/**
+ * Count the bytes that follow the first one of a character in UTF-8.
+ *
+ * @param uint32_t character
+ *   The number of the character in Unicode.
+ *
+ * @return size_t
+ *   The number of bytes, from 0 to 3.
+ */
+static size_t count_following_bytes(uint32_t character) {
+  if (character < FIRST_TWO_BYTE_CHARACTER) {
+    return 0;
   }
+  if (character < FIRST_THREE_BYTE_CHARACTER) {
+    return 1;
+  }
+  if (character < FIRST_FOUR_BYTE_CHARACTER) {
+    return 2;
+  }
+  return 3;
+}
+
+/** {@inheritdoc} */
+size_t st_write_utf8(uint32_t character, char *bytes) {
+  if (bytes == NULL || !is_character(character)) {
+    return 0;
+  }
+  size_t following_count = count_following_bytes(character);
   // From the last byte to the second one: each takes the lowest bits that are left
   // (step 3 in section 3 of RFC 3629).
   uint32_t bits = character;
@@ -68,7 +100,7 @@ size_t st_write_utf8(uint32_t character, char *bytes) {
     bits >>= FOLLOWING_BITS;
   }
   // The first byte holds the highest bits, after its mark.
-  bytes[0] = (char)(mark | bits);
+  bytes[0] = (char)(first_byte_marks[following_count] | bits);
   return following_count + 1;
 }
 
@@ -77,7 +109,7 @@ const char *st_text_end(const char *text, size_t length) {
   if (text == NULL) {
     return NULL;
   }
-  const size_t text_length = strlen(text);
+  size_t text_length = strlen(text);
   if (text_length <= length) {
     return text;
   }
