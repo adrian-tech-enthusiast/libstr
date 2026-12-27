@@ -52,6 +52,53 @@
 #define SENTENCE "The \"price\" is -12.5!"
 
 /**
+ * A text, and the same between quotes.
+ */
+struct quoted_case {
+
+  /**
+   * What is in the text.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The text.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * The text between quotes.
+   *
+   * @var const char *quoted_text.
+   */
+  const char *quoted_text;
+};
+
+/**
+ * A room that no buffer can have.
+ */
+struct refused_room {
+
+  /**
+   * Why it can't.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The number of characters.
+   *
+   * @var size_t capacity.
+   */
+  size_t capacity;
+};
+
+/**
  * The text that a random round has to give.
  */
 struct expected_text {
@@ -86,9 +133,9 @@ struct expected_text {
  */
 static int check_taken_text(const char *name, struct st_buffer *buffer, const char *expected) {
   char *text = st_buffer_take_text(buffer);
-  int failures = unit_test_text(name, text, expected);
+  int failure_count = unit_test_text(name, text, expected);
   allocator_free(text);
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -118,18 +165,18 @@ static int append_sentence(struct st_buffer *buffer) {
 static int check_capacities(void) {
   size_t length = strlen(SENTENCE);
   const size_t capacities[] = {0, 1, 4, length - 1, length, length + 1, 1000};
-  int failures = 0;
+  int failure_count = 0;
   for (size_t i = 0; i < sizeof(capacities) / sizeof(capacities[0]); i++) {
     struct st_buffer *buffer = st_buffer_create(capacities[i]);
     int refused_count = append_sentence(buffer);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "with room for %zu characters, no piece is refused (%d)", capacities[i], refused_count);
-    failures += unit_test_report("st_buffer_append()", refused_count == 0, name);
+    failure_count += unit_test_report("st_buffer_append()", refused_count == 0, name);
     (void)snprintf(name, sizeof(name), "a sentence, with room for %zu characters at first", capacities[i]);
-    failures += check_taken_text(name, buffer, SENTENCE);
+    failure_count += check_taken_text(name, buffer, SENTENCE);
     st_buffer_destroy(buffer);
   }
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -156,17 +203,21 @@ static int check_exact_room(void) {
  *   The number of failed checks.
  */
 static int check_quoted_texts(void) {
-  static const char *const texts[] = {"", "a", "say \"hi\"", "a\\b\n"};
-  static const char *const quoted_texts[] = {"\"\"", "\"a\"", "\"say \"hi\"\"", "\"a\\b\n\""};
+  static const struct quoted_case cases[] = {
+    {"an empty text gets quotes", "", "\"\""},
+    {"a letter gets quotes", "a", "\"a\""},
+    {"a text with quotes gets two more", "say \"hi\"", "\"say \"hi\"\""},
+    {"a backslash and a line break stay between quotes", "a\\b\n", "\"a\\b\n\""}
+  };
   struct st_buffer *buffer = st_buffer_create(0);
-  int failures = 0;
-  for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
-    int status = st_buffer_append_quoted(buffer, texts[i]);
-    failures += unit_test_report("st_buffer_append_quoted()", status == 0, "a text gets its quotes");
-    failures += check_taken_text("a text between quotes", buffer, quoted_texts[i]);
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    int status = st_buffer_append_quoted(buffer, cases[i].text);
+    failure_count += unit_test_report("st_buffer_append_quoted()", status == 0, cases[i].name);
+    failure_count += check_taken_text(cases[i].name, buffer, cases[i].quoted_text);
   }
   st_buffer_destroy(buffer);
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -176,18 +227,21 @@ static int check_quoted_texts(void) {
  *   The number of failed checks.
  */
 static int check_numbers(void) {
-  const double values[] = {0.0, 0.1, -2.25, 1e22, -DBL_TRUE_MIN, -DBL_MAX, INFINITY, NAN};
+  static const double values[] = {0.0, 0.1, -2.25, 1e22, -DBL_TRUE_MIN, -DBL_MAX, INFINITY, NAN};
   struct st_buffer *buffer = st_buffer_create(0);
-  int failures = 0;
+  int failure_count = 0;
   for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
     char expected[ST_DOUBLE_TEXT_SIZE] = "";
     (void)st_write_double(values[i], expected, sizeof(expected));
     int status = st_buffer_append_double(buffer, values[i]);
-    failures += unit_test_report("st_buffer_append_double()", status == 0, "a number is appended");
-    failures += check_taken_text("a number as st_write_double() writes it", buffer, expected);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "%s is appended", expected);
+    failure_count += unit_test_report("st_buffer_append_double()", status == 0, name);
+    (void)snprintf(name, sizeof(name), "%s in a buffer, as st_write_double() writes it", expected);
+    failure_count += check_taken_text(name, buffer, expected);
   }
   st_buffer_destroy(buffer);
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -198,18 +252,18 @@ static int check_numbers(void) {
  */
 static int check_empty_buffers(void) {
   struct st_buffer *buffer = st_buffer_create(8);
-  int failures = check_taken_text("the text of a new buffer", buffer, "");
-  failures += check_taken_text("the text of a buffer whose text was taken", buffer, "");
+  int failure_count = check_taken_text("the text of a new buffer", buffer, "");
+  failure_count += check_taken_text("the text of a buffer whose text was taken", buffer, "");
   (void)append_sentence(buffer);
-  failures += check_taken_text("the first sentence", buffer, SENTENCE);
+  failure_count += check_taken_text("the first sentence", buffer, SENTENCE);
   (void)append_sentence(buffer);
-  failures += check_taken_text("the second sentence of the same buffer", buffer, SENTENCE);
+  failure_count += check_taken_text("the second sentence of the same buffer", buffer, SENTENCE);
   st_buffer_destroy(buffer);
   // A buffer can be freed with its text in it. The counter would see a lost block.
   buffer = st_buffer_create(8);
   (void)append_sentence(buffer);
   st_buffer_destroy(buffer);
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -222,19 +276,19 @@ static int check_missing_arguments(void) {
   // It may not crash.
   st_buffer_destroy(NULL);
   int refused_count = append_sentence(NULL);
-  int failures = unit_test_report("st_buffer_append()", refused_count == 5, "each piece is refused without a buffer");
-  failures += check_taken_text("the text without a buffer", NULL, NULL);
+  int failure_count = unit_test_report("st_buffer_append()", refused_count == 5, "each piece is refused without a buffer");
+  failure_count += check_taken_text("the text without a buffer", NULL, NULL);
   struct st_buffer *buffer = st_buffer_create(8);
   refused_count = st_buffer_append(buffer, NULL) + st_buffer_append(buffer, "a");
-  failures += unit_test_report("st_buffer_append()", refused_count == 2, "a missing text is refused, and the next one too");
-  failures += check_taken_text("the text with a missing piece", buffer, NULL);
+  failure_count += unit_test_report("st_buffer_append()", refused_count == 2, "a missing text is refused, and the next one too");
+  failure_count += check_taken_text("the text with a missing piece", buffer, NULL);
   st_buffer_destroy(buffer);
   buffer = st_buffer_create(8);
   refused_count = st_buffer_append_quoted(buffer, NULL) + st_buffer_append_quoted(buffer, "a");
-  failures += unit_test_report("st_buffer_append_quoted()", refused_count == 2, "a missing text is refused, and the next one too");
-  failures += check_taken_text("the text with a missing quoted piece", buffer, NULL);
+  failure_count += unit_test_report("st_buffer_append_quoted()", refused_count == 2, "a missing text is refused, and the next one too");
+  failure_count += check_taken_text("the text with a missing quoted piece", buffer, NULL);
   st_buffer_destroy(buffer);
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -244,15 +298,17 @@ static int check_missing_arguments(void) {
  *   The number of failed checks.
  */
 static int check_largest_capacities(void) {
-  // One wraps around with the closing NUL, and the other one is too large for a block.
-  const size_t capacities[] = {SIZE_MAX, SIZE_MAX - 1};
-  int failures = 0;
-  for (size_t i = 0; i < sizeof(capacities) / sizeof(capacities[0]); i++) {
-    struct st_buffer *buffer = st_buffer_create(capacities[i]);
-    failures += unit_test_report("st_buffer_create()", buffer == NULL, "room that no block can have is refused");
+  static const struct refused_room cases[] = {
+    {"room that wraps around with the closing NUL is refused", SIZE_MAX},
+    {"room that is too large for a block is refused", SIZE_MAX - 1}
+  };
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    struct st_buffer *buffer = st_buffer_create(cases[i].capacity);
+    failure_count += unit_test_report("st_buffer_create()", buffer == NULL, cases[i].name);
     st_buffer_destroy(buffer);
   }
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -274,11 +330,11 @@ static int check_failed_request(size_t request) {
   allocator_counter_fail_none(counter);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "after request %zu failed, each later piece is refused (%d pieces)", request, refused_count);
-  int failures = unit_test_report("st_buffer_append()", refused_count > 0 && last_status == 1, name);
+  int failure_count = unit_test_report("st_buffer_append()", refused_count > 0 && last_status == 1, name);
   (void)snprintf(name, sizeof(name), "the text after request %zu failed", request);
-  failures += check_taken_text(name, buffer, NULL);
+  failure_count += check_taken_text(name, buffer, NULL);
   st_buffer_destroy(buffer);
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -295,11 +351,11 @@ static int check_failed_requests(void) {
   (void)append_sentence(buffer);
   st_buffer_destroy(buffer);
   size_t request_count = allocator_counter_calls(counter) - earlier_count;
-  int failures = unit_test_report("st_buffer_append()", request_count > 3, "a sentence needs more than one larger room");
+  int failure_count = unit_test_report("st_buffer_append()", request_count > 3, "a sentence needs more than one larger room");
   for (size_t i = 1; i <= request_count; i++) {
-    failures += check_failed_request(i);
+    failure_count += check_failed_request(i);
   }
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -323,9 +379,9 @@ static int check_growth(void) {
   st_buffer_destroy(buffer);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%d pieces of one character ask for memory %d times at most (%zu)", SMALL_PIECE_COUNT, MOST_REQUESTS, request_count);
-  int failures = unit_test_report("st_buffer_append()", request_count <= MOST_REQUESTS, name);
-  failures += unit_test_report("st_buffer_append()", refused_count == 0 && length == SMALL_PIECE_COUNT, "all of them are in the text");
-  return failures;
+  int failure_count = unit_test_report("st_buffer_append()", request_count <= MOST_REQUESTS, name);
+  failure_count += unit_test_report("st_buffer_append()", refused_count == 0 && length == SMALL_PIECE_COUNT, "all of them are in the text");
+  return failure_count;
 }
 
 /**
@@ -421,15 +477,15 @@ static int check_random_texts(void) {
 
 /** {@inheritdoc} */
 int run_buffer_unit_tests(void) {
-  int failures = check_capacities();
-  failures += check_exact_room();
-  failures += check_quoted_texts();
-  failures += check_numbers();
-  failures += check_empty_buffers();
-  failures += check_missing_arguments();
-  failures += check_largest_capacities();
-  failures += check_failed_requests();
-  failures += check_growth();
-  failures += check_random_texts();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  int failure_count = check_capacities();
+  failure_count += check_exact_room();
+  failure_count += check_quoted_texts();
+  failure_count += check_numbers();
+  failure_count += check_empty_buffers();
+  failure_count += check_missing_arguments();
+  failure_count += check_largest_capacities();
+  failure_count += check_failed_requests();
+  failure_count += check_growth();
+  failure_count += check_random_texts();
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

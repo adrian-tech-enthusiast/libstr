@@ -296,12 +296,16 @@ static int check_piece(const struct take_case *expected) {
   const char *rest = st_reader_rest(&reader);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%s is taken", expected->name);
-  int failures = unit_test_report("st_reader_take_...()", status == 0, name);
+  int failure_count = unit_test_report("st_reader_take_...()", status == 0, name);
   (void)snprintf(name, sizeof(name), "%s: the piece", expected->name);
-  failures += unit_test_text(name, piece, expected->piece);
+  failure_count += unit_test_text(name, piece, expected->piece);
   (void)snprintf(name, sizeof(name), "%s: what is left", expected->name);
-  failures += unit_test_text(name, rest, expected->rest);
-  return failures;
+  failure_count += unit_test_text(name, rest, expected->rest);
+  // Behind the closing NUL, an empty text can stand too, so the place itself is compared.
+  size_t place = strlen(expected->text) - strlen(expected->rest);
+  (void)snprintf(name, sizeof(name), "%s: the place behind it is %zu", expected->name, place);
+  failure_count += unit_test_report("st_reader_take_...()", rest == &expected->text[place], name);
+  return failure_count;
 }
 
 /**
@@ -317,14 +321,14 @@ static int check_piece(const struct take_case *expected) {
 static int check_missing_memory(const struct take_case *expected) {
   struct allocator_counter *counter = test_memory_counter();
   allocator_counter_fail_once(counter, 1);
-  int failures = 0;
+  int failure_count = 0;
   if (expected->call.taker == TAKE_TEXT) {
-    failures = check_piece(expected);
+    failure_count = check_piece(expected);
   } else {
-    failures = check_refusal(expected, " without memory");
+    failure_count = check_refusal(expected, " without memory");
   }
   allocator_counter_fail_none(counter);
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -335,17 +339,17 @@ static int check_missing_memory(const struct take_case *expected) {
  */
 static int check_take_cases(void) {
   size_t case_count = sizeof(take_cases) / sizeof(take_cases[0]);
-  int failures = 0;
+  int failure_count = 0;
   for (size_t i = 0; i < case_count; i++) {
     const struct take_case *expected = &take_cases[i];
     if (expected->piece == NULL) {
-      failures += check_refusal(expected, "");
+      failure_count += check_refusal(expected, "");
     } else {
-      failures += check_piece(expected);
-      failures += check_missing_memory(expected);
+      failure_count += check_piece(expected);
+      failure_count += check_missing_memory(expected);
     }
   }
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -360,46 +364,57 @@ static int check_start(void) {
   int status = st_reader_start(&reader, text);
   const char *rest = st_reader_rest(&reader);
   char character = st_reader_character(&reader);
-  int failures = unit_test_report("st_reader_start()", status == 0 && rest == text && character == 'a', "the reader is at the start of the caller's own text");
+  int failure_count = unit_test_report("st_reader_start()", status == 0 && rest == text && character == 'a', "the reader is at the start of the caller's own text");
   status = st_reader_start(&reader, "");
   character = st_reader_character(&reader);
-  failures += unit_test_report("st_reader_start()", status == 0 && character == '\0', "an empty text is a text, at its end");
+  failure_count += unit_test_report("st_reader_start()", status == 0 && character == '\0', "an empty text is a text, at its end");
   // Something is left of an earlier text, and must be gone.
   (void)st_reader_start(&reader, text);
   status = st_reader_start(&reader, NULL);
   rest = st_reader_rest(&reader);
-  failures += unit_test_report("st_reader_start()", status == 1 && rest[0] == '\0', "no text is refused, and the reader has an empty one");
+  failure_count += unit_test_report("st_reader_start()", status == 1 && rest[0] == '\0', "no text is refused, and the reader has an empty one");
   status = st_reader_start(NULL, text);
-  failures += unit_test_report("st_reader_start()", status == 1, "no reader is refused");
-  return failures;
+  failure_count += unit_test_report("st_reader_start()", status == 1, "no reader is refused");
+  return failure_count;
 }
 
 /**
- * Check what the functions do without a reader.
+ * Check the functions that take nothing, without a reader.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_missing_reader(void) {
+static int check_looks_without_reader(void) {
   // Neither of the two may crash.
   st_reader_step(NULL);
   st_reader_skip_blanks(NULL);
   char character = st_reader_character(NULL);
+  int failure_count = unit_test_report("st_reader_character()", character == '\0', "it gives the NUL without a reader");
   const char *rest = st_reader_rest(NULL);
-  int failures = unit_test_report("st_reader_character()", character == '\0', "it gives the NUL without a reader");
-  failures += unit_test_text("st_reader_rest(): it gives an empty text without a reader", rest, "");
-  static const struct take_call calls[] = {
-    {TAKE_BETWEEN, '(', ')', 0, NULL},
-    {TAKE_CHARACTERS, 0, 0, 0, NULL},
-    {TAKE_TEXT, 0, 0, 0, ""},
-    {TAKE_DOUBLE, 0, 0, 0, NULL}
+  failure_count += unit_test_text("st_reader_rest(): it gives an empty text without a reader", rest, "");
+  return failure_count;
+}
+
+/**
+ * Check that each function that takes something is refused without a reader.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_takes_without_reader(void) {
+  static const struct take_case cases[] = {
+    {.name = "st_reader_take_between()", .call = {TAKE_BETWEEN, '(', ')', 0, NULL}},
+    {.name = "st_reader_take_characters()", .call = {TAKE_CHARACTERS, 0, 0, 0, NULL}},
+    {.name = "st_reader_take_text()", .call = {TAKE_TEXT, 0, 0, 0, ""}},
+    {.name = "st_reader_take_double()", .call = {TAKE_DOUBLE, 0, 0, 0, NULL}}
   };
-  for (size_t i = 0; i < sizeof(calls) / sizeof(calls[0]); i++) {
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     char piece[TEXT_SIZE] = "";
-    int status = take(&calls[i], NULL, piece);
-    failures += unit_test_report("st_reader_take_...()", status == 1, "it is refused without a reader");
+    int status = take(&cases[i].call, NULL, piece);
+    failure_count += unit_test_report(cases[i].name, status == 1, "it is refused without a reader");
   }
-  return failures;
+  return failure_count;
 }
 
 /**
@@ -414,11 +429,11 @@ static int check_missing_arguments(void) {
   (void)st_reader_start(&reader, text);
   int status = st_reader_take_text(&reader, NULL);
   const char *rest = st_reader_rest(&reader);
-  int failures = unit_test_report("st_reader_take_text()", status == 1 && rest == text, "no text is refused, and nothing is taken");
+  int failure_count = unit_test_report("st_reader_take_text()", status == 1 && rest == text, "no text is refused, and nothing is taken");
   status = st_reader_take_double(&reader, NULL);
   rest = st_reader_rest(&reader);
-  failures += unit_test_report("st_reader_take_double()", status == 1 && rest == text, "no place for the number is refused, and nothing is taken");
-  return failures;
+  failure_count += unit_test_report("st_reader_take_double()", status == 1 && rest == text, "no place for the number is refused, and nothing is taken");
+  return failure_count;
 }
 
 /**
@@ -465,9 +480,9 @@ static int check_steps(void) {
   }
   st_reader_skip_blanks(&reader);
   const char *rest = st_reader_rest(&reader);
-  int failures = unit_test_report("st_reader_step()", wrong_count == 0, "it gives each byte of a text, and stays at the end");
-  failures += unit_test_report("st_reader_skip_blanks()", *rest == '\0', "it stays at the end");
-  return failures;
+  int failure_count = unit_test_report("st_reader_step()", wrong_count == 0, "it gives each byte of a text, and stays at the end");
+  failure_count += unit_test_report("st_reader_skip_blanks()", *rest == '\0', "it stays at the end");
+  return failure_count;
 }
 
 /**
@@ -496,11 +511,11 @@ static int check_list(const char *text, double expected_sum, const char *expecte
   }
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "the sum of \"%s\"", text);
-  int failures = unit_test_value(name, sum, expected_sum, 0.0);
+  int failure_count = unit_test_value(name, sum, expected_sum, 0.0);
   (void)snprintf(name, sizeof(name), "what is left of \"%s\"", text);
   const char *rest = st_reader_rest(&reader);
-  failures += unit_test_text(name, rest, expected_rest);
-  return failures;
+  failure_count += unit_test_text(name, rest, expected_rest);
+  return failure_count;
 }
 
 /**
@@ -510,11 +525,11 @@ static int check_list(const char *text, double expected_sum, const char *expecte
  *   The number of failed checks.
  */
 static int check_lists(void) {
-  int failures = check_list("3.5,-20, 8", -8.5, "");
-  failures += check_list("3.5,-20,1e999,8", -16.5, "1e999,8");
-  failures += check_list("3.5,x,8", 3.5, "x,8");
-  failures += check_list("", 0.0, "");
-  return failures;
+  int failure_count = check_list("3.5,-20, 8", -8.5, "");
+  failure_count += check_list("3.5,-20,1e999,8", -16.5, "1e999,8");
+  failure_count += check_list("3.5,x,8", 3.5, "x,8");
+  failure_count += check_list("", 0.0, "");
+  return failure_count;
 }
 
 /**
@@ -619,6 +634,46 @@ static size_t find_taken_length(const struct take_call *call, const char *text) 
 }
 
 /**
+ * Draw one of the four calls. Two of them have an argument that is drawn too.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ *
+ * @return struct take_call
+ *   The call.
+ */
+static struct take_call draw_call(struct prng *prng) {
+  static const enum taker takers[] = {TAKE_BETWEEN, TAKE_CHARACTERS, TAKE_TEXT, TAKE_DOUBLE};
+  uint64_t place = prng_next_below(prng, sizeof(takers) / sizeof(takers[0]));
+  size_t count = (size_t)prng_next_below(prng, 4);
+  return (struct take_call){.taker = takers[place], .first_mark = '(', .last_mark = ')', .count = count, .wanted = ","};
+}
+
+/**
+ * Tell whether a call takes as many characters as it has to.
+ *
+ * @param const struct take_call *call
+ *   The call.
+ * @param struct st_reader *reader
+ *   The reader, which isn't at the end of its text.
+ *
+ * @return int
+ *   1 when it does; otherwise 0.
+ */
+static int is_piece_right(const struct take_call *call, struct st_reader *reader) {
+  const char *before = st_reader_rest(reader);
+  size_t length = find_taken_length(call, before);
+  char piece[TEXT_SIZE] = "";
+  (void)take(call, reader, piece);
+  const char *after = st_reader_rest(reader);
+  if (after == &before[length]) {
+    return 1;
+  }
+  printf("  The function %d takes another number of characters than %zu from \"%s\".\n", (int)call->taker, length, before);
+  return 0;
+}
+
+/**
  * Take random pieces out of a random text until nothing is left.
  *
  * @param struct prng *prng
@@ -628,24 +683,14 @@ static size_t find_taken_length(const struct take_call *call, const char *text) 
  *   The number of calls that took too much or too little.
  */
 static int count_wrong_pieces(struct prng *prng) {
-  static const enum taker takers[] = {TAKE_BETWEEN, TAKE_CHARACTERS, TAKE_TEXT, TAKE_DOUBLE};
   char text[RANDOM_TEXT_LENGTH + 1];
   draw_text(prng, text);
   struct st_reader reader;
   (void)st_reader_start(&reader, text);
   int wrong_count = 0;
   while (st_reader_character(&reader) != '\0') {
-    const char *before = st_reader_rest(&reader);
-    struct take_call call = {.first_mark = '(', .last_mark = ')', .wanted = ","};
-    uint64_t place = prng_next_below(prng, sizeof(takers) / sizeof(takers[0]));
-    call.taker = takers[place];
-    call.count = (size_t)prng_next_below(prng, 4);
-    size_t length = find_taken_length(&call, before);
-    char piece[TEXT_SIZE] = "";
-    (void)take(&call, &reader, piece);
-    const char *after = st_reader_rest(&reader);
-    if (after != &before[length]) {
-      printf("  The function %d takes another number of characters than %zu from \"%s\".\n", (int)call.taker, length, before);
+    struct take_call call = draw_call(prng);
+    if (!is_piece_right(&call, &reader)) {
       wrong_count++;
     }
     // A call can take nothing, and the text must come to its end.
@@ -675,13 +720,14 @@ static int check_random_texts(void) {
 
 /** {@inheritdoc} */
 int run_reader_unit_tests(void) {
-  int failures = check_start();
-  failures += check_steps();
-  failures += check_blanks();
-  failures += check_take_cases();
-  failures += check_missing_reader();
-  failures += check_missing_arguments();
-  failures += check_lists();
-  failures += check_random_texts();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  int failure_count = check_start();
+  failure_count += check_steps();
+  failure_count += check_blanks();
+  failure_count += check_take_cases();
+  failure_count += check_looks_without_reader();
+  failure_count += check_takes_without_reader();
+  failure_count += check_missing_arguments();
+  failure_count += check_lists();
+  failure_count += check_random_texts();
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

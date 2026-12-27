@@ -12,15 +12,15 @@ the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) g
 ## Features
 
 - **Reading:** `st_reader_start()` puts a reader at the start of a text. The next functions take a
-  number, a word, or the part between two marks, and move it forward. After a refusal, it is where it
-  was. It stands on your stack, so there is nothing to free.
+  number, a word, or the part between two marks, and move it forward. After a refusal, it is where
+  it was. It stands on your stack, so there is nothing to free.
 - **Building:** `st_buffer_create()` gives an empty buffer, which grows when it needs room. It
   remembers a piece that was refused, so you can append as often as you like, and look once.
 - **Numbers:** `st_itos()` and `st_ldtos()` write a number as a new text. `st_parse_size()`,
   `st_parse_double()` and `st_parse_long_double()` read a number or say that the text isn't one.
   `st_write_double()` writes one that `st_parse_double()` reads back bit for bit, and
-  `st_write_short_double()` does it with as few digits as `printf()` needs for that. The decimal sign
-  is always a point, also in a program that is set to a language with a comma.
+  `st_write_short_double()` does it with as few digits as `printf()` needs for that. The decimal
+  sign is always a point, also in a program that is set to a language with a comma.
 - **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8. `st_text_end()` and
   `st_text_start()` give the end or the start of a long text without cutting one, and
   `st_control_length()` finds a control character before it reaches a terminal.
@@ -70,9 +70,10 @@ version 4.2.0:
    ldconfig -p | grep libstr.so
    ```
 
-To put the library into your program instead, link `libstr.a` from the same release, and
-`liballocator.a` after it. To build both yourself, clone the repository, run `.github/build.sh`, and
-then `sudo .github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
+To put the library into your program instead, take `libstr.a` from the same release:
+[Compiling](#compiling) has the command. To build both yourself, clone the repository, run
+`.github/build.sh`, and then `sudo .github/build.sh install`, which writes to `/usr/local`, or to
+the folder in `PREFIX`.
 
 ## Usage
 
@@ -87,12 +88,12 @@ then `sudo .github/build.sh install`, which writes to `/usr/local`, or to the fo
 int main(void) {
   // It has room for 16 characters, and grows when a text needs more.
   struct st_buffer *buffer = st_buffer_create(16);
-  st_buffer_append_quoted(buffer, "price");
-  st_buffer_append(buffer, ": ");
-  st_buffer_append_double(buffer, 12.5);
+  // The buffer remembers a piece that was refused, so one look at the end is enough.
+  (void)st_buffer_append_quoted(buffer, "price");
+  (void)st_buffer_append(buffer, ": ");
+  (void)st_buffer_append_double(buffer, 12.5);
   char *text = st_buffer_take_text(buffer);
   st_buffer_destroy(buffer);
-  // One look is enough: there is no text when anything above was refused.
   if (text == NULL) {
     fprintf(stderr, "There is no memory for the text.\n");
     return EXIT_FAILURE;
@@ -114,12 +115,14 @@ It prints `"price": 12.5`.
 
 int main(void) {
   struct st_reader reader;
-  st_reader_start(&reader, "3.5,-20,8");
+  // Only a text that is NULL is refused.
+  (void)st_reader_start(&reader, "3.5,-20,8");
   double sum = 0.0;
   double number = 0.0;
   while (st_reader_take_double(&reader, &number) == 0) {
     sum += number;
-    st_reader_take_text(&reader, ",");
+    // Behind the last number, there is no comma to take.
+    (void)st_reader_take_text(&reader, ",");
   }
   // The list ends where no number comes, so look whether that is the end of the text.
   if (st_reader_character(&reader) != '\0') {
@@ -140,6 +143,13 @@ Save an example as `my_program.c`, and link it with both libraries:
 
 ```bash
 gcc -o my_program my_program.c -lstr -lallocator
+```
+
+With the static libraries, the program needs neither of them when it runs. liballocator comes
+last, because libstr calls it:
+
+```bash
+gcc -o my_program my_program.c libstr.a liballocator.a
 ```
 
 ## API
@@ -167,6 +177,30 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_text_start()` | gives the length of the longest start of a text that fits, without cutting a character |
 | `st_control_length()` | tells whether a text begins with a control character, and how many bytes that has |
 | `st_hexadecimal_value()` | gives the value of a hexadecimal digit |
+
+## From version 4 to version 5
+
+One struct did two jobs in version 4: it read a text and built one. Now each job has a struct of its
+own. The compiler finds each of these places:
+
+| Version 4 | Version 5 |
+|---|---|
+| `st_create(text)`, `st_destroy()` | `st_reader_start(&reader, text)` with a `struct st_reader` of yours. There is nothing to free |
+| `st_current_token()`, `st_next_token()` | `st_reader_character()`, and `st_reader_step()` or `st_reader_skip_blanks()` |
+| `st_sub_string()`, `st_slice_string()` | `st_reader_take_between()`, `st_reader_take_characters()` |
+| `st_starts_with()`, `st_extract_boolean()` | `st_reader_take_text()`, with `true` and `false` as texts |
+| `st_extract_double()`, a block for each number | `st_reader_take_double(&reader, &value)` |
+| `st_create_empty()`, `tokenizer->string` | `st_buffer_create()`, `st_buffer_take_text()`, `st_buffer_destroy()` |
+| `st_append_string()`, `st_append_quoted_string()`, `st_append_double()` | `st_buffer_append()`, `st_buffer_append_quoted()`, `st_buffer_append_double()` |
+| `st_expand_string()` | gone: a buffer grows by itself |
+| `st_stold(text)` and `errno` | `st_parse_long_double(text, &value)`, which takes the forms of `st_parse_double()` |
+| `st_extract_numbers()`, `st_is_numeric()` | gone: `st_reader_take_double()` says whether a number comes next, and `st_parse_double()` whether a text is one |
+
+Here the compiler finds nothing, but the library does something else:
+
+- **Reading a number leaves `errno` as it was.** Version 4 set it for a number that is too small.
+- **"Not a number" is always `nan`.** Version 4 wrote `-nan` for one with a sign.
+- **An empty buffer has an empty text.** In version 4, the text was full of spaces.
 
 ## Contributing
 

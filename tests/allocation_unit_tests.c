@@ -40,7 +40,7 @@ struct allocating_job {
   const char *name;
 
   /**
-   * Does the job, and frees everything. JOB_REFUSED says that memory was missing
+   * Does the job, and frees everything it made. JOB_REFUSED says that memory was missing
    * and that the library reported it as its header says.
    *
    * @var enum job_result (*run)(void).
@@ -53,10 +53,18 @@ struct allocating_job {
    * @var size_t call_count.
    */
   size_t call_count;
+
+  /**
+   * The language that the program has during the job. A machine that doesn't have it skips
+   * the job.
+   *
+   * @var const char *language.
+   */
+  const char *language;
 };
 
 /**
- * Compare a text that a function returned with the right one, and frees it.
+ * Compare a text that a function gave with the right one, and free it.
  *
  * @param char *text
  *   The text, or NULL.
@@ -120,7 +128,7 @@ static enum job_result write_long_double(void) {
 }
 
 /**
- * Read a double. The text needs no copy where the decimal sign is a point.
+ * Read a double.
  *
  * @return enum job_result
  *   How the job ended.
@@ -134,111 +142,121 @@ static enum job_result parse_double(void) {
 }
 
 /**
- * Read a double in a program that is set to Spanish, where the decimal sign is a
- * comma.
+ * Read a long double.
  *
  * @return enum job_result
  *   How the job ended.
  */
-static enum job_result parse_double_in_spanish(void) {
-  if (setlocale(LC_ALL, "es_ES.utf8") == NULL) {
-    return JOB_WRONG;
-  }
-  enum job_result result = parse_double();
-  (void)setlocale(LC_ALL, "C");
-  return result;
-}
-
-/**
- * Read a long double in a program that is set to Spanish.
- *
- * @return enum job_result
- *   How the job ended.
- */
-static enum job_result read_long_double_in_spanish(void) {
-  if (setlocale(LC_ALL, "es_ES.utf8") == NULL) {
-    return JOB_WRONG;
-  }
+static enum job_result parse_long_double(void) {
   long double value = -1.0L;
-  int status = st_parse_long_double("1.5", &value);
-  (void)setlocale(LC_ALL, "C");
-  if (status == 0) {
+  if (st_parse_long_double("1.5", &value) == 0) {
     return (value == 1.5L) ? JOB_DONE : JOB_WRONG;
   }
   return (value == -1.0L) ? JOB_REFUSED : JOB_WRONG;
 }
 
 /**
- * Write a double with the fewest digits in a program that is set to Spanish.
+ * Write a double with the fewest digits.
  *
  * @return enum job_result
  *   How the job ended.
  */
-static enum job_result write_short_double_in_spanish(void) {
-  if (setlocale(LC_ALL, "es_ES.utf8") == NULL) {
-    return JOB_WRONG;
-  }
+static enum job_result write_short_double(void) {
   char text[ST_DOUBLE_TEXT_SIZE] = "";
-  int status = st_write_short_double(0.1, text, sizeof(text));
-  (void)setlocale(LC_ALL, "C");
-  if (status != 0) {
+  if (st_write_short_double(0.1, text, sizeof(text)) != 0) {
     return JOB_REFUSED;
   }
   return (strcmp(text, "0.1") == 0) ? JOB_DONE : JOB_WRONG;
 }
 
 /**
- * Do one job with enough memory, and then with each of its allocations failing:
- * first only that one, and then all from that one on.
+ * Check that a job gives its result, and count its requests for memory.
  *
  * @param const struct allocating_job *job
  *   The job.
- * @param struct allocator_counter *counter
- *   The counter that is set as the allocator. It has no block now.
+ * @param const struct allocator_counter *counter
+ *   The counter in front of the memory.
  *
  * @return int
- *   The number of failures.
+ *   The number of failed checks.
  */
-static int check_job(const struct allocating_job *job, struct allocator_counter *counter) {
+static int check_whole_job(const struct allocating_job *job, const struct allocator_counter *counter) {
   size_t earlier_call_count = allocator_counter_calls(counter);
   enum job_result result = job->run();
   size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
   char name[NAME_SIZE];
-  snprintf(name, sizeof(name), "it asks for memory %zu times (%zu), and gives its result (%d)", job->call_count, call_count, (int)result);
-  int failure_count = unit_test_report(job->name, result == JOB_DONE && call_count == job->call_count, name);
-  for (size_t i = 1; i <= call_count; i++) {
-    allocator_counter_fail_once(counter, i);
-    enum job_result result_of_one = job->run();
-    allocator_counter_fail_from(counter, i);
-    enum job_result result_of_all = job->run();
-    allocator_counter_fail_none(counter);
-    size_t block_count = allocator_counter_blocks(counter);
-    int is_reported = (result_of_one == JOB_REFUSED && result_of_all == JOB_REFUSED && block_count == 0);
-    snprintf(name, sizeof(name), "it reports that request %zu fails (%d and %d, %zu blocks left)", i, (int)result_of_one, (int)result_of_all, block_count);
-    failure_count += unit_test_report(job->name, is_reported, name);
+  (void)snprintf(name, sizeof(name), "it asks for memory %zu times (%zu), and gives its result (%d)", job->call_count, call_count, (int)result);
+  return unit_test_report(job->name, result == JOB_DONE && call_count == job->call_count, name);
+}
+
+/**
+ * Check that a job reports a request that fails, alone and with all after it, and leaves
+ * no block.
+ *
+ * @param const struct allocating_job *job
+ *   The job.
+ * @param struct allocator_counter *counter
+ *   The counter in front of the memory. It has no block now.
+ * @param size_t request
+ *   The number of the request, from 1.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_failed_request(const struct allocating_job *job, struct allocator_counter *counter, size_t request) {
+  allocator_counter_fail_once(counter, request);
+  enum job_result result_of_one = job->run();
+  allocator_counter_fail_from(counter, request);
+  enum job_result result_of_all = job->run();
+  allocator_counter_fail_none(counter);
+  size_t block_count = allocator_counter_blocks(counter);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "it reports that request %zu fails (%d and %d, %zu blocks left)", request, (int)result_of_one, (int)result_of_all, block_count);
+  return unit_test_report(job->name, result_of_one == JOB_REFUSED && result_of_all == JOB_REFUSED && block_count == 0, name);
+}
+
+/**
+ * Do one job in its language: with enough memory, and with each of its requests failing.
+ *
+ * @param const struct allocating_job *job
+ *   The job.
+ * @param struct allocator_counter *counter
+ *   The counter in front of the memory.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_job(const struct allocating_job *job, struct allocator_counter *counter) {
+  if (setlocale(LC_ALL, job->language) == NULL) {
+    printf("[Skipped] %s: this machine doesn't have the language %s.\n", job->name, job->language);
+    return 0;
   }
+  int failure_count = check_whole_job(job, counter);
+  for (size_t request = 1; request <= job->call_count; request++) {
+    failure_count += check_failed_request(job, counter, request);
+  }
+  (void)setlocale(LC_ALL, "C");
   return failure_count;
 }
 
 /** {@inheritdoc} */
 int run_allocation_unit_tests(void) {
-  // The reader and the buffer have these tests in their own files.
-  const struct allocating_job jobs[] = {
-    {"st_copy_string()", copy_string, 1},
-    {"st_copy_characters()", copy_characters, 1},
-    {"st_itos()", write_int, 1},
-    {"st_ldtos()", write_long_double, 1},
-    {"st_parse_double()", parse_double, 0},
-    {"st_parse_double() in Spanish", parse_double_in_spanish, 1},
-    {"st_parse_long_double() in Spanish", read_long_double_in_spanish, 1},
-    {"st_write_short_double() in Spanish", write_short_double_in_spanish, 0}
+  // The reader and the buffer have these tests in their own files. Only where the decimal
+  // sign is no point, a number is copied before it is read.
+  static const struct allocating_job jobs[] = {
+    {"st_copy_string()", copy_string, 1, "C"},
+    {"st_copy_characters()", copy_characters, 1, "C"},
+    {"st_itos()", write_int, 1, "C"},
+    {"st_ldtos()", write_long_double, 1, "C"},
+    {"st_parse_double()", parse_double, 0, "C"},
+    {"st_parse_double() in Spanish", parse_double, 1, "es_ES.utf8"},
+    {"st_parse_long_double() in Spanish", parse_long_double, 1, "es_ES.utf8"},
+    {"st_write_short_double() in Spanish", write_short_double, 0, "es_ES.utf8"}
   };
   struct allocator_counter *counter = test_memory_counter();
-  printf("------------------- each allocation fails -------------------\n");
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
     failure_count += check_job(&jobs[i], counter);
   }
-  printf("\n");
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
