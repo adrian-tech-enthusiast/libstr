@@ -1,7 +1,7 @@
 /**
  * @file character.c
- * @brief Write a character as UTF-8, cut a text between two characters, and read a
- *   hexadecimal digit.
+ * @brief Write a character as UTF-8, cut a text between two characters, find a control
+ *   character, and read a hexadecimal digit.
  */
 
 #include <stddef.h>
@@ -47,6 +47,24 @@ _Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to 
  * that follow it. A character of one byte has none.
  */
 static const uint32_t first_byte_marks[] = {0x00, 0xC0, 0xE0, 0xF0};
+
+/**
+ * The most bytes that follow the first one of a character.
+ */
+#define MOST_FOLLOWING_BYTES 3
+
+/**
+ * The control characters of one byte: the ones below the space, and DEL.
+ */
+#define SPACE 0x20
+#define DELETE_CHARACTER 0x7F
+
+/**
+ * The control characters of two bytes, U+0080 to U+009F: their first byte, which is the
+ * same for all of them, and the largest second one. The smallest is FOLLOWING_MARK.
+ */
+#define CONTROL_FIRST_BYTE 0xC2
+#define LAST_CONTROL_SECOND_BYTE 0x9F
 
 /**
  * Tell whether a number is a character of Unicode that UTF-8 can write.
@@ -104,6 +122,19 @@ size_t st_write_utf8(uint32_t character, char *bytes) {
   return following_count + 1;
 }
 
+/**
+ * Tell whether a byte has the mark of the ones that follow the first byte of a character.
+ *
+ * @param char byte
+ *   The byte.
+ *
+ * @return int
+ *   1 when it has. 0 for a first byte, a character of one byte, and the closing NUL.
+ */
+static int is_following_byte(char byte) {
+  return ((unsigned char)byte & MARK_MASK) == FOLLOWING_MARK;
+}
+
 /** {@inheritdoc} */
 const char *st_text_end(const char *text, size_t length) {
   if (text == NULL) {
@@ -114,12 +145,66 @@ const char *st_text_end(const char *text, size_t length) {
     return text;
   }
   const char *end = &text[text_length - length];
-  // The two highest bits of a byte that follows are its mark. The closing NUL has
-  // another one, so the search ends there at the latest.
-  while (((unsigned char)*end & MARK_MASK) == FOLLOWING_MARK) {
+  // The search ends at the closing NUL at the latest.
+  while (is_following_byte(*end)) {
     end++;
   }
   return end;
+}
+
+/**
+ * Read from the first byte of a character how many bytes have to follow it.
+ *
+ * @param char first_byte
+ *   The first byte.
+ *
+ * @return size_t
+ *   The number of bytes, from 0 to 3.
+ */
+static size_t read_following_count(char first_byte) {
+  size_t count = 0;
+  // The marks grow with the number of bytes.
+  while (count < MOST_FOLLOWING_BYTES && (unsigned char)first_byte >= first_byte_marks[count + 1]) {
+    count++;
+  }
+  return count;
+}
+
+/** {@inheritdoc} */
+size_t st_text_start(const char *text, size_t length) {
+  if (text == NULL) {
+    return 0;
+  }
+  const char *closing_nul = memchr(text, '\0', length);
+  size_t end = (closing_nul != NULL) ? (size_t)(closing_nul - text) : length;
+  // Back to the first byte of the last character: it stands right before this place.
+  size_t place = end;
+  while (place > 0 && is_following_byte(text[place - 1])) {
+    place--;
+  }
+  if (place == 0) {
+    // There is no first byte, so no character was cut at the end.
+    return end;
+  }
+  size_t following_count = read_following_count(text[place - 1]);
+  return (end - place < following_count) ? place - 1 : end;
+}
+
+/** {@inheritdoc} */
+size_t st_control_length(const char *text) {
+  if (text == NULL || text[0] == '\0') {
+    return 0;
+  }
+  unsigned char first = (unsigned char)text[0];
+  if (first < SPACE || first == DELETE_CHARACTER) {
+    return 1;
+  }
+  // The text has a second byte, and be it the closing NUL.
+  unsigned char second = (unsigned char)text[1];
+  if (first == CONTROL_FIRST_BYTE && second >= FOLLOWING_MARK && second <= LAST_CONTROL_SECOND_BYTE) {
+    return 2;
+  }
+  return 0;
 }
 
 /** {@inheritdoc} */

@@ -1,8 +1,13 @@
+/**
+ * @file string_copy_unit_tests.h
+ * @brief The tests of the copies of a text.
+ */
+
 #ifndef STRING_COPY_UNIT_TESTS_H
 #define STRING_COPY_UNIT_TESTS_H
 
 /**
- * Runs the unit tests for st_copy_string() and st_copy_characters().
+ * Run the unit tests for st_copy_string() and st_copy_characters().
  *
  * This function tests that st_copy_string() returns a new copy of the string
  * the caller frees: the copy holds the original's characters, the copy is a

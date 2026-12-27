@@ -1,7 +1,7 @@
 /**
  * @file strutils.h
- * @brief Reads and builds texts: a tokenizer, a buffer that grows, and numbers as
- *   texts.
+ * @brief Read a text piece by piece, build one that grows, and convert between
+ *   numbers and texts.
  *
  * Every block that these functions give comes from liballocator. The caller gives
  * it back with allocator_free(), and never with free().
@@ -26,372 +26,280 @@
 #define ST_DOUBLE_TEXT_SIZE 25
 
 /**
- * Struct definition for tokenizing a given string.
+ * A text that is read piece by piece, from its start to its end.
+ *
+ * The reader needs no memory of its own, so it stands on the caller's stack, and
+ * nothing has to be freed. st_reader_start() fills it. Its field is for the library
+ * alone: st_reader_rest() gives what is left.
+ *
+ * Each function that takes a piece leaves the reader in one of two places: behind the
+ * piece that it took, or, after a refusal, where it was.
  */
-struct string_tokenizer {
+struct st_reader {
 
   /**
-   * Pointer to the raw string.
+   * What nobody has taken yet, with the closing NUL of the text.
    *
-   * The tokenizer does not own the string: st_destroy() frees the instance
-   * only. The caller owns it and frees it; see st_create() and
-   * st_create_empty().
-   *
-   * @var char *string.
+   * @var const char *rest.
    */
-  char *string;
-
-  /**
-   * The length of the raw string.
-   *
-   * @var size_t length.
-   */
-  size_t length;
-
-  /**
-   * The current position on the string.
-   *
-   * @var size_t position.
-   */
-  size_t position;
-
-  /**
-   * The incremental factor for the string.
-   *
-   * @var size_t incremental_factor.
-   */
-  size_t incremental_factor;
+  const char *rest;
 };
 
 /**
- * Creates a tokenizer for the given string.
+ * A text that grows at its end, piece by piece. It owns its memory.
  *
- * The tokenizer does not own the string: the caller keeps it and frees it.
+ * It remembers a refused piece: every later one is refused too, and
+ * st_buffer_take_text() gives NULL. Otherwise the text would have a hole. So a program
+ * can append as often as it likes, and look once, at the end:
  *
- * @param char *string
- *   The string to be tokenized. To read it, any string will do, also a local
- *   array. To let it grow, it has to be a block of liballocator, such as
- *   st_copy_string() gives; see st_expand_string().
+ *   struct st_buffer *buffer = st_buffer_create(64);
+ *   st_buffer_append(buffer, "The price is ");
+ *   st_buffer_append_double(buffer, 12.5);
+ *   char *text = st_buffer_take_text(buffer);
+ *   st_buffer_destroy(buffer);
  *
- * @return struct string_tokenizer*
- *   Pointer to the tokenizer, or NULL on failure.
+ * Then text is NULL when anything went wrong, also when there was no memory for the
+ * buffer itself.
  */
-struct string_tokenizer *st_create(char *string);
+struct st_buffer;
 
 /**
- * Creates a tokenizer over an empty string of the given size.
+ * Put a reader at the start of a text.
  *
- * The function allocates the buffer that holds the string. st_destroy()
- * frees the tokenizer instance only, not the buffer: the caller owns the
- * buffer, and frees it with allocator_free(). Save the tokenizer->string pointer
- * before calling st_destroy(), which frees the instance.
+ * The text stays the caller's. It has to stay as it is while the reader is used.
  *
- * @param const size_t string_size
- *   The size of the string.
+ * @param struct st_reader *reader
+ *   The reader.
+ * @param const char *text
+ *   The text. It can be empty: the reader is at its end then.
  *
- * @return struct string_tokenizer*
- *   Pointer to the tokenizer, or NULL on failure: when the size is 0 or
- *   SIZE_MAX, or the memory is missing.
+ * @return int
+ *   0 on success. 1 when a pointer is NULL. Without a text, the reader has an empty
+ *   one.
  */
-struct string_tokenizer *st_create_empty(const size_t string_size);
+int st_reader_start(struct st_reader *reader, const char *text);
 
 /**
- * Frees the memory of a tokenizer.
+ * Give the next character, without taking it.
  *
- * It frees the instance only, not the string: the caller owns the string and
- * frees it; see st_create() and st_create_empty().
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- */
-void st_destroy(struct string_tokenizer *tokenizer);
-
-/**
- * String tokenizer, Moves the cursor forward to the next valid character.
- *
- * At the end of the string the cursor stops on the closing NUL: the
- * position never goes past length, and st_current_token() then returns
- * '\0', the character callers test for the end of the input.
- *
- * The characters from 1 to 32 are skipped: the space, the tab, the line ends and
- * the other control characters. All others are valid, also those above 127, such
- * as the bytes of a letter with an accent in UTF-8.
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance; nothing happens when it is NULL.
- */
-void st_next_token(struct string_tokenizer *tokenizer);
-
-/**
- * String tokenizer, returns the current token element.
- *
- * When the position is past the end of the string, it returns '\0' instead
- * of reading past the buffer: the position is a public field, and a caller
- * can set it anywhere.
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
+ * @param const struct st_reader *reader
+ *   The reader.
  *
  * @return char
- *   The current token character, or '\0' when the position is past the end
- *   of the string or the tokenizer is NULL.
- */
-char st_current_token(struct string_tokenizer *tokenizer);
-
-/**
- * String tokenizer, extracts a substring between the given delimiters.
- *
- * The current character must be start_delim. The substring begins after it and
- * ends before the next end_delim, and the position stays on that end_delim. With
- * '\0' as end_delim, it is the rest of the string.
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- * @param const char start_delim
- *   The start character on the basis of which the split will be done.
- * @param const char end_delim
- *   The end character on the basis of which the split will be done.
- *
- * @return char*
- *   Pointer to the extracted substring, or NULL on failure, also when the
- *   tokenizer is NULL. When the current character isn't start_delim, end_delim
- *   never comes, or the position is at the end of the string or past it, the
- *   function returns NULL and the position doesn't move. The caller frees the
- *   substring with allocator_free().
- */
-char *st_sub_string(struct string_tokenizer *tokenizer, const char start_delim, const char end_delim);
-
-/**
- * String tokenizer, extracts a slice of the string.
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- * @param const int length
- *   The length of the substring.
- *
- * @return char*
- *   Pointer to the extracted substring, or NULL on failure, also when the
- *   tokenizer is NULL. The caller frees it with allocator_free().
- */
-char *st_slice_string(struct string_tokenizer *tokenizer, const int length);
-
-/**
- * String tokenizer, extracts numbers from the string.
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- *
- * @return char*
- *   Pointer to the extracted numbers substring, or NULL on failure, also when
- *   the tokenizer is NULL. When the current character isn't numeric, or the
- *   position is at the end of the string or past it, the function returns NULL
- *   and the position doesn't move. The caller frees the substring with
- *   allocator_free().
- */
-char *st_extract_numbers(struct string_tokenizer *tokenizer);
-
-/**
- * String tokenizer, extracts a double value from the string.
- *
- * Extract numbers from string and converts them into to a floating-point
- * number (type double). The run of numeric characters must be one number:
- * a run that is not one number, such as "1.2.3" or "-", or that overflows
- * a double, such as "1e999", returns NULL. A value that underflows toward
- * 0 stays accepted, as the conversion returns it.
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- *
- * @return double*
- *   Pointer to the extracted double value, or NULL on failure, also when the
- *   tokenizer is NULL. The caller frees it with allocator_free().
- */
-double *st_extract_double(struct string_tokenizer *tokenizer);
-
-/**
- * String tokenizer, extracts a boolean value from the string.
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- * @param const char *bool_value
- *   The string representation of the boolean value.
- * @param const int int_value
- *   The integer representation of the boolean value.
- *
- * @return int*
- *   Pointer to the extracted boolean value as an int, or NULL on failure, also
- *   when a pointer is NULL. The caller frees it with allocator_free().
- */
-int *st_extract_boolean(struct string_tokenizer *tokenizer, const char *bool_value, const int int_value);
-
-/**
- * String tokenizer, Checks if the tokenizer starts with a given substring.
- *
- * When it matches, the position stays on the matched value's last character,
- * like st_extract_numbers() and st_sub_string() leave it, so the next
- * st_next_token() moves to the character that follows the value. When it does
- * not match, the position does not change.
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- * @param const char *needle
- *   The substring to search for.
- *
- * @return int
- *   Returns 1 if the tokenizer starts with a given substring, otherwise 0, also
- *   when a pointer is NULL.
- */
-int st_starts_with(struct string_tokenizer *tokenizer, const char *needle);
-
-/**
- * Checks if the tokenizer buffer has enough space for the requested string size.
- *
- * Without enough space, the string gets a larger block. So it has to be a block of
- * liballocator: one of st_create_empty(), or one that the caller gave to
- * st_create(). A local array must never grow. Afterwards tokenizer->string has
- * the address of the string, and an address that the caller kept is no longer
- * valid.
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- * @param const size_t size
- *   The requested string size to check.
- *
- * @return int
- *   Returns 0 if the tokenizer has enough space for the requested size and a
- *   closing NUL, otherwise 1: when the tokenizer is NULL, its position is past
- *   the end of the string, the size is too large for a block, or the memory is
- *   missing. The tokenizer doesn't change then.
- */
-int st_expand_string(struct string_tokenizer *tokenizer, const size_t size);
-
-/**
- * String tokenizer, appends the given string to the tokenizer buffer.
- *
- * The string can move to a larger block; see st_expand_string().
- *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- * @param const char *string
- *   The string to append.
- *
- * @return int
- *   Returns 0 when the string was appended, otherwise 1, also when a pointer is
+ *   The character. '\0' at the end of the text, and only there, or when the reader is
  *   NULL.
  */
-int st_append_string(struct string_tokenizer *tokenizer, const char *string);
+char st_reader_character(const struct st_reader *reader);
 
 /**
- * String tokenizer, appends the given string to the tokenizer buffer, wrapped in double quotes.
+ * Give what is left of the text, for example to show where a mistake stands.
  *
- * This function wraps the given string in double-quotes.
+ * @param const struct st_reader *reader
+ *   The reader.
  *
- * The string can move to a larger block; see st_expand_string().
+ * @return const char*
+ *   The place in the caller's text itself. An empty text at its end, or when the
+ *   reader is NULL.
+ */
+const char *st_reader_rest(const struct st_reader *reader);
+
+/**
+ * Step over the next character. At the end of the text, nothing happens.
  *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- * @param const char *string
- *   The string to append.
+ * @param struct st_reader *reader
+ *   The reader; nothing happens when it is NULL.
+ */
+void st_reader_step(struct st_reader *reader);
+
+/**
+ * Step over all blanks that come next: spaces, tabs, line ends and the other control
+ * characters, which are the characters from 1 to 32.
+ *
+ * @param struct st_reader *reader
+ *   The reader; nothing happens when it is NULL.
+ */
+void st_reader_skip_blanks(struct st_reader *reader);
+
+/**
+ * Take a text when it comes next.
+ *
+ * It compares characters, and knows nothing about words: "true" is taken from
+ * "trueish" too, and "ish" is left. Look at st_reader_character() when something must
+ * follow, or must not.
+ *
+ * @param struct st_reader *reader
+ *   The reader.
+ * @param const char *text
+ *   The text. An empty one is always there.
  *
  * @return int
- *   Returns 0 when the string was appended, otherwise 1, also when a pointer is
- *   NULL.
+ *   0 when the text was taken. 1 when another one comes, or a pointer is NULL.
  */
-int st_append_quoted_string(struct string_tokenizer *tokenizer, const char *string);
+int st_reader_take_text(struct st_reader *reader, const char *text);
 
 /**
- * String tokenizer, appends the given double value to the tokenizer buffer.
+ * Take a number of characters.
  *
- * The value is appended as its decimal text, without quotes, so callers that
- * encode numbers, such as a JSON encoder, can write it as a number. It is the
- * text that st_write_double() gives.
+ * @param struct st_reader *reader
+ *   The reader.
+ * @param size_t count
+ *   The number of characters. Each byte counts as one.
  *
- * The string can move to a larger block; see st_expand_string().
+ * @return char*
+ *   The characters with a closing NUL, which the caller frees with allocator_free().
+ *   NULL when fewer are left, the reader is NULL, or the memory is missing.
+ */
+char *st_reader_take_characters(struct st_reader *reader, size_t count);
+
+/**
+ * Take the part between two marks, such as the quotes around a text. The marks are
+ * taken too, but aren't given.
  *
- * @param struct string_tokenizer *tokenizer
- *   Pointer to the tokenizer instance.
- * @param const double *value
- *   The double value to append.
+ * @param struct st_reader *reader
+ *   The reader, on the first mark.
+ * @param char first_mark
+ *   The character before the part. '\0' is refused, because nothing follows it.
+ * @param char last_mark
+ *   The character behind the part. The part ends at the first one that comes. With
+ *   '\0', the part is all that is left.
+ *
+ * @return char*
+ *   The part with a closing NUL, which the caller frees with allocator_free(). NULL
+ *   when a mark isn't there, the reader is NULL, or the memory is missing.
+ */
+char *st_reader_take_between(struct st_reader *reader, char first_mark, char last_mark);
+
+/**
+ * Take a number, in the form that st_parse_double() reads.
+ *
+ * It ends before the first character that no number has, so before everything but
+ * digits, "+", "-", ".", "e" and "E". All of it must be one number: "10-20" and "5em"
+ * are refused.
+ *
+ * A refusal has one answer for several reasons: no number comes next, it is wrong, it
+ * is too large, or the memory is missing. To tell the end of a list from a mistake,
+ * look at st_reader_character(): it is '\0' only at the end of the text.
+ *
+ * @param struct st_reader *reader
+ *   The reader.
+ * @param double *value_out
+ *   Receives the number, on success only.
  *
  * @return int
- *   Returns 0 when the value was appended, otherwise 1, also when a pointer is
- *   NULL.
+ *   0 on success, otherwise 1, also when a pointer is NULL.
  */
-int st_append_double(struct string_tokenizer *tokenizer, const double *value);
+int st_reader_take_double(struct st_reader *reader, double *value_out);
 
 /**
- * Determines if a character is a numeric token.
+ * Create an empty buffer.
  *
- * @param const char token
- *   The character to validate.
+ * @param size_t capacity
+ *   The number of characters that it has room for at first. It grows when it needs
+ *   more, so this only saves time.
+ *
+ * @return struct st_buffer*
+ *   The buffer, which st_buffer_destroy() frees. NULL when the memory is missing, or
+ *   the capacity is too large for a block. Every function below takes that NULL, and
+ *   refuses.
+ */
+struct st_buffer *st_buffer_create(size_t capacity);
+
+/**
+ * Free a buffer, with the text that nobody took.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer; nothing happens when it is NULL.
+ */
+void st_buffer_destroy(struct st_buffer *buffer);
+
+/**
+ * Append a text.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer. It gets all of the text or nothing.
+ * @param const char *text
+ *   The text.
  *
  * @return int
- *   Returns 1 if value is a number or a numeric string, 0 otherwise.
+ *   0 on success. 1 when a pointer is NULL, the memory is missing, or an earlier piece
+ *   was refused.
  */
-static inline int st_is_numeric(const char token) {
-  if (token == '-' || token == '+') {
-    return 1;
-  }
-  if (token >= '0' && token <= '9') {
-    return 1;
-  }
-  if (token == '.') {
-    return 1;
-  }
-  if (token == 'e' || token == 'E') {
-    return 1;
-  }
-  return 0;
-}
+int st_buffer_append(struct st_buffer *buffer, const char *text);
 
 /**
- * Converts an integer into a numeric string.
+ * Append a text between two double quotes. A quote inside the text stays as it is.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer. It gets the text with both quotes or nothing.
+ * @param const char *text
+ *   The text.
+ *
+ * @return int
+ *   0 on success. 1 when a pointer is NULL, the memory is missing, or an earlier piece
+ *   was refused.
+ */
+int st_buffer_append_quoted(struct st_buffer *buffer, const char *text);
+
+/**
+ * Append a number, as st_write_double() writes it.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer. It gets all of the number or nothing.
+ * @param double value
+ *   The number.
+ *
+ * @return int
+ *   0 on success. 1 when the buffer is NULL, the memory is missing, or an earlier
+ *   piece was refused.
+ */
+int st_buffer_append_double(struct st_buffer *buffer, double value);
+
+/**
+ * Take the text out of a buffer. The buffer is empty then, and can build another one.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer.
+ *
+ * @return char*
+ *   The text, which the caller frees with allocator_free(). It is an empty text when
+ *   nothing was appended. NULL when a piece was refused, the buffer is NULL, or the
+ *   memory is missing.
+ */
+char *st_buffer_take_text(struct st_buffer *buffer);
+
+/**
+ * Write a whole number as a text.
  *
  * @param int value
- *   The integer value to convert.
+ *   The number.
  *
  * @return char*
- *   A pointer to the resulting numeric string, or NULL on failure.
- *   The caller frees it with allocator_free().
+ *   The text, which the caller frees with allocator_free(). NULL when the memory is
+ *   missing.
  */
 char *st_itos(int value);
 
 /**
- * Converts a long double into a numeric string.
+ * Write a long double as a text for a person to read.
  *
- * The text has 13 decimals, and a point as its decimal sign in every language.
+ * It has 13 decimals, and no exponent. So a number loses its later digits, and a small
+ * one becomes 0: 1e-20 is "0.0000000000000". For a text that a program reads back,
+ * take st_write_double().
+ *
+ * The decimal sign is a point, whatever language the program has set. Infinity and
+ * "not a number" become "inf" and "nan", the second one always without a sign.
  *
  * @param long double value
- *   The long double value to convert.
+ *   The number.
  *
  * @return char*
- *   A pointer to the resulting numeric string, or NULL on failure.
- *   The caller frees it with allocator_free().
+ *   The text, which the caller frees with allocator_free(). NULL when the memory is
+ *   missing.
  */
 char *st_ldtos(long double value);
 
 /**
- * Converts a numeric string into a long double.
- *
- * The whole text must be one number, but for spaces before it. It can have each
- * form that strtold() reads (C11, section 7.22.1.3), so hexadecimal numbers, "inf"
- * and "nan" are read too. The decimal sign is a point, whatever language the
- * program has set.
- *
- * @param const char *numeric_string
- *   A pointer to the null-terminated numeric string to convert.
- *
- * @return long double
- *   The resulting long double, with errno 0. If the conversion fails, returns 0
- *   and sets errno: EINVAL when the pointer is NULL or the text isn't one number,
- *   ERANGE when the number is too large or too small for a long double, and
- *   ENOMEM when there is no memory. Only a language with another decimal sign
- *   needs memory.
- */
-long double st_stold(const char *numeric_string);
-
-/**
- * Writes a double as a text that gives the same double when it is read.
+ * Write a double as a text that gives the same double when it is read.
  *
  * The text has 17 significant digits, as many as any double needs to be read back
  * (DBL_DECIMAL_DIG in C11, section 5.2.4.2.2), and an exponent when it needs one,
@@ -413,7 +321,7 @@ long double st_stold(const char *numeric_string);
 int st_write_double(double value, char *text, size_t size);
 
 /**
- * Writes a double short, for a person to read: "0.1", and not
+ * Write a double short, for a person to read: "0.1", and not
  * "0.10000000000000001".
  *
  * It takes the fewest digits with which printf() writes a text that gives the same
@@ -440,7 +348,7 @@ int st_write_double(double value, char *text, size_t size);
 int st_write_short_double(double value, char *text, size_t size);
 
 /**
- * Reads a whole number from the first characters of a text, or refuses it.
+ * Read a whole number from the first characters of a text, or refuse it.
  *
  * All of these characters must be digits. Leading zeros are accepted. A space, a
  * sign and any other character are refused.
@@ -459,7 +367,7 @@ int st_write_short_double(double value, char *text, size_t size);
 int st_parse_size(const char *text, size_t length, size_t *value_out);
 
 /**
- * Reads a decimal number from a whole text, or refuses the text.
+ * Read a decimal number from a whole text, or refuse the text.
  *
  * The text must be one number and nothing else, in the first of the forms that
  * strtod() reads (C11, section 7.22.1.3): a sign or none, digits with one point or
@@ -468,6 +376,8 @@ int st_parse_size(const char *text, size_t length, size_t *value_out);
  * refused. The decimal sign is a point, whatever language the program has set. A
  * number that is too small for a double gives what strtod() gives: the nearest
  * one, or 0.
+ *
+ * errno stays as it was.
  *
  * @param const char *text
  *   The text, with its closing NUL.
@@ -482,22 +392,39 @@ int st_parse_size(const char *text, size_t length, size_t *value_out);
 int st_parse_double(const char *text, double *value_out);
 
 /**
- * Copies a string to a new block.
+ * Read a decimal number from a whole text as a long double, or refuse the text.
  *
- * The copy holds the string's characters and its closing NUL. The function is
- * plain C11, so callers need no POSIX string function.
+ * In everything but the type it is like st_parse_double(): the same texts are
+ * numbers, a number that is too small gives the nearest long double, and errno stays
+ * as it was.
+ *
+ * @param const char *text
+ *   The text, with its closing NUL.
+ * @param long double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return int
+ *   0 on success. 1 when a pointer is NULL, the text isn't one number, the
+ *   number is too large for a long double, or there is no memory.
+ */
+int st_parse_long_double(const char *text, long double *value_out);
+
+/**
+ * Copy a text to a new block.
+ *
+ * The function is plain C11, so callers need no POSIX string function.
  *
  * @param const char *string
- *   The string to copy.
+ *   The text.
  *
  * @return char*
- *   A pointer to the new copy, or NULL when string is NULL or the allocation
- *   fails. The caller frees it with allocator_free().
+ *   The copy with its closing NUL, which the caller frees with allocator_free(). NULL
+ *   when string is NULL, or the memory is missing.
  */
 char *st_copy_string(const char *string);
 
 /**
- * Copies the first characters of a text to a new block, and adds a closing NUL.
+ * Copy the first characters of a text to a new block, and add a closing NUL.
  *
  * A NUL among these characters is copied like any other character.
  *
@@ -513,7 +440,7 @@ char *st_copy_string(const char *string);
 char *st_copy_characters(const char *text, size_t length);
 
 /**
- * Writes a character as UTF-8, as section 3 of RFC 3629 describes it.
+ * Write a character as UTF-8, as section 3 of RFC 3629 describes it.
  *
  * It writes no closing NUL, so a caller can put characters one after the other.
  *
@@ -530,7 +457,7 @@ char *st_copy_characters(const char *text, size_t length);
 size_t st_write_utf8(uint32_t character, char *bytes);
 
 /**
- * Gives the end of a text, with no more bytes than asked for: of a long path in a
+ * Give the end of a text, with no more bytes than asked for: of a long path in a
  * message, for example, the part with the name of the file.
  *
  * It never starts in the middle of a character of UTF-8, but at the next one. For
@@ -549,7 +476,42 @@ size_t st_write_utf8(uint32_t character, char *bytes);
 const char *st_text_end(const char *text, size_t length);
 
 /**
- * Reads the value of a hexadecimal digit.
+ * Find out how much of a text fits without a character that is cut: for a message with
+ * little room, for example, or behind snprintf(), which cuts between any two bytes.
+ *
+ * The start ends with a whole character of UTF-8. When the last one lost a part of its
+ * bytes, what is left of it isn't counted. Like st_text_end(), it looks at the marks of
+ * the bytes alone, and doesn't check that the text is UTF-8.
+ *
+ * @param const char *text
+ *   The text. It needs no closing NUL when it has as many bytes as length says.
+ * @param size_t length
+ *   The most bytes that the start may have.
+ *
+ * @return size_t
+ *   The number of bytes of the start. 0 when text is NULL, or not even the first
+ *   character fits.
+ */
+size_t st_text_start(const char *text, size_t length);
+
+/**
+ * Look for a control character at the start of a text. In a terminal, such a character
+ * can move the cursor or hide a line, so text from outside shouldn't bring one along.
+ *
+ * These are U+0001 to U+001F and U+007F with one byte, and U+0080 to U+009F with two
+ * bytes in UTF-8. A tab and a line end are among them.
+ *
+ * @param const char *text
+ *   The text, with its closing NUL.
+ *
+ * @return size_t
+ *   The number of its bytes, 1 or 2. 0 when the text begins with another character, is
+ *   empty, or is NULL.
+ */
+size_t st_control_length(const char *text);
+
+/**
+ * Read the value of a hexadecimal digit.
  *
  * @param char digit
  *   The digit, in capitals or not.
