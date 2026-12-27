@@ -20,21 +20,37 @@
 #define DECIMAL_SIGN_SIZE (MB_LEN_MAX + 4)
 
 /**
+ * Tell whether the first characters of a text are digits.
+ *
+ * @param const char *text
+ *   The text. It may have no closing NUL.
+ * @param size_t length
+ *   How many of its characters are looked at.
+ *
+ * @return int
+ *   1 when all of them are; otherwise 0.
+ */
+static int are_digits(const char *text, size_t length) {
+  for (size_t i = 0; i < length; i++) {
+    if (text[i] < '0' || text[i] > '9') {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+/**
  * Append a digit to a whole number, or refuse it.
  *
  * @param size_t *value
  *   The number. It changes on success only.
  * @param char character
- *   The digit.
+ *   The digit, from '0' to '9'.
  *
  * @return int
- *   0 on success. 1 when the character is no digit, or the number doesn't fit a size_t
- *   with it.
+ *   0 on success. 1 when the number doesn't fit a size_t with it.
  */
 static int append_digit(size_t *value, char character) {
-  if (character < '0' || character > '9') {
-    return 1;
-  }
   size_t digit = (size_t)(character - '0');
   if (*value > (SIZE_MAX - digit) / 10) {
     return 1;
@@ -44,18 +60,22 @@ static int append_digit(size_t *value, char character) {
 }
 
 /** {@inheritdoc} */
-int st_parse_size(const char *text, size_t length, size_t *value_out) {
+enum st_number_status st_parse_size(const char *text, size_t length, size_t *value_out) {
   if (text == NULL || value_out == NULL || length == 0) {
-    return 1;
+    return ST_NUMBER_WRONG;
+  }
+  // First of all, because a wrong character can stand behind too many digits.
+  if (!are_digits(text, length)) {
+    return ST_NUMBER_WRONG;
   }
   size_t value = 0;
-  for (size_t i = 0; i < length; ++i) {
+  for (size_t i = 0; i < length; i++) {
     if (append_digit(&value, text[i]) != 0) {
-      return 1;
+      return ST_NUMBER_TOO_LARGE;
     }
   }
   *value_out = value;
-  return 0;
+  return ST_NUMBER_READ;
 }
 
 /**
@@ -162,8 +182,8 @@ static int is_decimal_number(const char *text) {
  */
 static void find_decimal_sign(char *sign) {
   char sample[DECIMAL_SIGN_SIZE] = "";
-  // A text this short takes printf() no memory, so it can't fail. gcc counts on that, and
-  // would leave out a look at the result.
+  // printf() needs no memory for a text this short, so it can't fail. gcc counts on that,
+  // and would leave out a look at the result.
   (void)snprintf(sample, sizeof(sample), "%.1f", 0.5);
   size_t sign_length = strcspn(&sample[1], "5");
   memcpy(sign, &sample[1], sign_length);
@@ -206,17 +226,21 @@ static char *copy_for_language(const char *text) {
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return int
- *   0 on success. 1 when strtod() stops before the end of the text.
+ * @return enum st_number_status
+ *   What the text is. It is wrong when strtod() stops before its end.
  */
-static int read_double(const char *text, double *value_out) {
+static enum st_number_status read_double(const char *text, double *value_out) {
   char *end = NULL;
   double value = strtod(text, &end);
   if (*end != '\0') {
-    return 1;
+    return ST_NUMBER_WRONG;
+  }
+  // A number that is too large gives infinity.
+  if (!isfinite(value)) {
+    return ST_NUMBER_TOO_LARGE;
   }
   *value_out = value;
-  return 0;
+  return ST_NUMBER_READ;
 }
 
 /**
@@ -227,42 +251,38 @@ static int read_double(const char *text, double *value_out) {
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return int
- *   0 on success. 1 when there is no memory.
+ * @return enum st_number_status
+ *   What came of it.
  */
-static int read_double_with_point(const char *text, double *value_out) {
-  if (read_double(text, value_out) == 0) {
-    return 0;
+static enum st_number_status read_double_with_point(const char *text, double *value_out) {
+  enum st_number_status status = read_double(text, value_out);
+  if (status != ST_NUMBER_WRONG) {
+    return status;
   }
   // The text is a number, so strtod() can only have stopped at its point: this language
   // has another decimal sign.
   char *copy = copy_for_language(text);
   if (copy == NULL) {
-    return 1;
+    return ST_NUMBER_NO_MEMORY;
   }
-  int status = read_double(copy, value_out);
+  status = read_double(copy, value_out);
   allocator_free(copy);
   return status;
 }
 
 /** {@inheritdoc} */
-int st_parse_double(const char *text, double *value_out) {
+enum st_number_status st_parse_double(const char *text, double *value_out) {
   // strtod() takes more than a decimal number, such as spaces and "inf" (C11, section
   // 7.22.1.3).
   if (text == NULL || value_out == NULL || !is_decimal_number(text)) {
-    return 1;
+    return ST_NUMBER_WRONG;
   }
-  // It sets errno for a number that is too small, which is no mistake here.
+  // It sets errno for a number that is too large or too small. The status says the first
+  // one, and the second one is no mistake here.
   int error = errno;
-  double value = 0;
-  int status = read_double_with_point(text, &value);
+  enum st_number_status status = read_double_with_point(text, value_out);
   errno = error;
-  // A number that is too large gives infinity.
-  if (status != 0 || !isfinite(value)) {
-    return 1;
-  }
-  *value_out = value;
-  return 0;
+  return status;
 }
 
 /**
@@ -273,17 +293,21 @@ int st_parse_double(const char *text, double *value_out) {
  * @param long double *value_out
  *   Receives the number, on success only.
  *
- * @return int
- *   0 on success. 1 when strtold() stops before the end of the text.
+ * @return enum st_number_status
+ *   What the text is. It is wrong when strtold() stops before its end.
  */
-static int read_long_double(const char *text, long double *value_out) {
+static enum st_number_status read_long_double(const char *text, long double *value_out) {
   char *end = NULL;
   long double value = strtold(text, &end);
   if (*end != '\0') {
-    return 1;
+    return ST_NUMBER_WRONG;
+  }
+  // A number that is too large gives infinity.
+  if (!isfinite(value)) {
+    return ST_NUMBER_TOO_LARGE;
   }
   *value_out = value;
-  return 0;
+  return ST_NUMBER_READ;
 }
 
 /**
@@ -294,40 +318,36 @@ static int read_long_double(const char *text, long double *value_out) {
  * @param long double *value_out
  *   Receives the number, on success only.
  *
- * @return int
- *   0 on success. 1 when there is no memory.
+ * @return enum st_number_status
+ *   What came of it.
  */
-static int read_long_double_with_point(const char *text, long double *value_out) {
-  if (read_long_double(text, value_out) == 0) {
-    return 0;
+static enum st_number_status read_long_double_with_point(const char *text, long double *value_out) {
+  enum st_number_status status = read_long_double(text, value_out);
+  if (status != ST_NUMBER_WRONG) {
+    return status;
   }
   // The text is a number, so strtold() can only have stopped at its point: this language
   // has another decimal sign.
   char *copy = copy_for_language(text);
   if (copy == NULL) {
-    return 1;
+    return ST_NUMBER_NO_MEMORY;
   }
-  int status = read_long_double(copy, value_out);
+  status = read_long_double(copy, value_out);
   allocator_free(copy);
   return status;
 }
 
 /** {@inheritdoc} */
-int st_parse_long_double(const char *text, long double *value_out) {
+enum st_number_status st_parse_long_double(const char *text, long double *value_out) {
   // strtold() takes more than a decimal number, such as spaces and "inf" (C11, section
   // 7.22.1.3).
   if (text == NULL || value_out == NULL || !is_decimal_number(text)) {
-    return 1;
+    return ST_NUMBER_WRONG;
   }
-  // It sets errno for a number that is too small, which is no mistake here.
+  // It sets errno for a number that is too large or too small. The status says the first
+  // one, and the second one is no mistake here.
   int error = errno;
-  long double value = 0;
-  int status = read_long_double_with_point(text, &value);
+  enum st_number_status status = read_long_double_with_point(text, value_out);
   errno = error;
-  // A number that is too large gives infinity.
-  if (status != 0 || !isfinite(value)) {
-    return 1;
-  }
-  *value_out = value;
-  return 0;
+  return status;
 }

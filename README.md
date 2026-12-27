@@ -18,10 +18,11 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
 - **Building:** `st_buffer_create()` gives an empty buffer, which grows when it needs room. It
   remembers a piece that was refused, so you can append as often as you like, and look once.
 - **Numbers:** `st_itos()` and `st_ldtos()` write a number as a new text. `st_parse_size()`,
-  `st_parse_double()` and `st_parse_long_double()` read a number or say that the text isn't one.
-  `st_write_double()` writes one that `st_parse_double()` reads back bit for bit, and
-  `st_write_short_double()` does it with as few digits as `printf()` needs for that. The decimal
-  sign is always a point, also in a program that is set to a language with a comma.
+  `st_parse_double()` and `st_parse_long_double()` read a number, or say why not: the text isn't
+  one, it is too large for its type, or there is no memory. `st_write_double()` writes one that
+  `st_parse_double()` reads back bit for bit, and `st_write_short_double()` does it with as few
+  digits as `printf()` needs for that. The decimal sign is always a point, also in a program that is
+  set to a language with a comma.
 - **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8. `st_text_end()` and
   `st_text_start()` give the end or the start of a long text without cutting one, and
   `st_control_length()` finds a control character before it reaches a terminal.
@@ -115,21 +116,29 @@ outside, take [libndjson](https://github.com/adrian-tech-enthusiast/libndjson).
 #include <stdlib.h>
 #include <strutils.h>
 
+// What stands in the way, by the status of the last number.
+static const char *const reasons[] = {
+  [ST_NUMBER_READ] = "no comma",
+  [ST_NUMBER_WRONG] = "no number",
+  [ST_NUMBER_TOO_LARGE] = "a number that is too large",
+  [ST_NUMBER_NO_MEMORY] = "no memory for the number"
+};
+
 int main(void) {
   struct st_reader reader;
   // Only a text that is NULL is refused.
   (void)st_reader_start(&reader, "3.5,-20,8");
   double sum = 0.0;
-  int status = 0;
+  enum st_number_status status = ST_NUMBER_READ;
   // A number comes first, and another one behind each comma.
   do {
     double number = 0.0;
     status = st_reader_take_double(&reader, &number);
     sum += number;
-  } while (status == 0 && st_reader_take_text(&reader, ",") == 0);
+  } while (status == ST_NUMBER_READ && st_reader_take_text(&reader, ",") == 0);
   // The last number has to stand at the end of the text.
-  if (status != 0 || st_reader_character(&reader) != '\0') {
-    fprintf(stderr, "There is no number at \"%s\".\n", st_reader_rest(&reader));
+  if (status != ST_NUMBER_READ || st_reader_character(&reader) != '\0') {
+    fprintf(stderr, "There is %s at \"%s\".\n", reasons[status], st_reader_rest(&reader));
     return EXIT_FAILURE;
   }
   printf("The sum is %.1f.\n", sum);
@@ -139,7 +148,7 @@ int main(void) {
 
 It prints `The sum is -8.5.` With `"3.5,-20,"`, it prints no sum, but `There is no number at "".`:
 nothing stands behind the last comma. With `"3.5,-20,1e999,8"`, it prints
-`There is no number at "1e999,8".`: that number is too large for a `double`.
+`There is a number that is too large at "1e999,8".`: a `double` can't hold it.
 
 ### Compiling
 
@@ -166,13 +175,13 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_reader_character()`, `st_reader_rest()` | give the next character, and all that is left, without taking it |
 | `st_reader_step()`, `st_reader_skip_blanks()` | step over one character, and over all blanks |
 | `st_reader_take_text()` | takes a text such as `true` when it comes next |
-| `st_reader_take_double()` | takes a number |
+| `st_reader_take_double()` | takes a number, or says why not |
 | `st_reader_take_between()`, `st_reader_take_characters()` | take the part between two marks, or a number of characters |
 | `st_buffer_create()`, `st_buffer_destroy()` | make an empty buffer, and free it |
 | `st_buffer_append()`, `st_buffer_append_quoted()`, `st_buffer_append_double()` | add to the end of the buffer |
 | `st_buffer_take_text()` | gives you the text, and leaves the buffer empty |
 | `st_itos()`, `st_ldtos()` | write a number as a new text, for a person to read |
-| `st_parse_size()`, `st_parse_double()`, `st_parse_long_double()` | read a text that must be one whole number, or one decimal number |
+| `st_parse_size()`, `st_parse_double()`, `st_parse_long_double()` | read a text that must be one whole number, or one decimal number, or say why it is refused |
 | `st_write_double()` | writes a decimal number into a place of yours, with 17 digits |
 | `st_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |

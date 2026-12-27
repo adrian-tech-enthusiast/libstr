@@ -149,10 +149,34 @@ static enum allocator_job_result write_long_double(void *context) {
 static enum allocator_job_result parse_double(void *context) {
   (void)context;
   double value = -1.0;
-  if (st_parse_double("1.5", &value) == 0) {
+  enum st_number_status status = st_parse_double("1.5", &value);
+  if (status == ST_NUMBER_READ) {
     return (value == 1.5) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == ST_NUMBER_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+}
+
+/**
+ * Take a double from a longer text.
+ *
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result take_double(void *context) {
+  (void)context;
+  struct st_reader reader;
+  (void)st_reader_start(&reader, "1.5,");
+  double value = -1.0;
+  enum st_number_status status = st_reader_take_double(&reader, &value);
+  char next = st_reader_character(&reader);
+  if (status == ST_NUMBER_READ) {
+    return (value == 1.5 && next == ',') ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+  }
+  int is_untouched = value == -1.0 && next == '1';
+  return (status == ST_NUMBER_NO_MEMORY && is_untouched != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -167,10 +191,11 @@ static enum allocator_job_result parse_double(void *context) {
 static enum allocator_job_result parse_long_double(void *context) {
   (void)context;
   long double value = -1.0L;
-  if (st_parse_long_double("1.5", &value) == 0) {
+  enum st_number_status status = st_parse_long_double("1.5", &value);
+  if (status == ST_NUMBER_READ) {
     return (value == 1.5L) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == ST_NUMBER_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -307,6 +332,8 @@ int run_allocation_unit_tests(void) {
     {"st_parse_double()", parse_double, 0, "C"},
     {"st_parse_double() in Spanish", parse_double, 1, "es_ES.utf8"},
     {"st_parse_long_double() in Spanish", parse_long_double, 1, "es_ES.utf8"},
+    {"st_reader_take_double()", take_double, 1, "C"},
+    {"st_reader_take_double() in Spanish", take_double, 2, "es_ES.utf8"},
     {"st_write_short_double() in Spanish", write_short_double, 0, "es_ES.utf8"}
   };
   int failure_count = 0;

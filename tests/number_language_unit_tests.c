@@ -98,6 +98,26 @@ struct double_case {
 };
 
 /**
+ * A text that is refused, and why.
+ */
+struct refused_case {
+
+  /**
+   * The text.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * The reason.
+   *
+   * @var enum st_number_status reason.
+   */
+  enum st_number_status reason;
+};
+
+/**
  * A long double and its text.
  */
 struct long_double_case {
@@ -181,11 +201,11 @@ static int is_under_valgrind(void) {
  */
 static int check_parsed_double(const char *language, const struct double_case *expected) {
   double value = UNTOUCHED_DOUBLE;
-  int status = st_parse_double(expected->text, &value);
+  enum st_number_status status = st_parse_double(expected->text, &value);
   int is_same = unit_test_is_same_number(value, expected->value);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_parse_double() reads %s (%d)", expected->text, status);
-  return unit_test_report(language, status == 0 && is_same != 0, name);
+  (void)snprintf(name, sizeof(name), "st_parse_double() reads %s (%d)", expected->text, (int)status);
+  return unit_test_report(language, status == ST_NUMBER_READ && is_same != 0, name);
 }
 
 /**
@@ -217,7 +237,29 @@ static int check_parsed_doubles(const char *language) {
 }
 
 /**
- * Give st_parse_double() texts that are no number in any language.
+ * The texts that st_parse_double() refuses in every language, each for the same reason.
+ * Of the numbers that are too large, the ones with a point are copied for a language with
+ * a comma, and the other one isn't.
+ */
+static const struct refused_case refused_doubles[] = {
+  {"", ST_NUMBER_WRONG},
+  {"1,5", ST_NUMBER_WRONG},
+  {",5", ST_NUMBER_WRONG},
+  {"1.234,5", ST_NUMBER_WRONG},
+  {"1,234.5", ST_NUMBER_WRONG},
+  {"1.2.3", ST_NUMBER_WRONG},
+  {"1.5x", ST_NUMBER_WRONG},
+  {"1.5 ", ST_NUMBER_WRONG},
+  {".", ST_NUMBER_WRONG},
+  {"1e", ST_NUMBER_WRONG},
+  {"1" ARABIC_DECIMAL_SIGN "5", ST_NUMBER_WRONG},
+  {"1.5e999", ST_NUMBER_TOO_LARGE},
+  {"15e999", ST_NUMBER_TOO_LARGE},
+  {"-1.8e308", ST_NUMBER_TOO_LARGE}
+};
+
+/**
+ * Give st_parse_double() texts that it refuses in every language, for the same reason.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -226,15 +268,15 @@ static int check_parsed_doubles(const char *language) {
  *   The number of failed checks.
  */
 static int check_refused_doubles(const char *language) {
-  static const char *const texts[] = {"", "1,5", ",5", "1.234,5", "1,234.5", "1.2.3", "1.5x", "1.5 ", ".", "1.5e999", "1" ARABIC_DECIMAL_SIGN "5"};
   int failure_count = 0;
-  for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
+  for (size_t i = 0; i < sizeof(refused_doubles) / sizeof(refused_doubles[0]); i++) {
+    const struct refused_case *expected = &refused_doubles[i];
     double value = UNTOUCHED_DOUBLE;
-    int status = st_parse_double(texts[i], &value);
+    enum st_number_status status = st_parse_double(expected->text, &value);
     int is_untouched = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
     char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "st_parse_double() refuses \"%s\" (%d)", texts[i], status);
-    failure_count += unit_test_report(language, status == 1 && is_untouched != 0, name);
+    (void)snprintf(name, sizeof(name), "st_parse_double() refuses \"%s\" (%d)", expected->text, (int)status);
+    failure_count += unit_test_report(language, status == expected->reason && is_untouched != 0, name);
   }
   return failure_count;
 }
@@ -252,10 +294,10 @@ static int check_refused_doubles(const char *language) {
  */
 static int check_long_double(const char *language, const struct long_double_case *expected) {
   long double value = UNTOUCHED_DOUBLE;
-  int status = st_parse_long_double(expected->text, &value);
+  enum st_number_status status = st_parse_long_double(expected->text, &value);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_parse_long_double() reads %s (%d)", expected->text, status);
-  return unit_test_report(language, status == 0 && value == expected->value, name);
+  (void)snprintf(name, sizeof(name), "st_parse_long_double() reads %s (%d)", expected->text, (int)status);
+  return unit_test_report(language, status == ST_NUMBER_READ && value == expected->value, name);
 }
 
 /**
@@ -284,22 +326,22 @@ static int check_parsed_long_doubles(const char *language) {
 }
 
 /**
- * Check that st_parse_long_double() refuses a text.
+ * Check that st_parse_long_double() refuses a text for a reason.
  *
  * @param const char *language
  *   The language that the program has now.
- * @param const char *text
- *   The text.
+ * @param const struct refused_case *expected
+ *   The text and the reason.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_refused_long_double(const char *language, const char *text) {
+static int check_refused_long_double(const char *language, const struct refused_case *expected) {
   long double value = UNTOUCHED_DOUBLE;
-  int status = st_parse_long_double(text, &value);
+  enum st_number_status status = st_parse_long_double(expected->text, &value);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_parse_long_double() refuses \"%s\" (%d)", text, status);
-  return unit_test_report(language, status == 1 && value == UNTOUCHED_DOUBLE, name);
+  (void)snprintf(name, sizeof(name), "st_parse_long_double() refuses \"%s\" (%d)", expected->text, (int)status);
+  return unit_test_report(language, status == expected->reason && value == UNTOUCHED_DOUBLE, name);
 }
 
 /**
@@ -316,13 +358,14 @@ static int check_refused_long_doubles(const char *language) {
   static const char *const texts[] = {"", " ", "invalid", " 15", "0x1.8p1", "inf", "nan", "1,5", ",5", "1.234,5", "1,234.5", "1.2.3", "1.5x", "1.5 ", "1" ARABIC_DECIMAL_SIGN "5"};
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
-    failure_count += check_refused_long_double(language, texts[i]);
+    const struct refused_case expected = {.text = texts[i], .reason = ST_NUMBER_WRONG};
+    failure_count += check_refused_long_double(language, &expected);
   }
   long double value = UNTOUCHED_DOUBLE;
-  int status = st_parse_long_double(NULL, &value);
-  failure_count += unit_test_report(language, status == 1 && value == UNTOUCHED_DOUBLE, "st_parse_long_double() refuses no text");
+  enum st_number_status status = st_parse_long_double(NULL, &value);
+  failure_count += unit_test_report(language, status == ST_NUMBER_WRONG && value == UNTOUCHED_DOUBLE, "st_parse_long_double() refuses no text");
   status = st_parse_long_double("1.5", NULL);
-  failure_count += unit_test_report(language, status == 1, "st_parse_long_double() refuses no place for the number");
+  failure_count += unit_test_report(language, status == ST_NUMBER_WRONG, "st_parse_long_double() refuses no place for the number");
   return failure_count;
 }
 
@@ -341,9 +384,15 @@ static int check_large_long_doubles(const char *language) {
     return 0;
   }
   static const struct long_double_case largest = {"1.18973149535723176502e+4932", LDBL_MAX};
+  static const struct refused_case too_large[] = {
+    {"1.5e99999", ST_NUMBER_TOO_LARGE},
+    {"-1.5e99999", ST_NUMBER_TOO_LARGE},
+    {"15e99999", ST_NUMBER_TOO_LARGE}
+  };
   int failure_count = check_long_double(language, &largest);
-  failure_count += check_refused_long_double(language, "1.5e99999");
-  failure_count += check_refused_long_double(language, "-1.5e99999");
+  for (size_t i = 0; i < sizeof(too_large) / sizeof(too_large[0]); i++) {
+    failure_count += check_refused_long_double(language, &too_large[i]);
+  }
   return failure_count;
 }
 
@@ -388,10 +437,10 @@ static int check_taken_double(const char *language) {
   struct st_reader reader;
   (void)st_reader_start(&reader, "2.25,7");
   double value = UNTOUCHED_DOUBLE;
-  int status = st_reader_take_double(&reader, &value);
+  enum st_number_status status = st_reader_take_double(&reader, &value);
   char next = st_reader_character(&reader);
   int is_same = unit_test_is_same_number(value, 2.25);
-  return unit_test_report(language, status == 0 && is_same != 0 && next == ',', "st_reader_take_double() takes the number up to the comma");
+  return unit_test_report(language, status == ST_NUMBER_READ && is_same != 0 && next == ',', "st_reader_take_double() takes the number up to the comma");
 }
 
 /**
@@ -429,13 +478,13 @@ static int check_long_text(const char *language) {
     return unit_test_report(language, 0, "there is memory for the long text");
   }
   double value = UNTOUCHED_DOUBLE;
-  int status = st_parse_double(text, &value);
+  enum st_number_status status = st_parse_double(text, &value);
   long double long_value = UNTOUCHED_DOUBLE;
-  int long_status = st_parse_long_double(text, &long_value);
+  enum st_number_status long_status = st_parse_long_double(text, &long_value);
   allocator_free(text);
   int is_one = unit_test_is_same_number(value, 1.0);
-  int failure_count = unit_test_report(language, status == 0 && is_one != 0, "st_parse_double() reads a number with 100,000 characters");
-  failure_count += unit_test_report(language, long_status == 0 && long_value == 1.0L, "st_parse_long_double() reads a number with 100,000 characters");
+  int failure_count = unit_test_report(language, status == ST_NUMBER_READ && is_one != 0, "st_parse_double() reads a number with 100,000 characters");
+  failure_count += unit_test_report(language, long_status == ST_NUMBER_READ && long_value == 1.0L, "st_parse_long_double() reads a number with 100,000 characters");
   return failure_count;
 }
 
@@ -702,8 +751,8 @@ static double make_double(uint64_t bits) {
  */
 static int is_read_back(const char *text, double value) {
   double value_back = UNTOUCHED_DOUBLE;
-  int status = st_parse_double(text, &value_back);
-  return status == 0 && unit_test_is_same_number(value_back, value);
+  enum st_number_status status = st_parse_double(text, &value_back);
+  return status == ST_NUMBER_READ && unit_test_is_same_number(value_back, value);
 }
 
 /**
