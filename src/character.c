@@ -136,15 +136,15 @@ static int is_following_byte(char byte) {
 }
 
 /** {@inheritdoc} */
-const char *st_text_end(const char *text, size_t length) {
+const char *st_text_end(const char *text, size_t most_bytes) {
   if (text == NULL) {
     return NULL;
   }
   size_t text_length = strlen(text);
-  if (text_length <= length) {
+  if (text_length <= most_bytes) {
     return text;
   }
-  const char *end = &text[text_length - length];
+  const char *end = &text[text_length - most_bytes];
   // The search ends at the closing NUL at the latest.
   while (is_following_byte(*end)) {
     end++;
@@ -171,12 +171,12 @@ static size_t read_following_count(char first_byte) {
 }
 
 /** {@inheritdoc} */
-size_t st_text_start(const char *text, size_t length) {
+size_t st_text_start(const char *text, size_t most_bytes) {
   if (text == NULL) {
     return 0;
   }
-  const char *closing_nul = memchr(text, '\0', length);
-  size_t end = (closing_nul != NULL) ? (size_t)(closing_nul - text) : length;
+  const char *closing_nul = memchr(text, '\0', most_bytes);
+  size_t end = (closing_nul != NULL) ? (size_t)(closing_nul - text) : most_bytes;
   // Back to the first byte of the last character: it stands right before this place.
   size_t place = end;
   while (place > 0 && is_following_byte(text[place - 1])) {
@@ -199,7 +199,7 @@ size_t st_control_length(const char *text) {
   if (first < SPACE || first == DELETE_CHARACTER) {
     return 1;
   }
-  // The text has a second byte, and be it the closing NUL.
+  // The second byte is there: it is the closing NUL at the latest.
   unsigned char second = (unsigned char)text[1];
   if (first == CONTROL_FIRST_BYTE && second >= FOLLOWING_MARK && second <= LAST_CONTROL_SECOND_BYTE) {
     return 2;

@@ -6,8 +6,9 @@
 
 A C library that reads and builds texts: a reader that takes a text apart piece by piece, a buffer
 that grows as you append to it, and conversions between numbers and texts. It writes UTF-8 as
-[RFC 3629](https://www.rfc-editor.org/rfc/rfc3629) defines it, and reads numbers in the forms that
-the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) gives `strtod()`.
+[RFC 3629](https://www.rfc-editor.org/rfc/rfc3629) defines it, and reads decimal numbers in the
+form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) gives
+`strtod()`.
 
 ## Features
 
@@ -104,7 +105,8 @@ int main(void) {
 }
 ```
 
-It prints `"price": 12.5`.
+It prints `"price": 12.5`. A quote inside a text stays as it is, so for JSON with texts from
+outside, take [libndjson](https://github.com/adrian-tech-enthusiast/libndjson).
 
 ### Example 2: read numbers from a text
 
@@ -118,14 +120,15 @@ int main(void) {
   // Only a text that is NULL is refused.
   (void)st_reader_start(&reader, "3.5,-20,8");
   double sum = 0.0;
-  double number = 0.0;
-  while (st_reader_take_double(&reader, &number) == 0) {
+  int status = 0;
+  // A number comes first, and another one behind each comma.
+  do {
+    double number = 0.0;
+    status = st_reader_take_double(&reader, &number);
     sum += number;
-    // Behind the last number, there is no comma to take.
-    (void)st_reader_take_text(&reader, ",");
-  }
-  // The list ends where no number comes, so look whether that is the end of the text.
-  if (st_reader_character(&reader) != '\0') {
+  } while (status == 0 && st_reader_take_text(&reader, ",") == 0);
+  // The last number has to stand at the end of the text.
+  if (status != 0 || st_reader_character(&reader) != '\0') {
     fprintf(stderr, "There is no number at \"%s\".\n", st_reader_rest(&reader));
     return EXIT_FAILURE;
   }
@@ -134,7 +137,8 @@ int main(void) {
 }
 ```
 
-It prints `The sum is -8.5.` With `"3.5,-20,1e999,8"`, it prints no sum, but
+It prints `The sum is -8.5.` With `"3.5,-20,"`, it prints no sum, but `There is no number at "".`:
+nothing stands behind the last comma. With `"3.5,-20,1e999,8"`, it prints
 `There is no number at "1e999,8".`: that number is too large for a `double`.
 
 ### Compiling

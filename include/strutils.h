@@ -29,8 +29,8 @@
  * A text that is read piece by piece, from its start to its end.
  *
  * The reader needs no memory of its own, so it stands on the caller's stack, and
- * nothing has to be freed. st_reader_start() fills it. Its field is for the library
- * alone: st_reader_rest() gives what is left.
+ * nothing has to be freed. st_reader_start() fills it. One that is only set to zero has an
+ * empty text. Its field is for the library alone: st_reader_rest() gives what is left.
  *
  * Each function that takes a piece leaves the reader in one of two places: behind the
  * piece that it took, or, after a refusal, where it was.
@@ -38,7 +38,8 @@
 struct st_reader {
 
   /**
-   * What nobody has taken yet, with the closing NUL of the text.
+   * What nobody has taken yet, with the closing NUL of the text. NULL stands for an
+   * empty text.
    *
    * @var const char *rest.
    */
@@ -48,7 +49,7 @@ struct st_reader {
 /**
  * A text that grows at its end, piece by piece. It owns its memory.
  *
- * It remembers a refused piece: every later one is refused too, and
+ * It remembers a refused piece: every later one is refused too, until
  * st_buffer_take_text() gives NULL. Otherwise the text would have a hole. So a program
  * can append as often as it likes, and look once, at the end:
  *
@@ -255,7 +256,8 @@ int st_buffer_append_quoted(struct st_buffer *buffer, const char *text);
 int st_buffer_append_double(struct st_buffer *buffer, double value);
 
 /**
- * Take the text out of a buffer. The buffer is empty then, and can build another one.
+ * Take the text out of a buffer. The buffer is empty then in every case, also after a
+ * piece that was refused, and can build another one.
  *
  * @param struct st_buffer *buffer
  *   The buffer.
@@ -283,8 +285,8 @@ char *st_itos(int value);
  * Write a long double as a text for a person to read.
  *
  * It has 13 decimals, and no exponent. So a number loses its later digits, and a small
- * one becomes 0: 1e-20 is "0.0000000000000". For a text that a program reads back,
- * take st_write_double().
+ * one becomes 0, with its sign: -1e-20 is "-0.0000000000000". For a text that a program
+ * reads back, take st_write_double().
  *
  * The decimal sign is a point, whatever language the program has set. Infinity and
  * "not a number" become "inf" and "nan", the second one always without a sign.
@@ -466,14 +468,14 @@ size_t st_write_utf8(uint32_t character, char *bytes);
  *
  * @param const char *text
  *   The text.
- * @param size_t length
+ * @param size_t most_bytes
  *   The most bytes that the end may have, without the closing NUL.
  *
  * @return const char*
  *   A place in the text itself: its start when the whole text fits. NULL when text
  *   is NULL.
  */
-const char *st_text_end(const char *text, size_t length);
+const char *st_text_end(const char *text, size_t most_bytes);
 
 /**
  * Find out how much of a text fits without a character that is cut: for a message with
@@ -484,15 +486,15 @@ const char *st_text_end(const char *text, size_t length);
  * the bytes alone, and doesn't check that the text is UTF-8.
  *
  * @param const char *text
- *   The text. It needs no closing NUL when it has as many bytes as length says.
- * @param size_t length
+ *   The text. It needs no closing NUL when it has as many bytes as most_bytes says.
+ * @param size_t most_bytes
  *   The most bytes that the start may have.
  *
  * @return size_t
  *   The number of bytes of the start. 0 when text is NULL, or not even the first
  *   character fits.
  */
-size_t st_text_start(const char *text, size_t length);
+size_t st_text_start(const char *text, size_t most_bytes);
 
 /**
  * Look for a control character at the start of a text. In a terminal, such a character

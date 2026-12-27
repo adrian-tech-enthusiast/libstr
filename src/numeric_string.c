@@ -105,7 +105,8 @@ char *st_itos(int value) {
   if (text == NULL) {
     return NULL;
   }
-  // The block has room for every int, so nothing is cut.
+  // The block has room for every int, so nothing is cut. A text this short takes printf()
+  // no memory, so it can't fail. gcc counts on that, and would leave out a look at it.
   (void)snprintf(text, ITOS_MAX_SIZE, "%d", value);
   return text;
 }
@@ -118,7 +119,7 @@ char *st_ldtos(long double value) {
   }
   char number[WRITTEN_LONG_DOUBLE_SIZE];
   int length = snprintf(number, sizeof(number), "%.*Lf", NUMERIC_STRING_PRECISION, value);
-  // printf() itself can need memory for a long number.
+  // printf() itself needs memory for a long number.
   if (length < 0) {
     return NULL;
   }
@@ -143,6 +144,7 @@ static void print_digits(double value, int digit_count, char *number) {
     memcpy(number, "nan", sizeof("nan"));
     return;
   }
+  // It has room for every double, and can't fail: see st_itos().
   (void)snprintf(number, WRITTEN_DOUBLE_SIZE, "%.*g", digit_count, value);
   put_point(number);
 }
@@ -211,6 +213,7 @@ static int is_full_number(double value) {
  */
 static int is_read_back(double value, int digit_count) {
   char number[WRITTEN_DOUBLE_SIZE];
+  // It has room for every double, and can't fail: see st_itos().
   (void)snprintf(number, sizeof(number), "%.*g", digit_count, value);
   double value_back = strtod(number, NULL);
   return value_back == value;

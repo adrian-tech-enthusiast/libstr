@@ -267,6 +267,44 @@ static int check_empty_buffers(void) {
 }
 
 /**
+ * Check that a buffer which refused something builds a whole second text, after somebody
+ * has asked for the first one.
+ *
+ * @param const char *name
+ *   What was refused.
+ * @param struct st_buffer *buffer
+ *   The buffer.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_next_text(const char *name, struct st_buffer *buffer) {
+  int failure_count = check_taken_text(name, buffer, NULL);
+  int refused_count = append_sentence(buffer);
+  failure_count += unit_test_report("st_buffer_take_text()", refused_count == 0, "after it gave no text, the buffer takes pieces again");
+  failure_count += check_taken_text("the whole text behind the one with a hole", buffer, SENTENCE);
+  return failure_count;
+}
+
+/**
+ * Check that a buffer is empty after its text could not be made, for which it needs memory
+ * when it has no block.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_text_without_memory(void) {
+  struct allocator_counter *counter = test_memory_counter();
+  struct st_buffer *buffer = st_buffer_create(8);
+  int failure_count = check_taken_text("the first text of the buffer", buffer, "");
+  allocator_counter_fail_once(counter, 1);
+  failure_count += check_next_text("an empty text without memory for it", buffer);
+  allocator_counter_fail_none(counter);
+  st_buffer_destroy(buffer);
+  return failure_count;
+}
+
+/**
  * Check what is refused without a buffer or without a text.
  *
  * @return int
@@ -279,14 +317,16 @@ static int check_missing_arguments(void) {
   int failure_count = unit_test_report("st_buffer_append()", refused_count == 5, "each piece is refused without a buffer");
   failure_count += check_taken_text("the text without a buffer", NULL, NULL);
   struct st_buffer *buffer = st_buffer_create(8);
+  // This piece is taken, and must not come back at the start of the next text.
+  int first_status = st_buffer_append(buffer, "old");
   refused_count = st_buffer_append(buffer, NULL) + st_buffer_append(buffer, "a");
-  failure_count += unit_test_report("st_buffer_append()", refused_count == 2, "a missing text is refused, and the next one too");
-  failure_count += check_taken_text("the text with a missing piece", buffer, NULL);
+  failure_count += unit_test_report("st_buffer_append()", first_status == 0 && refused_count == 2, "a missing text is refused, and the next one too");
+  failure_count += check_next_text("the text with a missing piece", buffer);
   st_buffer_destroy(buffer);
   buffer = st_buffer_create(8);
   refused_count = st_buffer_append_quoted(buffer, NULL) + st_buffer_append_quoted(buffer, "a");
   failure_count += unit_test_report("st_buffer_append_quoted()", refused_count == 2, "a missing text is refused, and the next one too");
-  failure_count += check_taken_text("the text with a missing quoted piece", buffer, NULL);
+  failure_count += check_next_text("the text with a missing quoted piece", buffer);
   st_buffer_destroy(buffer);
   return failure_count;
 }
@@ -482,6 +522,7 @@ int run_buffer_unit_tests(void) {
   failure_count += check_quoted_texts();
   failure_count += check_numbers();
   failure_count += check_empty_buffers();
+  failure_count += check_text_without_memory();
   failure_count += check_missing_arguments();
   failure_count += check_largest_capacities();
   failure_count += check_failed_requests();
