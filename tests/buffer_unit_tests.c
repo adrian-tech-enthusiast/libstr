@@ -10,11 +10,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <allocator_counter.h>
 #include <prng.h>
 #include <test.h>
 #include "../include/strutils.h"
 #include "buffer_unit_tests.h"
-#include "test_memory.h"
 
 /**
  * Room for the name of a check: a few words, and two numbers.
@@ -186,7 +186,7 @@ static int check_capacities(void) {
  *   The number of failed checks.
  */
 static int check_exact_room(void) {
-  const struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   size_t length = strlen(SENTENCE);
   struct st_buffer *buffer = st_buffer_create(length);
   size_t earlier_count = allocator_counter_calls(counter);
@@ -297,7 +297,7 @@ static int check_next_text(const char *name, struct st_buffer *buffer) {
  *   The number of failed checks.
  */
 static int check_text_without_memory(void) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct st_buffer *buffer = st_buffer_create(8);
   int failure_count = check_taken_text("the first text of the buffer", buffer, "");
   allocator_counter_fail_once(counter, 1);
@@ -365,7 +365,7 @@ static int check_largest_capacities(void) {
  *   The number of failed checks.
  */
 static int check_failed_request(size_t request) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   allocator_counter_fail_once(counter, request);
   struct st_buffer *buffer = st_buffer_create(0);
   int refused_count = append_sentence(buffer);
@@ -388,7 +388,7 @@ static int check_failed_request(size_t request) {
  *   The number of failed checks.
  */
 static int check_failed_requests(void) {
-  const struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   size_t earlier_count = allocator_counter_calls(counter);
   struct st_buffer *buffer = st_buffer_create(0);
   (void)append_sentence(buffer);
@@ -408,7 +408,7 @@ static int check_failed_requests(void) {
  *   The number of failed checks.
  */
 static int check_growth(void) {
-  const struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   size_t earlier_count = allocator_counter_calls(counter);
   struct st_buffer *buffer = st_buffer_create(0);
   int refused_count = 0;

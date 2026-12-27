@@ -10,11 +10,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <allocator_counter.h>
 #include <prng.h>
 #include <test.h>
 #include "../include/strutils.h"
 #include "number_read_unit_tests.h"
-#include "test_memory.h"
 
 /**
  * Room for the name of a check: a few words, a text of up to 64 characters, and numbers.
@@ -584,7 +584,7 @@ static int check_random_doubles(void) {
  */
 static int check_wrong_texts_without_memory(void) {
   static const char *const texts[] = {"", ".", "1e", "1.5e+", "x.5", "1.5x"};
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
     double value = UNTOUCHED_DOUBLE;
