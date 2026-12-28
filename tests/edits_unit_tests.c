@@ -49,6 +49,7 @@
  */
 static size_t count_in_blocks(const char *text, size_t length, const char *expected) {
   size_t expected_size = strlen(expected) + 1;
+
   // A length of 0 needs a block too, so the characters stand behind one byte.
   char *text_block = allocator_allocate(length + 1, sizeof(char));
   char *expected_block = allocator_allocate(expected_size, sizeof(char));
@@ -93,7 +94,7 @@ static int check_known_pairs(void) {
     {"nothing in common", "abc", 3, "xyz", 3},
     {"a capital letter is another one", "Resize", 6, "resize", 1},
     {"only the first characters count", "resize=3", 6, "resize", 0},
-    {"a NUL among the characters is one too", "re\0size", 7, "resize", 1},
+    {"a zero byte among the characters is one too", "re\0size", 7, "resize", 1},
     {"a letter with an accent has two bytes", "caf\xC3\xA9", 5, "cafe", 2},
   };
   int failure_count = 0;
@@ -191,7 +192,7 @@ static size_t count_by_trying(const char *first, const char *second) {
  * @param struct prng *prng
  *   The generator.
  * @param char *text
- *   Room for RANDOM_LENGTH characters and the closing NUL.
+ *   Room for RANDOM_LENGTH characters and the closing zero byte.
  */
 static void write_random_text(struct prng *prng, char *text) {
   size_t length = (size_t)prng_next_below(prng, RANDOM_LENGTH + 1);

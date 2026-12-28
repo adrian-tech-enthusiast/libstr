@@ -32,8 +32,9 @@ int st_is_same_text(const char *text, size_t length, const char *expected) {
   if (text == NULL || expected == NULL) {
     return 0;
   }
-  // The lengths come first. A comparison alone ends at a NUL among the characters, and says
-  // nothing about what the other text has behind it.
+
+  // The lengths come first. A comparison alone ends at a zero byte among the characters, and
+  // says nothing about what the other text has behind it.
   return strlen(expected) == length && strncmp(text, expected, length) == 0;
 }
 

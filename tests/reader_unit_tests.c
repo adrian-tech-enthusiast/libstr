@@ -48,7 +48,7 @@ enum taker {
   TAKE_BETWEEN,
   TAKE_CHARACTERS,
   TAKE_TEXT,
-  TAKE_DOUBLE
+  TAKE_DOUBLE,
 };
 
 /**
@@ -171,7 +171,7 @@ static const struct take_case take_cases[] = {
   {"a first mark further on", " (a)", {TAKE_BETWEEN, '(', ')', 0, NULL}, NULL, NULL},
   {"no last mark", "\"key", {TAKE_BETWEEN, '"', '"', 0, NULL}, NULL, NULL},
   {"marks at the end of the text", "", {TAKE_BETWEEN, '"', '"', 0, NULL}, NULL, NULL},
-  {"the closing NUL as the first mark", "", {TAKE_BETWEEN, '\0', '\0', 0, NULL}, NULL, NULL},
+  {"the closing zero byte as the first mark", "", {TAKE_BETWEEN, '\0', '\0', 0, NULL}, NULL, NULL},
   {"some characters", "abcdef", {TAKE_CHARACTERS, 0, 0, 2, NULL}, "ab", "cdef"},
   {"all characters", "abc", {TAKE_CHARACTERS, 0, 0, 3, NULL}, "abc", ""},
   {"no characters", "abc", {TAKE_CHARACTERS, 0, 0, 0, NULL}, "", "abc"},
@@ -197,7 +197,7 @@ static const struct take_case take_cases[] = {
   {"a unit that starts like an exponent", "5em", {TAKE_DOUBLE, 0, 0, 0, NULL}, NULL, NULL},
   {"a number with two points", "1.2.3", {TAKE_DOUBLE, 0, 0, 0, NULL}, NULL, NULL},
   {"a sign alone", "-", {TAKE_DOUBLE, 0, 0, 0, NULL}, NULL, NULL},
-  {"a number behind the end", "", {TAKE_DOUBLE, 0, 0, 0, NULL}, NULL, NULL}
+  {"a number behind the end", "", {TAKE_DOUBLE, 0, 0, 0, NULL}, NULL, NULL},
 };
 
 /**
@@ -235,6 +235,7 @@ static int keep_piece(char *piece, char *copy) {
 static int take_double(struct st_reader *reader, char *piece) {
   double number = UNTOUCHED;
   int status = st_reader_take_double(reader, &number);
+
   // After a refusal, the number must be the one that was there.
   if (status == 0 || number != UNTOUCHED) {
     (void)st_write_short_double(number, piece, TEXT_SIZE);
@@ -324,7 +325,8 @@ static int check_piece(const struct take_case *expected, const char *condition) 
   failure_count += unit_test_text(name, piece, expected->piece);
   (void)snprintf(name, sizeof(name), "%s%s: what is left", expected->name, condition);
   failure_count += unit_test_text(name, rest, expected->rest);
-  // Behind the closing NUL, an empty text can stand too, so the place itself is compared.
+
+  // Behind the closing zero byte, an empty text can stand too, so the place itself is compared.
   size_t place = strlen(expected->text) - strlen(expected->rest);
   (void)snprintf(name, sizeof(name), "%s%s: the place behind it is %zu", expected->name, condition, place);
   failure_count += unit_test_report("st_reader_take_...()", rest == &expected->text[place], name);
@@ -411,7 +413,7 @@ static int check_refused_numbers(void) {
     {"1e,", ST_NUMBER_WRONG},
     {"1e999-1", ST_NUMBER_WRONG},
     {"1e999", ST_NUMBER_TOO_LARGE},
-    {"-1e999,8", ST_NUMBER_TOO_LARGE}
+    {"-1e999,8", ST_NUMBER_TOO_LARGE},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -436,6 +438,7 @@ static int check_start(void) {
   status = st_reader_start(&reader, "");
   character = st_reader_character(&reader);
   failure_count += unit_test_report("st_reader_start()", status == 0 && character == '\0', "an empty text is a text, at its end");
+
   // Something is left of an earlier text, and must be gone.
   (void)st_reader_start(&reader, text);
   status = st_reader_start(&reader, NULL);
@@ -457,7 +460,7 @@ static int check_looks_without_reader(void) {
   st_reader_step(NULL);
   st_reader_skip_blanks(NULL);
   char character = st_reader_character(NULL);
-  int failure_count = unit_test_report("st_reader_character()", character == '\0', "it gives the NUL without a reader");
+  int failure_count = unit_test_report("st_reader_character()", character == '\0', "it gives the zero byte without a reader");
   const char *rest = st_reader_rest(NULL);
   failure_count += unit_test_text("st_reader_rest(): it gives an empty text without a reader", rest, "");
   return failure_count;
@@ -474,7 +477,7 @@ static int check_takes_without_reader(void) {
     {.name = "st_reader_take_between()", .call = {TAKE_BETWEEN, '(', ')', 0, NULL}},
     {.name = "st_reader_take_characters()", .call = {TAKE_CHARACTERS, 0, 0, 0, NULL}},
     {.name = "st_reader_take_text()", .call = {TAKE_TEXT, 0, 0, 0, ""}},
-    {.name = "st_reader_take_double()", .call = {TAKE_DOUBLE, 0, 0, 0, NULL}}
+    {.name = "st_reader_take_double()", .call = {TAKE_DOUBLE, 0, 0, 0, NULL}},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -494,9 +497,10 @@ static int check_takes_without_reader(void) {
 static int check_reader_without_start(void) {
   struct st_reader reader = {.rest = NULL};
   char character = st_reader_character(&reader);
-  int failure_count = unit_test_report("st_reader_character()", character == '\0', "it gives the NUL for a reader that was never started");
+  int failure_count = unit_test_report("st_reader_character()", character == '\0', "it gives the zero byte for a reader that was never started");
   const char *rest = st_reader_rest(&reader);
   failure_count += unit_test_text("st_reader_rest(): it gives an empty text for such a reader", rest, "");
+
   // Neither of the two may crash.
   st_reader_step(&reader);
   st_reader_skip_blanks(&reader);
@@ -592,7 +596,7 @@ static int check_steps(void) {
   (void)st_reader_start(&reader, text);
   int wrong_count = 0;
   for (size_t i = 0; i < sizeof(text) + 2; i++) {
-    // Behind the end, the reader stays on the closing NUL.
+    // Behind the end, the reader stays on the closing zero byte.
     size_t place = (i < sizeof(text)) ? i : sizeof(text) - 1;
     char character = st_reader_character(&reader);
     const char *rest = st_reader_rest(&reader);
@@ -814,6 +818,7 @@ static int count_wrong_pieces(struct prng *prng) {
     if (!is_piece_right(&call, &reader)) {
       wrong_count++;
     }
+
     // A call can take nothing, and the text must come to its end.
     st_reader_step(&reader);
   }

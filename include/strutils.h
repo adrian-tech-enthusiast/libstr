@@ -21,7 +21,7 @@
 /**
  * Room for the text of any double that st_write_double() or st_write_short_double()
  * writes: the sign, 17 digits, the point, an exponent such as e-308, and the closing
- * NUL.
+ * zero byte.
  */
 #define ST_DOUBLE_TEXT_SIZE 25
 
@@ -49,7 +49,7 @@ enum st_number_status {
   /**
    * There is no memory. The text can be a number that is read well the next time.
    */
-  ST_NUMBER_NO_MEMORY = 3
+  ST_NUMBER_NO_MEMORY = 3,
 };
 
 /**
@@ -65,7 +65,7 @@ enum st_number_status {
 struct st_reader {
 
   /**
-   * What nobody has taken yet, with the closing NUL of the text. NULL stands for an
+   * What nobody has taken yet, with the closing zero byte of the text. NULL stands for an
    * empty text.
    *
    * @var const char *rest.
@@ -174,7 +174,7 @@ int st_reader_take_text(struct st_reader *reader, const char *text);
  *   The number of characters. Each byte counts as one.
  *
  * @return char*
- *   The characters with a closing NUL, which the caller frees with allocator_free().
+ *   The characters with a closing zero byte, which the caller frees with allocator_free().
  *   NULL when fewer are left, the reader is NULL, or the memory is missing.
  */
 char* st_reader_take_characters(struct st_reader *reader, size_t count);
@@ -192,7 +192,7 @@ char* st_reader_take_characters(struct st_reader *reader, size_t count);
  *   '\0', the part is all that is left.
  *
  * @return char*
- *   The part with a closing NUL, which the caller frees with allocator_free(). NULL
+ *   The part with a closing zero byte, which the caller frees with allocator_free(). NULL
  *   when a mark isn't there, the reader is NULL, or the memory is missing.
  */
 char* st_reader_take_between(struct st_reader *reader, char first_mark, char last_mark);
@@ -340,7 +340,7 @@ char* st_ldtos(long double value);
  * @param double value
  *   The number.
  * @param char *text
- *   Receives the text with its closing NUL, on success only.
+ *   Receives the text with its closing zero byte, on success only.
  * @param size_t size
  *   The number of bytes at text. ST_DOUBLE_TEXT_SIZE is enough for every double.
  *
@@ -367,7 +367,7 @@ int st_write_double(double value, char *text, size_t size);
  * @param double value
  *   The number.
  * @param char *text
- *   Receives the text with its closing NUL, on success only.
+ *   Receives the text with its closing zero byte, on success only.
  * @param size_t size
  *   The number of bytes at text. ST_DOUBLE_TEXT_SIZE is enough for every double.
  *
@@ -383,7 +383,7 @@ int st_write_short_double(double value, char *text, size_t size);
  * sign and any other character are refused.
  *
  * @param const char *text
- *   The text. It doesn't need a closing NUL.
+ *   The text. It doesn't need a closing zero byte.
  * @param size_t length
  *   The number of characters to read.
  * @param size_t *value_out
@@ -401,7 +401,7 @@ enum st_number_status st_parse_size(const char *text, size_t length, size_t *val
  * "part-7" and "part-07".
  *
  * @param const char *text
- *   The text. It doesn't need a closing NUL.
+ *   The text. It doesn't need a closing zero byte.
  * @param size_t length
  *   The number of characters to read.
  * @param size_t *value_out
@@ -417,7 +417,7 @@ enum st_number_status st_parse_plain_size(const char *text, size_t length, size_
  * st_parse_plain_size(), but 0 is refused too. An id that counts from 1 is such a number.
  *
  * @param const char *text
- *   The text. It doesn't need a closing NUL.
+ *   The text. It doesn't need a closing zero byte.
  * @param size_t length
  *   The number of characters to read.
  * @param size_t *value_out
@@ -442,7 +442,7 @@ enum st_number_status st_parse_positive_size(const char *text, size_t length, si
  * errno stays as it was.
  *
  * @param const char *text
- *   The text, with its closing NUL.
+ *   The text, with its closing zero byte.
  * @param double *value_out
  *   Receives the number, on success only.
  *
@@ -460,7 +460,7 @@ enum st_number_status st_parse_double(const char *text, double *value_out);
  * as it was.
  *
  * @param const char *text
- *   The text, with its closing NUL.
+ *   The text, with its closing zero byte.
  * @param long double *value_out
  *   Receives the number, on success only.
  *
@@ -500,11 +500,11 @@ int st_are_given(const char *const *texts, size_t count);
  * "--name=value", for example, or a cell of a line.
  *
  * @param const char *text
- *   The characters. They need no closing NUL, and more may follow.
+ *   The characters. They need no closing zero byte, and more may follow.
  * @param size_t length
  *   How many there are.
  * @param const char *expected
- *   The other text, with its closing NUL.
+ *   The other text, with its closing zero byte.
  *
  * @return int
  *   1 when both have the same bytes and the same length; otherwise 0, also when one of them
@@ -521,17 +521,18 @@ int st_is_same_text(const char *text, size_t length, const char *expected);
  *   What it should begin with. Every text begins with the empty one.
  *
  * @return const char*
- *   The place in the text right behind the beginning, which is the closing NUL when nothing
- *   follows. NULL when the text begins with something else, or one of the two is NULL. So the
- *   result can be the text of the next call, and only the last one has to be looked at.
+ *   The place in the text right behind the beginning, which is the closing zero byte when
+ *   nothing follows. NULL when the text begins with something else, or one of the two is
+ *   NULL. So the result can be the text of the next call, and only the last one has to be
+ *   looked at.
  */
 const char* st_text_after(const char *text, const char *beginning);
 
 /**
  * Take the next line from a text, without a copy: the text is cut at the line's end.
  *
- * A line ends with "\n", which becomes the closing NUL of the line. A "\r" before it is part
- * of the line.
+ * A line ends with "\n", which becomes the closing zero byte of the line. A "\r" before it is
+ * part of the line.
  *
  * When there is no line, what is left tells why: it is empty when every line was taken.
  * Otherwise it is a last line without a line end. Take that one as it is, or refuse it,
@@ -592,11 +593,11 @@ size_t st_count_different_texts(const char *const *texts, size_t count);
  *   Journal of the ACM, 21(1), 168-173.
  *
  * @param const char *text
- *   The characters of the first text. They need no closing NUL, and more may follow.
+ *   The characters of the first text. They need no closing zero byte, and more may follow.
  * @param size_t length
  *   How many there are.
  * @param const char *expected
- *   The other text, with its closing NUL.
+ *   The other text, with its closing zero byte.
  * @param size_t *counts
  *   Room for the numbers in between. What stands there afterwards means nothing.
  * @param size_t count_room
@@ -617,7 +618,7 @@ size_t st_count_edits(const char *text, size_t length, const char *expected, siz
  *   The text.
  *
  * @return char*
- *   The copy with its closing NUL, which the caller frees with allocator_free(). NULL
+ *   The copy with its closing zero byte, which the caller frees with allocator_free(). NULL
  *   when string is NULL, or the memory is missing.
  */
 char* st_copy_string(const char *string);
@@ -651,12 +652,12 @@ int st_copy_optional_string(const char *text, char **copy_out);
 void st_free_texts(char **texts, size_t count);
 
 /**
- * Copy the first characters of a text to a new block, and add a closing NUL.
+ * Copy the first characters of a text to a new block, and add a closing zero byte.
  *
- * A NUL among these characters is copied like any other character.
+ * A zero byte among these characters is copied like any other character.
  *
  * @param const char *text
- *   The text. It doesn't need a closing NUL.
+ *   The text. It doesn't need a closing zero byte.
  * @param size_t length
  *   The number of characters to copy. The text must have as many.
  *
@@ -669,7 +670,7 @@ char* st_copy_characters(const char *text, size_t length);
 /**
  * Write a character as UTF-8, as section 3 of RFC 3629 describes it.
  *
- * It writes no closing NUL, so a caller can put characters one after the other.
+ * It writes no closing zero byte, so a caller can put characters one after the other.
  *
  * @param uint32_t character
  *   The number of the character in Unicode.
@@ -694,7 +695,7 @@ size_t st_write_utf8(uint32_t character, char *bytes);
  * @param const char *text
  *   The text.
  * @param size_t most_bytes
- *   The most bytes that the end may have, without the closing NUL.
+ *   The most bytes that the end may have, without the closing zero byte.
  *
  * @return const char*
  *   A place in the text itself: its start when the whole text fits. NULL when text
@@ -711,7 +712,7 @@ const char* st_text_end(const char *text, size_t most_bytes);
  * the bytes alone, and doesn't check that the text is UTF-8.
  *
  * @param const char *text
- *   The text. It needs no closing NUL when it has as many bytes as most_bytes says.
+ *   The text. It needs no closing zero byte when it has as many bytes as most_bytes says.
  * @param size_t most_bytes
  *   The most bytes that the start may have.
  *
@@ -729,15 +730,15 @@ size_t st_text_start(const char *text, size_t most_bytes);
  * is cut in the middle: like st_text_start(), it leaves the whole character away.
  *
  * @param const char *text
- *   The text. It needs no closing NUL when it has as many bytes as length says. It may stand in
- *   the array itself.
+ *   The text. It needs no closing zero byte when it has as many bytes as length says. It may
+ *   stand in the array itself.
  * @param size_t length
- *   How many bytes the text has. A text with a closing NUL ends there at the latest, so SIZE_MAX
- *   stands for the whole of it.
+ *   How many bytes the text has. A text with a closing zero byte ends there at the latest, so
+ *   SIZE_MAX stands for the whole of it.
  * @param char *copy
- *   Receives the text or its start, with a closing NUL.
+ *   Receives the text or its start, with a closing zero byte.
  * @param size_t size
- *   The number of bytes at copy, with the one for the closing NUL.
+ *   The number of bytes at copy, with the one for the closing zero byte.
  *
  * @return int
  *   0 when the whole text was copied. 1 when something is missing at the end; with a size of 0,
@@ -773,7 +774,7 @@ int st_end_cut_text(char *text, size_t size, int length);
  * wide there, and an accent that is a character of its own has no width.
  *
  * @param const char *text
- *   The text, with its closing NUL.
+ *   The text, with its closing zero byte.
  *
  * @return size_t
  *   The number of characters; 0 when text is NULL.
@@ -788,7 +789,7 @@ size_t st_count_characters(const char *text);
  * bytes in UTF-8. A tab and a line end are among them.
  *
  * @param const char *text
- *   The text, with its closing NUL.
+ *   The text, with its closing zero byte.
  *
  * @return size_t
  *   The number of its bytes, 1 or 2. 0 when the text begins with another character, is
@@ -814,7 +815,7 @@ void st_replace_controls(char *text);
  * @param const char *text
  *   The text.
  * @param size_t most_bytes
- *   The most bytes to look at. A text with a closing NUL ends there at the latest.
+ *   The most bytes to look at. A text with a closing zero byte ends there at the latest.
  *
  * @return size_t
  *   3 when the text begins with the mark; otherwise 0, also when text is NULL.
@@ -832,7 +833,7 @@ size_t st_byte_order_mark_length(const char *text, size_t most_bytes);
  *   The character.
  *
  * @return int
- *   1 when it is; otherwise 0, also for the closing NUL.
+ *   1 when it is; otherwise 0, also for the closing zero byte.
  */
 static inline int st_is_digit(char character) {
   return character >= '0' && character <= '9';

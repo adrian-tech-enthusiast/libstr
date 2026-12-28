@@ -63,6 +63,7 @@ struct same_case {
  */
 static int ask_in_blocks(const struct same_case *line) {
   size_t expected_size = strlen(line->expected) + 1;
+
   // A length of 0 needs a block too, so the characters stand behind one byte.
   char *text = allocator_allocate(line->length + 1, sizeof(char));
   char *expected = allocator_allocate(expected_size, sizeof(char));
@@ -92,11 +93,11 @@ static int check_same_texts(void) {
     {"the other text is shorter", "names", 5, "name", 0},
     {"no characters, and a text", "name", 0, "name", 0},
     {"capital letters", "Name", 4, "name", 0},
-    // A comparison alone would end at the NUL, and look behind the other text then.
-    {"a NUL among the characters, behind the whole other text", "ab\0cdefghi", 10, "ab", 0},
-    {"a NUL as the last character", "ab", 3, "ab", 0},
-    {"a NUL among as many characters as the other text has", "ab\0d", 4, "abcd", 0},
-    {"a NUL alone, and the empty text", "", 1, "", 0}
+    // A comparison alone would end at the zero byte, and look behind the other text then.
+    {"a zero byte among the characters, behind the whole other text", "ab\0cdefghi", 10, "ab", 0},
+    {"a zero byte as the last character", "ab", 3, "ab", 0},
+    {"a zero byte among as many characters as the other text has", "ab\0d", 4, "abcd", 0},
+    {"a zero byte alone, and the empty text", "", 1, "", 0},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -159,7 +160,7 @@ static int check_text_after(void) {
   const char *rest = st_text_after(text, "after-");
   int failure_count = unit_test_report("st_text_after()", rest == &text[6], "the place behind the beginning");
   rest = st_text_after(text, text);
-  failure_count += unit_test_report("st_text_after()", rest == &text[8], "nothing follows: the closing NUL");
+  failure_count += unit_test_report("st_text_after()", rest == &text[8], "nothing follows: the closing zero byte");
   rest = st_text_after(text, "");
   failure_count += unit_test_report("st_text_after()", rest == text, "every text begins with the empty one");
   rest = st_text_after(text, "before-");
@@ -170,6 +171,7 @@ static int check_text_after(void) {
   failure_count += unit_test_report("st_text_after()", rest == NULL, "no text");
   rest = st_text_after(text, NULL);
   failure_count += unit_test_report("st_text_after()", rest == NULL, "no beginning");
+
   // The result of one call is the text of the next one, also when it is NULL.
   const char *middle = st_text_after(text, "after");
   rest = st_text_after(middle, "-");

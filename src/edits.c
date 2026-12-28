@@ -27,6 +27,7 @@
 static void count_with_character(size_t *counts, char character, const char *expected) {
   // The cell between the two others: above, and one to the left.
   size_t count_before_both = counts[0];
+
   // To get the empty text, each character so far is dropped.
   counts[0]++;
   for (size_t i = 0; expected[i] != '\0'; i++) {
@@ -48,6 +49,7 @@ size_t st_count_edits(const char *text, size_t length, const char *expected, siz
   if (count_room <= expected_length) {
     return SIZE_MAX;
   }
+
   // From no characters at all, each one of the other text has to be added.
   for (size_t i = 0; i <= expected_length; i++) {
     counts[i] = i;

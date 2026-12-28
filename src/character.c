@@ -116,7 +116,7 @@ static size_t count_following_bytes(uint32_t character) {
  *   The byte.
  *
  * @return int
- *   1 when it has. 0 for a first byte, a character of one byte, and the closing NUL.
+ *   1 when it has. 0 for a first byte, a character of one byte, and the closing zero byte.
  */
 static int is_following_byte(char byte) {
   return ((unsigned char)byte & MARK_MASK) == FOLLOWING_MARK;
@@ -133,6 +133,7 @@ static int is_following_byte(char byte) {
  */
 static size_t read_following_count(char first_byte) {
   size_t count = 0;
+
   // The marks grow with the number of bytes.
   while (count < MOST_FOLLOWING_BYTES && (unsigned char)first_byte >= first_byte_marks[count + 1]) {
     count++;
@@ -141,7 +142,7 @@ static size_t read_following_count(char first_byte) {
 }
 
 /**
- * Find the length of a text that may have no closing NUL.
+ * Find the length of a text that may have no closing zero byte.
  *
  * @param const char *text
  *   The text.
@@ -149,7 +150,7 @@ static size_t read_following_count(char first_byte) {
  *   How many bytes to look at.
  *
  * @return size_t
- *   The number of bytes in front of the closing NUL; most_bytes when it isn't among them.
+ *   The number of bytes in front of the closing zero byte; most_bytes when it isn't among them.
  */
 static size_t find_length(const char *text, size_t most_bytes) {
   const char *closing_nul = memchr(text, '\0', most_bytes);
@@ -162,6 +163,7 @@ size_t st_write_utf8(uint32_t character, char *bytes) {
     return 0;
   }
   size_t following_count = count_following_bytes(character);
+
   // From the last byte to the second one: each takes the lowest bits that are left
   // (step 3 in section 3 of RFC 3629).
   uint32_t bits = character;
@@ -169,6 +171,7 @@ size_t st_write_utf8(uint32_t character, char *bytes) {
     bytes[i] = (char)(FOLLOWING_MARK | (bits & FOLLOWING_MASK));
     bits >>= FOLLOWING_BITS;
   }
+
   // The first byte holds the highest bits, after its mark.
   bytes[0] = (char)(first_byte_marks[following_count] | bits);
   return following_count + 1;
@@ -184,7 +187,8 @@ const char* st_text_end(const char *text, size_t most_bytes) {
     return text;
   }
   const char *end = &text[text_length - most_bytes];
-  // The search ends at the closing NUL at the latest.
+
+  // The search ends at the closing zero byte at the latest.
   while (is_following_byte(*end)) {
     end++;
   }
@@ -197,6 +201,7 @@ size_t st_text_start(const char *text, size_t most_bytes) {
     return 0;
   }
   size_t end = find_length(text, most_bytes);
+
   // Back to the first byte of the last character: it stands right before this place.
   size_t place = end;
   while (place > 0 && is_following_byte(text[place - 1])) {
@@ -219,13 +224,15 @@ int st_copy_start(const char *text, size_t length, char *copy, size_t size) {
     copy[0] = '\0';
     return 1;
   }
-  // A text with as many bytes as the array has no room for its closing NUL.
+
+  // A text with as many bytes as the array has no room for its closing zero byte.
   size_t most_bytes = num_smaller_size(length, size);
   size_t copied_length = find_length(text, most_bytes);
-  int is_cut = copied_length == size;
+  int is_cut = (copied_length == size);
   if (is_cut != 0) {
     copied_length = st_text_start(text, size - 1);
   }
+
   // The text can stand in the array itself.
   memmove(copy, text, copied_length);
   copy[copied_length] = '\0';
@@ -240,7 +247,8 @@ int st_end_cut_text(char *text, size_t size, int length) {
   if (text == NULL || size == 0) {
     return 1;
   }
-  // After an error of snprintf(), nothing says that there is a closing NUL.
+
+  // After an error of snprintf(), nothing says that there is a closing zero byte.
   size_t whole_length = (length < 0) ? 0 : st_text_start(text, size - 1);
   text[whole_length] = '\0';
   return 1;
@@ -267,7 +275,8 @@ size_t st_control_length(const char *text) {
   if (first < SPACE || first == DELETE_CHARACTER) {
     return 1;
   }
-  // The second byte is there: it is the closing NUL at the latest.
+
+  // The second byte is there: it is the closing zero byte at the latest.
   unsigned char second = (unsigned char)text[1];
   if (first == CONTROL_FIRST_BYTE && second >= FOLLOWING_MARK && second <= LAST_CONTROL_SECOND_BYTE) {
     return 2;
@@ -296,7 +305,8 @@ size_t st_byte_order_mark_length(const char *text, size_t most_bytes) {
   if (text == NULL || most_bytes < BYTE_ORDER_MARK_LENGTH) {
     return 0;
   }
-  // The comparison ends at the closing NUL of a shorter text.
-  int has_mark = strncmp(text, BYTE_ORDER_MARK, BYTE_ORDER_MARK_LENGTH) == 0;
+
+  // The comparison ends at the closing zero byte of a shorter text.
+  int has_mark = (strncmp(text, BYTE_ORDER_MARK, BYTE_ORDER_MARK_LENGTH) == 0);
   return (has_mark != 0) ? BYTE_ORDER_MARK_LENGTH : 0;
 }

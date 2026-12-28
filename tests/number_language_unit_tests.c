@@ -226,7 +226,7 @@ static int check_parsed_doubles(const char *language) {
     {"-12.5e-3", -0.0125},
     {"1.7976931348623157e308", DBL_MAX},
     {"4.9406564584124654e-324", DBL_TRUE_MIN},
-    {"-0.0", -0.0}
+    {"-0.0", -0.0},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -254,7 +254,7 @@ static const struct refused_case refused_doubles[] = {
   {"1" ARABIC_DECIMAL_SIGN "5", ST_NUMBER_WRONG},
   {"1.5e999", ST_NUMBER_TOO_LARGE},
   {"15e999", ST_NUMBER_TOO_LARGE},
-  {"-1.8e308", ST_NUMBER_TOO_LARGE}
+  {"-1.8e308", ST_NUMBER_TOO_LARGE},
 };
 
 /**
@@ -315,7 +315,7 @@ static int check_parsed_long_doubles(const char *language) {
     {"1.e2", 100.0L},
     {"15", 15.0L},
     {"118.0472176809648", 118.0472176809648L},
-    {"1e-9999", 0.0L}
+    {"1e-9999", 0.0L},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -399,7 +399,7 @@ static int check_too_large_long_doubles(const char *language) {
   static const struct refused_case too_large[] = {
     {"1.5e99999", ST_NUMBER_TOO_LARGE},
     {"-1.5e99999", ST_NUMBER_TOO_LARGE},
-    {"15e99999", ST_NUMBER_TOO_LARGE}
+    {"15e99999", ST_NUMBER_TOO_LARGE},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(too_large) / sizeof(too_large[0]); i++) {
@@ -514,7 +514,7 @@ static int check_long_text(const char *language) {
 static int check_written_double(const char *language, const struct double_case *expected) {
   char text[ST_DOUBLE_TEXT_SIZE] = "";
   int status = st_write_double(expected->value, text, sizeof(text));
-  int is_same = strcmp(text, expected->text) == 0;
+  int is_same = (strcmp(text, expected->text) == 0);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "st_write_double() writes %s for %g (%d, \"%s\")", expected->text, expected->value, status, text);
   return unit_test_report(language, status == 0 && is_same != 0, name);
@@ -543,7 +543,7 @@ static int check_written_doubles(const char *language) {
     {"-inf", -INFINITY},
     // The sign of "not a number" says nothing, and 0.0 / 0.0 has one on some machines.
     {"nan", NAN},
-    {"nan", -NAN}
+    {"nan", -NAN},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -569,7 +569,7 @@ static int check_short_double(const char *language, const struct double_case *ex
   errno = EDOM;
   int status = st_write_short_double(expected->value, text, sizeof(text));
   int error = errno;
-  int is_same = strcmp(text, expected->text) == 0;
+  int is_same = (strcmp(text, expected->text) == 0);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "st_write_short_double() writes %s for %g (%d, \"%s\", errno %d)", expected->text, expected->value, status, text, error);
   return unit_test_report(language, status == 0 && is_same != 0 && error == EDOM, name);
@@ -598,7 +598,7 @@ static int check_short_doubles(const char *language) {
     {"inf", INFINITY}, {"-inf", -INFINITY}, {"nan", NAN}, {"nan", -NAN},
     // This is 2^-44. 5.684341886080802e-14 is the same double and one digit shorter, but
     // printf() gives only the nearest text of each length.
-    {"5.6843418860808015e-14", 0x1p-44}
+    {"5.6843418860808015e-14", 0x1p-44},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -621,17 +621,17 @@ static int check_short_doubles(const char *language) {
  *   The number of failed checks.
  */
 static int check_places_of(const char *language, write_function write_number, const char *function) {
-  // The text -1.5 needs 5 bytes with its closing NUL.
+  // The text -1.5 needs 5 bytes with its closing zero byte.
   static const struct place_case cases[] = {
     {"a place without a byte is refused and left alone", 0, 1, "########"},
     {"a place that is one byte too small is refused and left alone", 4, 1, "########"},
-    {"a place that is just large enough is filled, and nothing behind it", 5, 0, "-1.5\0###"}
+    {"a place that is just large enough is filled, and nothing behind it", 5, 0, "-1.5\0###"},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     char text[] = "########";
     int status = write_number(-1.5, text, cases[i].size);
-    int is_same = memcmp(text, cases[i].bytes, sizeof(text)) == 0;
+    int is_same = (memcmp(text, cases[i].bytes, sizeof(text)) == 0);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "%s: %s", function, cases[i].name);
     failure_count += unit_test_report(language, status == cases[i].status && is_same != 0, name);
@@ -712,6 +712,7 @@ static int check_written_long_double(const char *language, long double value, co
  */
 static int check_written_long_doubles(const char *language) {
   int failure_count = check_written_long_double(language, -1.5L, "-1.5000000000000");
+
   // The sign of "not a number" says nothing, and 0.0 / 0.0 has one on some machines.
   failure_count += check_written_long_double(language, -(long double)NAN, "nan");
   if (!has_long_digits()) {
@@ -734,6 +735,7 @@ static int check_written_long_doubles(const char *language) {
 static int check_longest_long_double(const char *language) {
   char *text = st_ldtos(-LDBL_MAX);
   size_t length = (text != NULL) ? strlen(text) : 0;
+
   // The sign and 4933 digits stand before the point.
   int is_right = length == 4948 && strcmp(&text[4934], ".0000000000000") == 0;
   allocator_free(text);
@@ -832,10 +834,12 @@ static int count_significant_digits(const char *text) {
  */
 static int has_fewest_digits(const char *text, double value) {
   int digit_count = count_significant_digits(text);
+
   // One digit can't be less, and a whole number that stands in full can have more than 17.
   if (digit_count <= 1 || digit_count > DBL_DECIMAL_DIG) {
     return 1;
   }
+
   // Both functions have the language's own decimal sign here.
   char shorter_text[TEXT_SIZE];
   (void)snprintf(shorter_text, sizeof(shorter_text), "%.*g", digit_count - 1, value);
@@ -921,9 +925,11 @@ static int check_random_short_doubles(const char *language, struct prng *prng) {
     uint64_t bits = prng_next(prng);
     double value = make_double(bits);
     wrong_count += check_any_double(value);
+
     // Up to 8 digits. The last of the three decimals is never 0.
     uint64_t thousandths = 10 * (bits % 10000000) + 1 + bits % 9;
     wrong_count += check_fewest_digits((double)thousandths / 1000.0);
+
     // From 1 to 53 of the bits, so up to 16 digits.
     uint64_t whole = bits >> (11 + bits % 53);
     wrong_count += check_full_number((int64_t)whole);
@@ -970,7 +976,7 @@ static int (*const checks[])(const char *language) = {
   check_appended_double,
   check_written_long_doubles,
   check_longest_long_double,
-  check_random_numbers
+  check_random_numbers,
 };
 
 /**
@@ -997,7 +1003,7 @@ int run_number_language_unit_tests(void) {
     {"C", "0.5"},
     {"es_ES.utf8", "0,5"},
     {"de_DE.utf8", "0,5"},
-    {"ps_AF.utf8", "0" ARABIC_DECIMAL_SIGN "5"}
+    {"ps_AF.utf8", "0" ARABIC_DECIMAL_SIGN "5"},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(languages) / sizeof(languages[0]); i++) {

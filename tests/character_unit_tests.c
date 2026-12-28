@@ -112,7 +112,7 @@ static const struct utf8_case utf8_cases[] = {
   {0x1F600, 4, "\xF0\x9F\x98\x80"},
   {0x10FFFF, 4, "\xF4\x8F\xBF\xBF"},
   {0x110000, 0, ""},
-  {UINT32_MAX, 0, ""}
+  {UINT32_MAX, 0, ""},
 };
 
 /**
@@ -219,7 +219,7 @@ static int check_text_ends(void) {
     {"a character of four bytes", "a\xF0\x9F\x98\x80" "b", {6, 5, 5, 5, 5, 1, 0, 0}},
     {"a last character without room", "a\xC3\xA9", {3, 3, 1, 0, 0}},
     // A text that fits is given whole, also when it begins in the middle of a character.
-    {"a text that begins with a following byte", "\xA9" "b", {2, 1, 0, 0}}
+    {"a text that begins with a following byte", "\xA9" "b", {2, 1, 0, 0}},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -247,7 +247,7 @@ static const struct cut_case start_cases[] = {
   {"two characters of several bytes, the first without room", "\xC3\xA9\xE2\x82\xAC", {0, 0, 2, 2, 2, 5, 5}},
   {"a text that was cut before", "a\xE2\x82", {0, 1, 1, 1, 1}},
   {"a text of Latin-1, whose last letter begins a character of UTF-8", "caf\xE9", {0, 1, 2, 3, 3, 3}},
-  {"a text that begins with following bytes", "\xA9\xA9" "b", {0, 1, 2, 3, 3}}
+  {"a text that begins with following bytes", "\xA9\xA9" "b", {0, 1, 2, 3, 3}},
 };
 
 /**
@@ -267,6 +267,7 @@ static size_t find_start_length(const char *text, size_t length) {
   if (block == NULL) {
     return SIZE_MAX;
   }
+
   // A length of 0 needs a block too, so the copy stands behind one byte.
   memcpy(&block[1], text, length);
   size_t start_length = st_text_start(&block[1], length);
@@ -367,7 +368,7 @@ static int check_missing_controls(void) {
     {"the first of two bytes alone gives 0", "\xC2", {0}},
     {"the second of two bytes alone gives 0", "\x85", {0}},
     {"the character behind the last control character gives 0", "\xC2\xA0", {0}},
-    {"a character of three bytes gives 0", "\xE2\x82\xAC", {0}}
+    {"a character of three bytes gives 0", "\xE2\x82\xAC", {0}},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -394,6 +395,7 @@ static int check_missing_controls(void) {
 static int is_start_copied(const struct cut_case *expected, size_t length, size_t size) {
   size_t whole_length = strlen(expected->text);
   size_t text_length = num_smaller_size(length, whole_length);
+
   // Whatever fits is copied whole, also when it ends in the middle of a character.
   int expected_status = (text_length < size) ? 0 : 1;
   size_t start_length = (expected_status == 0) ? text_length : expected->places[size - 1];
@@ -485,7 +487,7 @@ static int check_special_starts(void) {
  * @param const struct cut_case *expected
  *   The text, and how long each start is.
  * @param size_t size
- *   The size, at least 2: gcc refuses a print that has room for the NUL only.
+ *   The size, at least 2: gcc refuses a print that has room for the zero byte only.
  *
  * @return int
  *   1 when the text and the result are right; otherwise 0.
@@ -498,8 +500,9 @@ static int is_cut_ended(const struct cut_case *expected, size_t size) {
   int length = snprintf(text, size, "%s", expected->text);
   int status = st_end_cut_text(text, size, length);
   size_t text_length = strlen(expected->text);
+
   // A whole text stays as it is, also when it ends in the middle of a character.
-  int is_whole = text_length < size;
+  int is_whole = (text_length < size);
   size_t right_length = (is_whole != 0) ? text_length : expected->places[size - 1];
   int has_bytes = memcmp(text, expected->text, right_length) == 0 && text[right_length] == '\0';
   allocator_free(text);
@@ -525,13 +528,14 @@ static int check_cut_texts(void) {
     }
     failure_count += unit_test_report("st_end_cut_text()", wrong_count == 0, start_cases[i].name);
   }
-  // Without a closing NUL, as C allows it after an error.
+
+  // Without a closing zero byte, as C allows it after an error.
   char text[3] = {'a', 'b', 'c'};
   int status = st_end_cut_text(text, sizeof(text), -1);
   failure_count += unit_test_report("st_end_cut_text()", status == 1 && text[0] == '\0', "after an error of snprintf(), the text is empty");
   text[0] = '\0';
   status = st_end_cut_text(text, 1, 5);
-  failure_count += unit_test_report("st_end_cut_text()", status == 1 && text[0] == '\0', "with a size of 1, there is room for the NUL only");
+  failure_count += unit_test_report("st_end_cut_text()", status == 1 && text[0] == '\0', "with a size of 1, there is room for the zero byte only");
   text[0] = UNTOUCHED_BYTE;
   status = st_end_cut_text(text, 0, 5);
   failure_count += unit_test_report("st_end_cut_text()", status == 1 && text[0] == UNTOUCHED_BYTE, "with a size of 0, nothing is written");
@@ -552,7 +556,7 @@ static int check_counted_characters(void) {
     {"three letters", "abc", {3}},
     {"characters of 1, 2, 3 and 4 bytes", "a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80", {4}},
     {"a letter, and an accent that is a character of its own", "e\xCC\x81", {2}},
-    {"a following byte that begins nothing", "\xA9" "a", {1}}
+    {"a following byte that begins nothing", "\xA9" "a", {1}},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -603,7 +607,7 @@ static int check_replaced_controls(void) {
     {"st_replace_controls(): the first and the last one with one byte", "\x01\x1F\x7F", "   "},
     // Two bytes become one, so what follows moves.
     {"st_replace_controls(): the first and the last one with two bytes", "a\xC2\x80" "b\xC2\x9F" "c", "a b c"},
-    {"st_replace_controls(): the first of two bytes alone", "a\xC2", "a\xC2"}
+    {"st_replace_controls(): the first of two bytes alone", "a\xC2", "a\xC2"},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -612,6 +616,7 @@ static int check_replaced_controls(void) {
     st_replace_controls(text);
     failure_count += unit_test_text(cases[i].name, text, cases[i].expected);
   }
+
   // It does nothing. A write would end the program here.
   st_replace_controls(NULL);
   return failure_count;
@@ -628,6 +633,7 @@ static int check_byte_order_marks(void) {
   int failure_count = unit_test_report("st_byte_order_mark_length()", length == 3, "a mark in front of a text");
   length = st_byte_order_mark_length("\xEF\xBB\xBF", 3);
   failure_count += unit_test_report("st_byte_order_mark_length()", length == 3, "a mark alone");
+
   // The byte that isn't looked at is not in the block.
   char *start = allocator_allocate(2, sizeof(char));
   if (start != NULL) {

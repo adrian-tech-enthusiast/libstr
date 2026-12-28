@@ -29,7 +29,7 @@
  *   The character.
  *
  * @return int
- *   1 for a space or a control character. 0 for any other one, and for the NUL.
+ *   1 for a space or a control character. 0 for any other one, and for the zero byte.
  */
 static int is_blank(char character) {
   // A character above 127 is negative in a signed char.
@@ -97,7 +97,8 @@ int st_reader_take_text(struct st_reader *reader, const char *text) {
 /** {@inheritdoc} */
 char* st_reader_take_characters(struct st_reader *reader, size_t count) {
   const char *rest = st_reader_rest(reader);
-  // A NUL among them is the end of the text: there are fewer.
+
+  // A zero byte among them is the end of the text: there are fewer.
   if (reader == NULL || memchr(rest, '\0', count) != NULL) {
     return NULL;
   }
@@ -110,7 +111,7 @@ char* st_reader_take_characters(struct st_reader *reader, size_t count) {
 
 /** {@inheritdoc} */
 char* st_reader_take_between(struct st_reader *reader, char first_mark, char last_mark) {
-  // The closing NUL is no mark for a start: nothing follows it.
+  // The closing zero byte is no mark for a start: nothing follows it.
   char first = st_reader_character(reader);
   if (first == '\0' || first != first_mark) {
     return NULL;
@@ -122,7 +123,7 @@ char* st_reader_take_between(struct st_reader *reader, char first_mark, char las
   }
   char *part = st_copy_characters(start, (size_t)(end - start));
   if (part != NULL) {
-    // The last mark is taken too, but nothing goes past the closing NUL.
+    // The last mark is taken too, but nothing goes past the closing zero byte.
     reader->rest = end;
     st_reader_step(reader);
   }

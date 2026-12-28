@@ -18,21 +18,21 @@
 struct st_buffer {
 
   /**
-   * The text with its closing NUL. NULL while there is no block.
+   * The text with its closing zero byte. NULL while there is no block.
    *
    * @var char *text.
    */
   char *text;
 
   /**
-   * The length of the text, without its closing NUL.
+   * The length of the text, without its closing zero byte.
    *
    * @var size_t length.
    */
   size_t length;
 
   /**
-   * The size of the block: the text, its closing NUL, and the room behind them.
+   * The size of the block: the text, its closing zero byte, and the room behind them.
    *
    * @var size_t size.
    */
@@ -59,11 +59,12 @@ struct st_buffer {
  *   missing.
  */
 static int grow(struct st_buffer *buffer, size_t added_length) {
-  // The new length and its closing NUL must fit a size_t.
+  // The new length and its closing zero byte must fit a size_t.
   if (added_length >= SIZE_MAX - buffer->length) {
     return 1;
   }
   size_t needed_size = buffer->length + added_length + 1;
+
   // Twice the room, so that many small pieces cost few new blocks. It can't wrap
   // around, because a block of the old size exists.
   size_t doubled_size = buffer->size * 2;
@@ -87,7 +88,7 @@ static int grow(struct st_buffer *buffer, size_t added_length) {
  *   The number of characters of the piece.
  *
  * @return int
- *   0 when there is room for it and for the closing NUL, otherwise 1.
+ *   0 when there is room for it and for the closing zero byte, otherwise 1.
  */
 static int make_room(struct st_buffer *buffer, size_t length) {
   if (buffer->is_refused != 0) {
@@ -174,6 +175,7 @@ int st_buffer_append_quoted(struct st_buffer *buffer, const char *text) {
 /** {@inheritdoc} */
 int st_buffer_append_double(struct st_buffer *buffer, double value) {
   char text[ST_DOUBLE_TEXT_SIZE];
+
   // It refuses only a text that doesn't fit, and this size is enough for every double.
   (void)st_write_double(value, text, sizeof(text));
   return st_buffer_append(buffer, text);
@@ -184,6 +186,7 @@ char* st_buffer_take_text(struct st_buffer *buffer) {
   if (buffer == NULL) {
     return NULL;
   }
+
   // It is refused when an earlier piece was, and sees to it that there is a text when
   // nothing was appended.
   int status = st_buffer_append(buffer, "");

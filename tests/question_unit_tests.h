@@ -2,6 +2,7 @@
  * @file question_unit_tests.h
  * @brief The tests of the short questions about a text.
  */
+
 #ifndef QUESTION_UNIT_TESTS_H
 #define QUESTION_UNIT_TESTS_H
 
