@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <num.h>
 #include "../include/strutils.h"
 
 /**
@@ -139,6 +140,22 @@ static size_t read_following_count(char first_byte) {
   return count;
 }
 
+/**
+ * Find the length of a text that may have no closing NUL.
+ *
+ * @param const char *text
+ *   The text.
+ * @param size_t most_bytes
+ *   How many bytes to look at.
+ *
+ * @return size_t
+ *   The number of bytes in front of the closing NUL; most_bytes when it isn't among them.
+ */
+static size_t find_length(const char *text, size_t most_bytes) {
+  const char *closing_nul = memchr(text, '\0', most_bytes);
+  return (closing_nul != NULL) ? (size_t)(closing_nul - text) : most_bytes;
+}
+
 /** {@inheritdoc} */
 size_t st_write_utf8(uint32_t character, char *bytes) {
   if (bytes == NULL || !is_character(character)) {
@@ -179,8 +196,7 @@ size_t st_text_start(const char *text, size_t most_bytes) {
   if (text == NULL) {
     return 0;
   }
-  const char *closing_nul = memchr(text, '\0', most_bytes);
-  size_t end = (closing_nul != NULL) ? (size_t)(closing_nul - text) : most_bytes;
+  size_t end = find_length(text, most_bytes);
   // Back to the first byte of the last character: it stands right before this place.
   size_t place = end;
   while (place > 0 && is_following_byte(text[place - 1])) {
@@ -199,15 +215,21 @@ int st_copy_start(const char *text, size_t length, char *copy, size_t size) {
   if (copy == NULL || size == 0) {
     return 1;
   }
-  size_t most_bytes = (length < size) ? length : size - 1;
-  size_t copied_length = st_text_start(text, most_bytes);
-  // Asked before the copy, which can stand in the way of the text.
-  int is_whole = text != NULL && (copied_length == length || text[copied_length] == '\0');
-  if (copied_length > 0) {
-    memmove(copy, text, copied_length);
+  if (text == NULL) {
+    copy[0] = '\0';
+    return 1;
   }
+  // A text with as many bytes as the array has no room for its closing NUL.
+  size_t most_bytes = num_smaller_size(length, size);
+  size_t copied_length = find_length(text, most_bytes);
+  int is_cut = copied_length == size;
+  if (is_cut != 0) {
+    copied_length = st_text_start(text, size - 1);
+  }
+  // The text can stand in the array itself.
+  memmove(copy, text, copied_length);
   copy[copied_length] = '\0';
-  return (is_whole != 0) ? 0 : 1;
+  return is_cut;
 }
 
 /** {@inheritdoc} */

@@ -30,7 +30,7 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   `st_hexadecimal_value()` reads a hexadecimal digit.
 - **Cutting:** `st_copy_start()` copies as much of a text as fits into an array of yours, and
   `st_end_cut_text()` repairs a text that `snprintf()` has cut in the middle of a character. Both
-  say whether something is missing.
+  say whether something is missing, and leave a text that fits as it is, also when it isn't UTF-8.
 - **Questions:** `st_is_empty()`, `st_is_same_text()` and `st_find_text()` compare, and
   `st_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
   text that may be missing needs no question of its own before.
@@ -64,7 +64,7 @@ that uses libstr doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | tells whether a number is between two others |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | compares two sizes, and tells whether a number is between two others |
 
 ## Installation
 

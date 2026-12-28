@@ -629,22 +629,25 @@ const char* st_text_end(const char *text, size_t most_bytes);
 size_t st_text_start(const char *text, size_t most_bytes);
 
 /**
- * Copy the start of a text into an array, as much of it as fits. No character of UTF-8 is cut
- * in the middle: like st_text_start(), it leaves the whole character away then.
+ * Copy a text into an array, or as much of its start as fits.
+ *
+ * A text that fits is copied whole, whatever its bytes are: the name of an old file, for
+ * example, can be no UTF-8. Only a text that is too long is cut, and then no character of UTF-8
+ * is cut in the middle: like st_text_start(), it leaves the whole character away.
  *
  * @param const char *text
  *   The text. It needs no closing NUL when it has as many bytes as length says. It may stand in
  *   the array itself.
  * @param size_t length
- *   The most bytes to copy. A text with a closing NUL ends there at the latest, so SIZE_MAX
+ *   How many bytes the text has. A text with a closing NUL ends there at the latest, so SIZE_MAX
  *   stands for the whole of it.
  * @param char *copy
- *   Receives the start, with a closing NUL.
+ *   Receives the text or its start, with a closing NUL.
  * @param size_t size
  *   The number of bytes at copy, with the one for the closing NUL.
  *
  * @return int
- *   0 when all of it was copied. 1 when something is missing at the end; with a size of 0,
+ *   0 when the whole text was copied. 1 when something is missing at the end; with a size of 0,
  *   nothing was written. Also 1 when text or copy is NULL: a NULL text gives an empty copy.
  */
 int st_copy_start(const char *text, size_t length, char *copy, size_t size);

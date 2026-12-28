@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <num.h>
 #include <test.h>
 #include "../include/strutils.h"
 #include "character_unit_tests.h"
@@ -245,6 +246,7 @@ static const struct cut_case start_cases[] = {
   {"a character of four bytes", "a\xF0\x9F\x98\x80" "b", {0, 1, 1, 1, 1, 5, 6, 6}},
   {"two characters of several bytes, the first without room", "\xC3\xA9\xE2\x82\xAC", {0, 0, 2, 2, 2, 5, 5}},
   {"a text that was cut before", "a\xE2\x82", {0, 1, 1, 1, 1}},
+  {"a text of Latin-1, whose last letter begins a character of UTF-8", "caf\xE9", {0, 1, 2, 3, 3, 3}},
   {"a text that begins with following bytes", "\xA9\xA9" "b", {0, 1, 2, 3, 3}}
 };
 
@@ -376,13 +378,13 @@ static int check_missing_controls(void) {
 }
 
 /**
- * Tell whether the start of a text is copied right, from a block that ends with the last byte
+ * Tell whether a text or its start is copied right, from a block that ends with the last byte
  * which may be read into one that ends with the last byte which may be written.
  *
  * @param const struct cut_case *expected
  *   The text, and how long each start is.
  * @param size_t length
- *   The most bytes to copy, at most one more than the text has.
+ *   How many bytes of the text the function gets, at most one more than it has.
  * @param size_t size
  *   The size of the copy, at least 1.
  *
@@ -390,10 +392,11 @@ static int check_missing_controls(void) {
  *   1 when the copy and the result are right; otherwise 0.
  */
 static int is_start_copied(const struct cut_case *expected, size_t length, size_t size) {
-  size_t most_bytes = (length < size) ? length : size - 1;
-  size_t start_length = expected->places[most_bytes];
-  size_t text_length = strlen(expected->text);
-  int expected_status = (start_length == length || start_length == text_length) ? 0 : 1;
+  size_t whole_length = strlen(expected->text);
+  size_t text_length = num_smaller_size(length, whole_length);
+  // Whatever fits is copied whole, also when it ends in the middle of a character.
+  int expected_status = (text_length < size) ? 0 : 1;
+  size_t start_length = (expected_status == 0) ? text_length : expected->places[size - 1];
   char *text = allocator_allocate(length + 1, sizeof(char));
   char *copy = allocator_allocate(size, sizeof(char));
   int is_right = 0;
@@ -456,6 +459,9 @@ static int check_special_starts(void) {
   char copy[] = "########";
   int status = st_copy_start("caf\xC3\xA9", SIZE_MAX, copy, sizeof(copy));
   int failure_count = unit_test_text("st_copy_start(): the largest length stands for the whole text", copy, "caf\xC3\xA9");
+  int latin_status = st_copy_start("caf\xE9", SIZE_MAX, copy, sizeof(copy));
+  failure_count += unit_test_text("st_copy_start(): a name of Latin-1 that fits is whole", copy, "caf\xE9");
+  failure_count += unit_test_report("st_copy_start()", latin_status == 0, "a name of Latin-1 that fits isn't cut");
   int null_status = st_copy_start(NULL, 3, copy, sizeof(copy));
   failure_count += unit_test_text("st_copy_start(): no text gives an empty copy", copy, "");
   copy[0] = UNTOUCHED_BYTE;
