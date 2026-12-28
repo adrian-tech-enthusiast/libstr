@@ -4,7 +4,6 @@
  *   reader.c and number_write.c for the texts that they give.
  */
 
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include "../include/strutils.h"

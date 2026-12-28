@@ -3,7 +3,6 @@
  * @brief The tests of the reader, which takes a text piece by piece.
  */
 
-#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

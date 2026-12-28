@@ -7,7 +7,6 @@
  * takes a missing text as an empty one, and moves it only when it has taken something.
  */
 
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include "../include/strutils.h"

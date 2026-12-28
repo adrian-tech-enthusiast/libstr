@@ -16,11 +16,6 @@
 #include "planned_print.h"
 
 /**
- * Room for the name of a check: the words of a report, and how the requests failed.
- */
-#define NAME_SIZE (ALLOCATOR_COUNTER_TEXT_SIZE + 32)
-
-/**
  * One job that allocates.
  */
 struct allocating_job {
@@ -261,27 +256,6 @@ static int check_without_memory(const struct allocating_job *job) {
 }
 
 /**
- * Report whether a job has told each time that its memory was missing.
- *
- * @param const struct allocating_job *job
- *   The job.
- * @param const struct allocator_counter_report *report
- *   What the counter has seen.
- * @param const char *way
- *   How the requests failed, for the line of the check.
- *
- * @return int
- *   The number of failed checks.
- */
-static int report_failures(const struct allocating_job *job, const struct allocator_counter_report *report, const char *way) {
-  char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-  int is_right = allocator_counter_describe(report, job->call_count, text, sizeof(text));
-  char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%s, each one %s", text, way);  // The room is enough for both.
-  return unit_test_report(job->name, is_right, name);
-}
-
-/**
  * Do one job in its language, with too little memory in every way.
  *
  * @param const struct allocating_job *job
@@ -296,11 +270,10 @@ static int check_job(const struct allocating_job *job) {
     failure_count += check_without_memory(job);
   } else {
     struct allocator_counter *counter = allocator_counter_of_program();
-    // The last round of each way has enough memory.
-    struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, NULL, job->call_count + 1);
-    failure_count += report_failures(job, &report, "alone");
-    report = allocator_counter_fail_from_each(counter, job->run, NULL, job->call_count + 1);
-    failure_count += report_failures(job, &report, "with all after it");
+    const struct allocator_counter_job counted_job = {.run = job->run, .request_count = job->call_count};
+    char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+    int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
+    failure_count += unit_test_report(job->name, is_right, text);
   }
   unit_test_leave_language();
   return failure_count;
