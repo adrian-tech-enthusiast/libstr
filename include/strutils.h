@@ -548,6 +548,51 @@ char* st_take_line(char **rest);
 size_t st_find_text(const char *text, const char *const *texts, size_t count);
 
 /**
+ * Count the different texts of an array: 2 for "red", "blue" and "red".
+ *
+ * Each text is compared with the ones before it, up to the first that is the same. So a long
+ * array of texts that are all different takes a while.
+ *
+ * @param const char *const *texts
+ *   The array. A place may be NULL: it has no text, and isn't counted.
+ * @param size_t count
+ *   How many places it has.
+ *
+ * @return size_t
+ *   How many different texts there are; 0 when texts is NULL.
+ */
+size_t st_count_different_texts(const char *const *texts, size_t count);
+
+/**
+ * Count the edits that turn one text into another. Each edit adds, drops or changes one
+ * character. So a program can find the word that a user probably meant: the one with the
+ * fewest edits.
+ *
+ * It is the distance of Levenshtein, 1966, by the method of Wagner and Fischer. A character is
+ * a byte here, so a letter with an accent counts as the two that it has in UTF-8.
+ *
+ * @see https://doi.org/10.1145/321796.321811
+ *   Wagner, R. A. and Fischer, M. J. (1974). The String-to-String Correction Problem.
+ *   Journal of the ACM, 21(1), 168-173.
+ *
+ * @param const char *text
+ *   The characters of the first text. They need no closing NUL, and more may follow.
+ * @param size_t length
+ *   How many there are.
+ * @param const char *expected
+ *   The other text, with its closing NUL.
+ * @param size_t *counts
+ *   Room for the numbers in between. What stands there afterwards means nothing.
+ * @param size_t count_room
+ *   How many numbers fit. It takes one more than the other text has characters.
+ *
+ * @return size_t
+ *   The smallest number of edits, which is 0 for the same text. SIZE_MAX when there is too
+ *   little room, or a pointer is NULL.
+ */
+size_t st_count_edits(const char *text, size_t length, const char *expected, size_t *counts, size_t count_room);
+
+/**
  * Copy a text to a new block.
  *
  * The function is plain C11, so callers need no POSIX string function.

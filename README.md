@@ -33,7 +33,8 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   say whether something is missing, and leave a text that fits as it is, also when it isn't UTF-8.
 - **Questions:** `st_is_empty()`, `st_is_same_text()` and `st_find_text()` compare, and
   `st_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
-  text that may be missing needs no question of its own before.
+  text that may be missing needs no question of its own before. `st_count_edits()` helps to find the
+  word that a user probably meant.
 - **Lines:** `st_take_line()` takes the next line from a text, and tells the end of the text from a
   last line that was cut off.
 - **Clear ownership:** the text that a reader reads is yours, and nothing changes it. Each text that
@@ -48,6 +49,7 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
 | the same section | the marks of the first byte and of the bytes that follow it | `st_text_end()`, `st_text_start()`, `st_count_characters()` |
 | the same RFC, section 6 | the byte-order mark, and its three bytes | `st_byte_order_mark_length()` |
 | [C11, its last public draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) (ISO/IEC 9899, 2011), section 7.22.1.3 | the first of the forms of a number that `strtod()` reads: a sign or none, decimal digits with one point or none, and an exponent or none | `st_parse_double()`, `st_parse_long_double()`, `st_reader_take_double()` |
+| [Wagner and Fischer, The String-to-String Correction Problem](https://doi.org/10.1145/321796.321811) (Journal of the ACM, 1974) | a table of the edits between all beginnings of two texts; one row of it is kept | `st_count_edits()` |
 | C11, section 5.2.4.2.2 | `DBL_DECIMAL_DIG`: with 17 digits, every `double` reads back without a change | `st_write_double()` |
 
 Three things are different from `strtod()` and `strtold()`: the whole text has to be one number, the
@@ -296,6 +298,8 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_is_same_text()` | tells whether some characters are the same as a whole other text |
 | `st_text_after()` | gives what follows the beginning of a text |
 | `st_find_text()` | finds a text in an array of texts |
+| `st_count_different_texts()` | counts the different texts of an array |
+| `st_count_edits()` | counts the edits that turn one text into another, to find the word that a user probably meant |
 | `st_take_line()` | takes the next line from a text, without a copy |
 
 ## How it is built
@@ -310,13 +314,14 @@ Each file of `src/` is one part. The parts call each other only through the func
 | `number_write.c` | writes a number as a text, with all digits or with as few as it needs |
 | `reader.c` | takes a text apart: what comes next, a word, the part between two marks, a number |
 | `buffer.c` | builds a text that grows at its end |
-| `question.c` | answers the short questions: is a text empty, is it the same as another one, what follows its beginning, and where does it stand in an array |
+| `question.c` | answers the short questions: is a text empty, is it the same as another one, what follows its beginning, where does it stand in an array, and how many different ones does an array have |
 | `line.c` | takes a text apart line by line, in the place where it stands |
+| `edits.c` | counts the edits between two texts |
 | `character.c` | writes a character as UTF-8, cuts and copies a text between two characters, counts them, finds a control character and a byte-order mark |
 
-`string_copy.c`, `number_read.c`, `question.c` and `line.c` need none of the others. `reader.c`
-needs the first two, `number_write.c` needs `string_copy.c`, `buffer.c` needs `number_write.c`, and
-`character.c` needs `question.c`.
+`string_copy.c`, `number_read.c`, `question.c`, `line.c` and `edits.c` need none of the others.
+`reader.c` needs the first two, `number_write.c` needs `string_copy.c`, `buffer.c` needs
+`number_write.c`, and `character.c` needs `question.c`.
 
 So `st_reader_take_double()` first finds the characters that a number can have, and
 `st_copy_characters()` makes a text of them. Then `st_parse_double()` looks whether that text has
