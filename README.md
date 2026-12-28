@@ -59,7 +59,8 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 |---|---|---|
 | [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.1.0) or later | gives the memory, and lets your program replace where it comes from |
 
-The build also needs this one, which is only a header. A program that uses libstr doesn't:
+The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program
+that uses libstr doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
