@@ -21,24 +21,6 @@
 #define NAME_SIZE (ALLOCATOR_COUNTER_TEXT_SIZE + 32)
 
 /**
- * Lets each request of a job fail in turn: allocator_counter_fail_each() or
- * allocator_counter_fail_from_each().
- *
- * @param struct allocator_counter *counter
- *   The counter, from which the job gets its memory.
- * @param allocator_job_function job
- *   The job.
- * @param void *context
- *   What the job gets.
- * @param size_t most_rounds
- *   The most rounds.
- *
- * @return struct allocator_counter_report
- *   What it has seen.
- */
-typedef struct allocator_counter_report (*fail_function)(struct allocator_counter *counter, allocator_job_function job, void *context, size_t most_rounds);
-
-/**
  * One job that allocates.
  */
 struct allocating_job {
@@ -279,31 +261,28 @@ static int check_without_memory(const struct allocating_job *job) {
 }
 
 /**
- * Let each request of a job fail in turn, and check that the job reports it.
+ * Report whether a job has told each time that its memory was missing.
  *
  * @param const struct allocating_job *job
  *   The job.
- * @param fail_function fail_requests
- *   Lets them fail.
+ * @param const struct allocator_counter_report *report
+ *   What the counter has seen.
  * @param const char *way
- *   How the requests fail, for the line of the check.
+ *   How the requests failed, for the line of the check.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_failures(const struct allocating_job *job, fail_function fail_requests, const char *way) {
-  struct allocator_counter *counter = allocator_counter_of_program();
-  struct allocator_counter_report report = fail_requests(counter, job->run, NULL, job->call_count + 1);
+static int report_failures(const struct allocating_job *job, const struct allocator_counter_report *report, const char *way) {
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-  int is_right = allocator_counter_describe(&report, job->call_count, text, sizeof(text));
+  int is_right = allocator_counter_describe(report, job->call_count, text, sizeof(text));
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%s, each one %s", text, way);  // The room is enough for both.
   return unit_test_report(job->name, is_right, name);
 }
 
 /**
- * Do one job in its language, with too little memory in every way. The last round of each way
- * has enough.
+ * Do one job in its language, with too little memory in every way.
  *
  * @param const struct allocating_job *job
  *   The job.
@@ -316,8 +295,12 @@ static int check_job(const struct allocating_job *job) {
   if (job->call_count == 0) {
     failure_count += check_without_memory(job);
   } else {
-    failure_count += check_failures(job, allocator_counter_fail_each, "alone");
-    failure_count += check_failures(job, allocator_counter_fail_from_each, "with all after it");
+    struct allocator_counter *counter = allocator_counter_of_program();
+    // The last round of each way has enough memory.
+    struct allocator_counter_report report = allocator_counter_fail_each(counter, job->run, NULL, job->call_count + 1);
+    failure_count += report_failures(job, &report, "alone");
+    report = allocator_counter_fail_from_each(counter, job->run, NULL, job->call_count + 1);
+    failure_count += report_failures(job, &report, "with all after it");
   }
   unit_test_leave_language();
   return failure_count;
