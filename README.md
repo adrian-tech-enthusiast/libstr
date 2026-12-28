@@ -5,7 +5,8 @@
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libstr/actions/workflows/unit-tests.yml) |
 
 A C library that reads and builds texts: a reader that takes a text apart piece by piece, a buffer
-that grows as you append to it, and conversions between numbers and texts. It writes UTF-8 as
+that grows as you append to it, conversions between numbers and texts, and the short questions about
+a text. It writes UTF-8 as
 [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629) defines it, and reads decimal numbers in the
 form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) gives
 `strtod()`.
@@ -27,6 +28,12 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   `st_text_start()` give the end or the start of a long text without cutting one, and
   `st_control_length()` finds a control character before it reaches a terminal.
   `st_hexadecimal_value()` reads a hexadecimal digit.
+- **Cutting:** `st_copy_start()` copies as much of a text as fits into an array of yours, and
+  `st_end_cut_text()` repairs a text that `snprintf()` has cut in the middle of a character. Both
+  say whether something is missing.
+- **Questions:** `st_is_empty()`, `st_is_same_text()` and `st_find_text()` compare, and
+  `st_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
+  text that may be missing needs no question of its own before.
 - **Clear ownership:** the text that a reader reads is yours, and nothing changes it. Each text that
   a function returns is a new block, which you free with `allocator_free()`.
 
@@ -35,7 +42,8 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
 | Source | What the library takes from it | Where |
 |---|---|---|
 | [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | the one to four bytes of each character, and the numbers that are refused: U+D800 to U+DFFF, and above U+10FFFF | `st_write_utf8()` |
-| the same section | the marks of the first byte and of the bytes that follow it | `st_text_end()`, `st_text_start()` |
+| the same section | the marks of the first byte and of the bytes that follow it | `st_text_end()`, `st_text_start()`, `st_count_characters()` |
+| the same RFC, section 6 | the byte-order mark, and its three bytes | `st_byte_order_mark_length()` |
 | [C11, its last public draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) (ISO/IEC 9899, 2011), section 7.22.1.3 | the first of the forms of a number that `strtod()` reads: a sign or none, decimal digits with one point or none, and an exponent or none | `st_parse_double()`, `st_parse_long_double()`, `st_reader_take_double()` |
 | C11, section 5.2.4.2.2 | `DBL_DECIMAL_DIG`: with 17 digits, every `double` reads back without a change | `st_write_double()` |
 
@@ -49,7 +57,13 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.1.0) or later | gives the memory, and lets your program replace where it comes from |
+
+The build also needs this one, which is only a header. A program that uses libstr doesn't:
+
+| Library | Version | What it does here |
+|---|---|---|
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | tells whether a number is between two others |
 
 ## Installation
 
@@ -150,6 +164,52 @@ It prints `The sum is -8.5.` With `"3.5,-20,"`, it prints no sum, but `There is 
 nothing stands behind the last comma. With `"3.5,-20,1e999,8"`, it prints
 `There is a number that is too large at "1e999,8".`: a `double` can't hold it.
 
+### Example 3: read an argument
+
+`st_text_after()` gives `NULL` when a text begins with something else, and each function takes that
+`NULL`. So only the last answer has to be looked at:
+
+```c
+#include <stdio.h>
+#include <string.h>
+#include <strutils.h>
+
+/** Read an argument such as "--count=12". */
+static void read_argument(const char *argument) {
+  static const char *const colors[] = {"red", "green", "blue"};
+  size_t color = st_find_text(st_text_after(argument, "--color="), colors, 3);
+  if (color < 3) {
+    printf("The color is number %zu.\n", color);
+    return;
+  }
+  const char *digits = st_text_after(argument, "--count=");
+  size_t count = 0;
+  if (digits != NULL && st_parse_size(digits, strlen(digits), &count) == ST_NUMBER_READ) {
+    printf("The count is %zu.\n", count);
+    return;
+  }
+  // The array has room for 20 bytes of an argument of any length.
+  char start[21];
+  int is_cut = st_copy_start(argument, SIZE_MAX, start, sizeof(start));
+  printf("Not known: %s%s\n", start, (is_cut != 0) ? "..." : "");
+}
+
+int main(void) {
+  read_argument("--color=blue");
+  read_argument("--count=12");
+  read_argument("--colour=a very long name");
+  return 0;
+}
+```
+
+It prints:
+
+```
+The color is number 2.
+The count is 12.
+Not known: --colour=a very long...
+```
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with both libraries:
@@ -181,15 +241,26 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_buffer_append()`, `st_buffer_append_quoted()`, `st_buffer_append_double()` | add to the end of the buffer |
 | `st_buffer_take_text()` | gives you the text, and leaves the buffer empty |
 | `st_itos()`, `st_ldtos()` | write a number as a new text, for a person to read |
+| `st_parse_plain_size()` | reads a whole number in the one form that a program writes, so `07` is refused |
 | `st_parse_size()`, `st_parse_double()`, `st_parse_long_double()` | read a text that must be one whole number, or one decimal number, or say why it is refused |
 | `st_write_double()` | writes a decimal number into a place of yours, with 17 digits |
 | `st_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
+| `st_copy_optional_string()` | copies a text that may be missing, and tells no text from no memory |
+| `st_copy_start()` | copies as much of a text as fits into an array, without cutting a character |
+| `st_end_cut_text()` | ends a text that `snprintf()` has cut with a whole character |
 | `st_write_utf8()` | writes a character of Unicode as UTF-8 |
 | `st_text_end()` | gives the end of a long text, such as a path in a message, without cutting a character |
 | `st_text_start()` | gives the length of the longest start of a text that fits, without cutting a character |
 | `st_control_length()` | tells whether a text begins with a control character, and how many bytes that has |
-| `st_hexadecimal_value()` | gives the value of a hexadecimal digit |
+| `st_replace_controls()` | replaces each control character with a space |
+| `st_count_characters()` | counts the characters of a text in UTF-8 |
+| `st_byte_order_mark_length()` | tells whether a text begins with a byte-order mark, and how many bytes that has |
+| `st_is_digit()`, `st_hexadecimal_value()` | tell whether a character is one of the digits 0 to 9, and give the value of a hexadecimal digit |
+| `st_is_empty()`, `st_are_given()` | tell whether there is nothing to read, and whether an array has a text at each place |
+| `st_is_same_text()` | tells whether some characters are the same as a whole other text |
+| `st_text_after()` | gives what follows the beginning of a text |
+| `st_find_text()` | finds a text in an array of texts |
 
 ## How it is built
 
@@ -198,15 +269,17 @@ Each file of `src/` is one part. The parts call each other only through the func
 
 | File | What it does |
 |---|---|
-| `string_copy.c` | copies a text, or its first characters, to a new block |
+| `string_copy.c` | copies a text, or its first characters, to a new block. `st_copy_start()`, which copies into an array, is in `character.c`, because it cuts between two characters |
 | `number_read.c` | reads a number from a text, and a hexadecimal digit |
 | `number_write.c` | writes a number as a text, with all digits or with as few as it needs |
 | `reader.c` | takes a text apart: what comes next, a word, the part between two marks, a number |
 | `buffer.c` | builds a text that grows at its end |
-| `character.c` | writes a character as UTF-8, cuts a text between two characters, finds a control character |
+| `question.c` | answers the short questions: is a text empty, is it the same as another one, what follows its beginning, and where does it stand in an array |
+| `character.c` | writes a character as UTF-8, cuts and copies a text between two characters, counts them, finds a control character and a byte-order mark |
 
-The first two and the last one need none of the others. `number_write.c` needs `string_copy.c`,
-`reader.c` needs the first two, and `buffer.c` needs `number_write.c`.
+`string_copy.c`, `number_read.c` and `question.c` need none of the others. `reader.c` needs the
+first two, `number_write.c` needs `string_copy.c`, `buffer.c` needs `number_write.c`, and
+`character.c` needs `question.c`.
 
 So `st_reader_take_double()` first finds the characters that a number can have, and
 `st_copy_characters()` makes a text of them. Then `st_parse_double()` looks whether that text has

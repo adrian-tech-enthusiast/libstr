@@ -1,6 +1,7 @@
 /**
  * @file character_unit_tests.c
- * @brief The tests of UTF-8, the end and the start of a text, and control characters.
+ * @brief The tests of UTF-8, the end and the start of a text, control characters, and the
+ *   byte-order mark.
  */
 
 #include <stdint.h>
@@ -232,6 +233,22 @@ static int check_text_ends(void) {
 }
 
 /**
+ * Texts whose characters have one byte to four bytes, and how long each start is. Even the whole
+ * of the text that was cut before ends in the middle of a character. What isn't UTF-8 is counted
+ * as it is.
+ */
+static const struct cut_case start_cases[] = {
+  {"an empty text", "", {0, 0}},
+  {"characters of one byte", "a/bc", {0, 1, 2, 3, 4, 4}},
+  {"a character of two bytes", "a\xC3\xA9" "b", {0, 1, 1, 3, 4, 4}},
+  {"a character of three bytes", "a\xE2\x82\xAC" "b", {0, 1, 1, 1, 4, 5, 5}},
+  {"a character of four bytes", "a\xF0\x9F\x98\x80" "b", {0, 1, 1, 1, 1, 5, 6, 6}},
+  {"two characters of several bytes, the first without room", "\xC3\xA9\xE2\x82\xAC", {0, 0, 2, 2, 2, 5, 5}},
+  {"a text that was cut before", "a\xE2\x82", {0, 1, 1, 1, 1}},
+  {"a text that begins with following bytes", "\xA9\xA9" "b", {0, 1, 2, 3, 3}}
+};
+
+/**
  * Find the length of a text's start, in a copy that ends with the last byte which
  * st_text_start() may read. So the memory checks that run the tests see a read behind it.
  *
@@ -284,21 +301,9 @@ static int check_text_start(const struct cut_case *expected) {
  *   The number of failed checks.
  */
 static int check_text_starts(void) {
-  static const struct cut_case cases[] = {
-    {"an empty text", "", {0, 0}},
-    {"characters of one byte", "a/bc", {0, 1, 2, 3, 4, 4}},
-    {"a character of two bytes", "a\xC3\xA9" "b", {0, 1, 1, 3, 4, 4}},
-    {"a character of three bytes", "a\xE2\x82\xAC" "b", {0, 1, 1, 1, 4, 5, 5}},
-    {"a character of four bytes", "a\xF0\x9F\x98\x80" "b", {0, 1, 1, 1, 1, 5, 6, 6}},
-    {"two characters of several bytes, the first without room", "\xC3\xA9\xE2\x82\xAC", {0, 0, 2, 2, 2, 5, 5}},
-    // Even the whole of this one ends in the middle of a character.
-    {"a text that was cut before", "a\xE2\x82", {0, 1, 1, 1, 1}},
-    // What isn't UTF-8 is counted as it is.
-    {"a text that begins with following bytes", "\xA9\xA9" "b", {0, 1, 2, 3, 3}}
-  };
   int failure_count = 0;
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    failure_count += check_text_start(&cases[i]);
+  for (size_t i = 0; i < sizeof(start_cases) / sizeof(start_cases[0]); i++) {
+    failure_count += check_text_start(&start_cases[i]);
   }
   size_t whole_length = st_text_start("caf\xC3\xA9", SIZE_MAX);
   failure_count += unit_test_report("st_text_start()", whole_length == 5, "the largest length gives the whole text");
@@ -370,6 +375,271 @@ static int check_missing_controls(void) {
   return failure_count;
 }
 
+/**
+ * Tell whether the start of a text is copied right, from a block that ends with the last byte
+ * which may be read into one that ends with the last byte which may be written.
+ *
+ * @param const struct cut_case *expected
+ *   The text, and how long each start is.
+ * @param size_t length
+ *   The most bytes to copy, at most one more than the text has.
+ * @param size_t size
+ *   The size of the copy, at least 1.
+ *
+ * @return int
+ *   1 when the copy and the result are right; otherwise 0.
+ */
+static int is_start_copied(const struct cut_case *expected, size_t length, size_t size) {
+  size_t most_bytes = (length < size) ? length : size - 1;
+  size_t start_length = expected->places[most_bytes];
+  size_t text_length = strlen(expected->text);
+  int expected_status = (start_length == length || start_length == text_length) ? 0 : 1;
+  char *text = allocator_allocate(length + 1, sizeof(char));
+  char *copy = allocator_allocate(size, sizeof(char));
+  int is_right = 0;
+  if (text != NULL && copy != NULL) {
+    memcpy(&text[1], expected->text, length);
+    memset(copy, UNTOUCHED_BYTE, size);
+    int status = st_copy_start(&text[1], length, copy, size);
+    is_right = status == expected_status && memcmp(copy, expected->text, start_length) == 0 && copy[start_length] == '\0';
+  }
+  allocator_free(text);
+  allocator_free(copy);
+  return is_right;
+}
+
+/**
+ * Check the copies of the starts of one text, with every length and every size.
+ *
+ * @param const struct cut_case *expected
+ *   The text, and how long each start is.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_copied_start(const struct cut_case *expected) {
+  size_t text_length = strlen(expected->text);
+  int wrong_count = 0;
+  for (size_t length = 0; length <= text_length + 1; length++) {
+    for (size_t size = 1; size <= text_length + 2; size++) {
+      if (!is_start_copied(expected, length, size)) {
+        printf("  %zu bytes into %zu are copied in the wrong way.\n", length, size);
+        wrong_count++;
+      }
+    }
+  }
+  return unit_test_report("st_copy_start()", wrong_count == 0, expected->name);
+}
+
+/**
+ * Check the copies of all starts.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_copied_starts(void) {
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(start_cases) / sizeof(start_cases[0]); i++) {
+    failure_count += check_copied_start(&start_cases[i]);
+  }
+  return failure_count;
+}
+
+/**
+ * Check a copy of the whole text, copies in which something is missing, and a text that stands
+ * in the array itself.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_special_starts(void) {
+  char copy[] = "########";
+  int status = st_copy_start("caf\xC3\xA9", SIZE_MAX, copy, sizeof(copy));
+  int failure_count = unit_test_text("st_copy_start(): the largest length stands for the whole text", copy, "caf\xC3\xA9");
+  int null_status = st_copy_start(NULL, 3, copy, sizeof(copy));
+  failure_count += unit_test_text("st_copy_start(): no text gives an empty copy", copy, "");
+  copy[0] = UNTOUCHED_BYTE;
+  int size_status = st_copy_start("abc", 3, copy, 0);
+  failure_count += unit_test_report("st_copy_start()", size_status == 1 && copy[0] == UNTOUCHED_BYTE, "with a size of 0, nothing is written");
+  int copy_status = st_copy_start("abc", 3, NULL, 4);
+  failure_count += unit_test_report("st_copy_start()", status == 0 && null_status == 1 && copy_status == 1, "only the whole text gives 0");
+
+  char text[] = "one-two-three";
+  status = st_copy_start(&text[4], SIZE_MAX, text, sizeof(text));
+  failure_count += unit_test_text("st_copy_start(): a text that stands in the array, behind its place", text, "two-three");
+  size_t room = sizeof(text) - 4;
+  int later_status = st_copy_start(text, SIZE_MAX, &text[4], room);
+  failure_count += unit_test_text("st_copy_start(): a text that stands in the array, in front of its place", text, "two-two-three");
+  return failure_count + unit_test_report("st_copy_start()", status == 0 && later_status == 0, "a text in the array is whole too");
+}
+
+/**
+ * Print a text into a block of its size, and let st_end_cut_text() end it.
+ *
+ * @param const struct cut_case *expected
+ *   The text, and how long each start is.
+ * @param size_t size
+ *   The size, at least 2: gcc refuses a print that has room for the NUL only.
+ *
+ * @return int
+ *   1 when the text and the result are right; otherwise 0.
+ */
+static int is_cut_ended(const struct cut_case *expected, size_t size) {
+  char *text = allocator_allocate(size, sizeof(char));
+  if (text == NULL) {
+    return 0;
+  }
+  int length = snprintf(text, size, "%s", expected->text);
+  int status = st_end_cut_text(text, size, length);
+  size_t text_length = strlen(expected->text);
+  // A whole text stays as it is, also when it ends in the middle of a character.
+  int is_whole = text_length < size;
+  size_t right_length = (is_whole != 0) ? text_length : expected->places[size - 1];
+  int has_bytes = memcmp(text, expected->text, right_length) == 0 && text[right_length] == '\0';
+  allocator_free(text);
+  return has_bytes != 0 && status == 1 - is_whole;
+}
+
+/**
+ * Check texts that snprintf() has cut, with every size, and what it leaves after an error.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_cut_texts(void) {
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(start_cases) / sizeof(start_cases[0]); i++) {
+    size_t text_length = strlen(start_cases[i].text);
+    int wrong_count = 0;
+    for (size_t size = 2; size <= text_length + 2; size++) {
+      if (!is_cut_ended(&start_cases[i], size)) {
+        printf("  A size of %zu is ended in the wrong way.\n", size);
+        wrong_count++;
+      }
+    }
+    failure_count += unit_test_report("st_end_cut_text()", wrong_count == 0, start_cases[i].name);
+  }
+  // Without a closing NUL, as C allows it after an error.
+  char text[3] = {'a', 'b', 'c'};
+  int status = st_end_cut_text(text, sizeof(text), -1);
+  failure_count += unit_test_report("st_end_cut_text()", status == 1 && text[0] == '\0', "after an error of snprintf(), the text is empty");
+  text[0] = '\0';
+  status = st_end_cut_text(text, 1, 5);
+  failure_count += unit_test_report("st_end_cut_text()", status == 1 && text[0] == '\0', "with a size of 1, there is room for the NUL only");
+  text[0] = UNTOUCHED_BYTE;
+  status = st_end_cut_text(text, 0, 5);
+  failure_count += unit_test_report("st_end_cut_text()", status == 1 && text[0] == UNTOUCHED_BYTE, "with a size of 0, nothing is written");
+  status = st_end_cut_text(NULL, 3, 5);
+  return failure_count + unit_test_report("st_end_cut_text()", status == 1, "no text is no whole one");
+}
+
+/**
+ * Check the number of characters of some texts.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_counted_characters(void) {
+  static const struct cut_case cases[] = {
+    {"no text", NULL, {0}},
+    {"an empty text", "", {0}},
+    {"three letters", "abc", {3}},
+    {"characters of 1, 2, 3 and 4 bytes", "a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80", {4}},
+    {"a letter, and an accent that is a character of its own", "e\xCC\x81", {2}},
+    {"a following byte that begins nothing", "\xA9" "a", {1}}
+  };
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    size_t count = st_count_characters(cases[i].text);
+    failure_count += unit_test_report("st_count_characters()", count == cases[i].places[0], cases[i].name);
+  }
+  return failure_count;
+}
+
+/**
+ * A text, and the same one without its control characters.
+ */
+struct replaced_case {
+
+  /**
+   * What the text holds.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The text.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * What is left of it.
+   *
+   * @var const char *expected.
+   */
+  const char *expected;
+};
+
+/**
+ * Check texts with control characters and without.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_replaced_controls(void) {
+  static const struct replaced_case cases[] = {
+    {"st_replace_controls(): an empty text", "", ""},
+    {"st_replace_controls(): a text without one", "a b\xC3\xA9", "a b\xC3\xA9"},
+    {"st_replace_controls(): a line break and a tab", "a\r\nb\tc", "a  b c"},
+    {"st_replace_controls(): the first and the last one with one byte", "\x01\x1F\x7F", "   "},
+    // Two bytes become one, so what follows moves.
+    {"st_replace_controls(): the first and the last one with two bytes", "a\xC2\x80" "b\xC2\x9F" "c", "a b c"},
+    {"st_replace_controls(): the first of two bytes alone", "a\xC2", "a\xC2"}
+  };
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char text[16] = "";
+    (void)snprintf(text, sizeof(text), "%s", cases[i].text);
+    st_replace_controls(text);
+    failure_count += unit_test_text(cases[i].name, text, cases[i].expected);
+  }
+  // It does nothing. A write would end the program here.
+  st_replace_controls(NULL);
+  return failure_count;
+}
+
+/**
+ * Check texts that begin with a byte-order mark, and texts that don't.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_byte_order_marks(void) {
+  size_t length = st_byte_order_mark_length("\xEF\xBB\xBF" "id", SIZE_MAX);
+  int failure_count = unit_test_report("st_byte_order_mark_length()", length == 3, "a mark in front of a text");
+  length = st_byte_order_mark_length("\xEF\xBB\xBF", 3);
+  failure_count += unit_test_report("st_byte_order_mark_length()", length == 3, "a mark alone");
+  // The byte that isn't looked at is not in the block.
+  char *start = allocator_allocate(2, sizeof(char));
+  if (start != NULL) {
+    memcpy(start, "\xEF\xBB", 2);
+  }
+  length = st_byte_order_mark_length(start, 2);
+  failure_count += unit_test_report("st_byte_order_mark_length()", start != NULL && length == 0, "only two bytes to look at");
+  allocator_free(start);
+  length = st_byte_order_mark_length("\xEF\xBB", SIZE_MAX);
+  failure_count += unit_test_report("st_byte_order_mark_length()", length == 0, "a text that ends in the mark");
+  length = st_byte_order_mark_length("a\xEF\xBB\xBF", SIZE_MAX);
+  failure_count += unit_test_report("st_byte_order_mark_length()", length == 0, "a mark behind a letter");
+  length = st_byte_order_mark_length("", SIZE_MAX);
+  failure_count += unit_test_report("st_byte_order_mark_length()", length == 0, "an empty text");
+  length = st_byte_order_mark_length(NULL, 3);
+  return failure_count + unit_test_report("st_byte_order_mark_length()", length == 0, "no text");
+}
+
 /** {@inheritdoc} */
 int run_character_unit_tests(void) {
   int failure_count = check_utf8_cases();
@@ -379,5 +649,11 @@ int run_character_unit_tests(void) {
   failure_count += check_text_starts();
   failure_count += check_control_lengths();
   failure_count += check_missing_controls();
+  failure_count += check_copied_starts();
+  failure_count += check_special_starts();
+  failure_count += check_cut_texts();
+  failure_count += check_counted_characters();
+  failure_count += check_replaced_controls();
+  failure_count += check_byte_order_marks();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

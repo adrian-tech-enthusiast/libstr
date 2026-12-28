@@ -6,7 +6,6 @@
 #include <errno.h>
 #include <float.h>
 #include <inttypes.h>
-#include <locale.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,7 +62,7 @@
 struct language_case {
 
   /**
-   * The name of the language, for setlocale().
+   * The name of the language, for unit_test_enter_language().
    *
    * @var const char *name.
    */
@@ -184,10 +183,8 @@ typedef int (*write_function)(double value, char *text, size_t size);
  *   1 when it has; otherwise 0.
  */
 static int has_long_digits(void) {
-  // The number comes from a text: gcc would work the sum out itself, with all digits.
-  long double one = strtold("1", NULL);
-  long double next = one + LDBL_EPSILON;
-  return next > one;
+  double epsilon = unit_test_long_double_epsilon();
+  return epsilon < DBL_EPSILON;
 }
 
 /**
@@ -980,24 +977,17 @@ static int (*const checks[])(const char *language) = {
  * Set the program to a language, and run every check in it.
  *
  * @param const struct language_case *language
- *   The language. A machine that doesn't have it skips its checks.
+ *   The language.
  *
  * @return int
  *   The number of failed checks.
  */
 static int check_language(const struct language_case *language) {
-  if (setlocale(LC_ALL, language->name) == NULL) {
-    printf("[Skipped] This machine doesn't have the language %s.\n", language->name);
-    return 0;
-  }
-  // With another sign than the expected one, a language would prove nothing.
-  char half[TEXT_SIZE];
-  (void)snprintf(half, sizeof(half), "%.1f", 0.5);
-  int is_expected = strcmp(half, language->half) == 0;
-  int failure_count = unit_test_report(language->name, is_expected, "the language has the decimal sign that this test needs");
+  int failure_count = unit_test_enter_language(language->name, language->half);
   for (size_t i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) {
     failure_count += checks[i](language->name);
   }
+  unit_test_leave_language();
   return failure_count;
 }
 
@@ -1013,7 +1003,5 @@ int run_number_language_unit_tests(void) {
   for (size_t i = 0; i < sizeof(languages) / sizeof(languages[0]); i++) {
     failure_count += check_language(&languages[i]);
   }
-  // A program starts in this language, and the tests after this one need it.
-  (void)setlocale(LC_ALL, "C");
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

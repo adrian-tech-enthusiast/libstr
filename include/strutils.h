@@ -1,7 +1,7 @@
 /**
  * @file strutils.h
- * @brief Read a text piece by piece, build one that grows, and convert between
- *   numbers and texts.
+ * @brief Read a text piece by piece, build one that grows, convert between numbers and
+ *   texts, and answer the short questions about a text.
  *
  * Every block that these functions give comes from liballocator. The caller gives
  * it back with allocator_free(), and never with free().
@@ -396,6 +396,23 @@ int st_write_short_double(double value, char *text, size_t size);
 enum st_number_status st_parse_size(const char *text, size_t length, size_t *value_out);
 
 /**
+ * Read a whole number in the one form that a program writes: like st_parse_size(), but a zero
+ * may only stand alone. So two different texts are never the same number, such as the names
+ * "part-7" and "part-07".
+ *
+ * @param const char *text
+ *   The text. It doesn't need a closing NUL.
+ * @param size_t length
+ *   The number of characters to read.
+ * @param size_t *value_out
+ *   Receives the number, on success only.
+ *
+ * @return enum st_number_status
+ *   What st_parse_size() gives; ST_NUMBER_WRONG for a zero in front of another digit.
+ */
+enum st_number_status st_parse_plain_size(const char *text, size_t length, size_t *value_out);
+
+/**
  * Read a decimal number from a whole text, or refuse the text.
  *
  * The text must be one number and nothing else, in the first of the forms that
@@ -438,6 +455,79 @@ enum st_number_status st_parse_double(const char *text, double *value_out);
 enum st_number_status st_parse_long_double(const char *text, long double *value_out);
 
 /**
+ * Tell whether there is nothing to read: no text at all, or an empty one.
+ *
+ * @param const char *text
+ *   The text, or NULL.
+ *
+ * @return int
+ *   1 for NULL and for ""; otherwise 0. A blank is something to read.
+ */
+int st_is_empty(const char *text);
+
+/**
+ * Tell whether an array has a text at each of its places. An empty text is one.
+ *
+ * @param const char *const *texts
+ *   The array.
+ * @param size_t count
+ *   How many places it has.
+ *
+ * @return int
+ *   1 when none of them is NULL, also when it has no places; otherwise 0, also when texts is
+ *   NULL and should have some.
+ */
+int st_are_given(const char *const *texts, size_t count);
+
+/**
+ * Tell whether some characters are the same as a whole other text: the name in
+ * "--name=value", for example, or a cell of a line.
+ *
+ * @param const char *text
+ *   The characters. They need no closing NUL, and more may follow.
+ * @param size_t length
+ *   How many there are.
+ * @param const char *expected
+ *   The other text, with its closing NUL.
+ *
+ * @return int
+ *   1 when both have the same bytes and the same length; otherwise 0, also when one of them
+ *   is NULL.
+ */
+int st_is_same_text(const char *text, size_t length, const char *expected);
+
+/**
+ * Tell what follows the beginning of a text: "12" for "after-12" and "after-".
+ *
+ * @param const char *text
+ *   The text, or NULL.
+ * @param const char *beginning
+ *   What it should begin with. Every text begins with the empty one.
+ *
+ * @return const char*
+ *   The place in the text right behind the beginning, which is the closing NUL when nothing
+ *   follows. NULL when the text begins with something else, or one of the two is NULL. So the
+ *   result can be the text of the next call, and only the last one has to be looked at.
+ */
+const char* st_text_after(const char *text, const char *beginning);
+
+/**
+ * Find a text in an array of texts.
+ *
+ * @param const char *text
+ *   The text to look for.
+ * @param const char *const *texts
+ *   The array. A place may be NULL: no text is found there.
+ * @param size_t count
+ *   How many places it has.
+ *
+ * @return size_t
+ *   The first place that has the same text, counted from 0. count when there is none, and
+ *   when text or texts is NULL.
+ */
+size_t st_find_text(const char *text, const char *const *texts, size_t count);
+
+/**
  * Copy a text to a new block.
  *
  * The function is plain C11, so callers need no POSIX string function.
@@ -450,6 +540,22 @@ enum st_number_status st_parse_long_double(const char *text, long double *value_
  *   when string is NULL, or the memory is missing.
  */
 char* st_copy_string(const char *string);
+
+/**
+ * Copy a text that may be missing: a field of a struct that can stay empty, for example.
+ *
+ * st_copy_string() gives NULL for no text and for no memory. Here the two are different.
+ *
+ * @param const char *text
+ *   The text, or NULL.
+ * @param char **copy_out
+ *   Receives the copy, which the caller frees with allocator_free(). It receives NULL when
+ *   there is no text, and when the memory is missing.
+ *
+ * @return int
+ *   0 on success, also without a text. 1 when the memory is missing, or copy_out is NULL.
+ */
+int st_copy_optional_string(const char *text, char **copy_out);
 
 /**
  * Copy the first characters of a text to a new block, and add a closing NUL.
@@ -523,6 +629,62 @@ const char* st_text_end(const char *text, size_t most_bytes);
 size_t st_text_start(const char *text, size_t most_bytes);
 
 /**
+ * Copy the start of a text into an array, as much of it as fits. No character of UTF-8 is cut
+ * in the middle: like st_text_start(), it leaves the whole character away then.
+ *
+ * @param const char *text
+ *   The text. It needs no closing NUL when it has as many bytes as length says. It may stand in
+ *   the array itself.
+ * @param size_t length
+ *   The most bytes to copy. A text with a closing NUL ends there at the latest, so SIZE_MAX
+ *   stands for the whole of it.
+ * @param char *copy
+ *   Receives the start, with a closing NUL.
+ * @param size_t size
+ *   The number of bytes at copy, with the one for the closing NUL.
+ *
+ * @return int
+ *   0 when all of it was copied. 1 when something is missing at the end; with a size of 0,
+ *   nothing was written. Also 1 when text or copy is NULL: a NULL text gives an empty copy.
+ */
+int st_copy_start(const char *text, size_t length, char *copy, size_t size);
+
+/**
+ * End a text that snprintf() may have cut with a whole character.
+ *
+ * snprintf() cuts between any two bytes, so what is left of the last character can be no
+ * UTF-8 any more. It is taken away here.
+ *
+ * @param char *text
+ *   What snprintf() wrote. A whole text stays as it is.
+ * @param size_t size
+ *   The size that snprintf() got.
+ * @param int length
+ *   What it returned: the length of the whole text, or a number below 0 after an error.
+ *
+ * @return int
+ *   0 when the text is whole. 1 when it was cut, and after an error of snprintf(): the text is
+ *   empty then, because C doesn't say what stands there. With a size of 0 or a NULL text,
+ *   nothing is written.
+ */
+int st_end_cut_text(char *text, size_t size, int length);
+
+/**
+ * Count the characters of a text in UTF-8.
+ *
+ * It counts the bytes that begin a character (section 3 of RFC 3629), and doesn't check that
+ * the text is UTF-8. It isn't always the width on a screen: a character can be two columns
+ * wide there, and an accent that is a character of its own has no width.
+ *
+ * @param const char *text
+ *   The text, with its closing NUL.
+ *
+ * @return size_t
+ *   The number of characters; 0 when text is NULL.
+ */
+size_t st_count_characters(const char *text);
+
+/**
  * Look for a control character at the start of a text. In a terminal, such a character
  * can move the cursor or hide a line, so text from outside shouldn't bring one along.
  *
@@ -537,6 +699,48 @@ size_t st_text_start(const char *text, size_t most_bytes);
  *   empty, or is NULL.
  */
 size_t st_control_length(const char *text);
+
+/**
+ * Replace each control character of a text with one space, in the text itself. The control
+ * characters are those of st_control_length(): a line break and a tab are among them.
+ *
+ * One with two bytes becomes one space too, so the text can get shorter.
+ *
+ * @param char *text
+ *   The text. NULL does nothing.
+ */
+void st_replace_controls(char *text);
+
+/**
+ * Tell how many bytes the byte-order mark at the start of a text has. Some editors write this
+ * mark, U+FEFF, in front of a file in UTF-8. It is no part of what the file says.
+ *
+ * @param const char *text
+ *   The text.
+ * @param size_t most_bytes
+ *   The most bytes to look at. A text with a closing NUL ends there at the latest.
+ *
+ * @return size_t
+ *   3 when the text begins with the mark; otherwise 0, also when text is NULL.
+ */
+size_t st_byte_order_mark_length(const char *text, size_t most_bytes);
+
+/**
+ * Tell whether a character is one of the digits 0 to 9.
+ *
+ * isdigit() of the C library gives the same answer, but it takes an unsigned char: a letter
+ * with an accent can be a wrong argument for it. This one is static inline because a program
+ * that reads numbers asks it for every character.
+ *
+ * @param char character
+ *   The character.
+ *
+ * @return int
+ *   1 when it is; otherwise 0, also for the closing NUL.
+ */
+static inline int st_is_digit(char character) {
+  return character >= '0' && character <= '9';
+}
 
 /**
  * Read the value of a hexadecimal digit.

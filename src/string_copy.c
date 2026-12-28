@@ -19,6 +19,15 @@ char* st_copy_string(const char *string) {
 }
 
 /** {@inheritdoc} */
+int st_copy_optional_string(const char *text, char **copy_out) {
+  if (copy_out == NULL) {
+    return 1;
+  }
+  *copy_out = st_copy_string(text);
+  return (text != NULL && *copy_out == NULL) ? 1 : 0;
+}
+
+/** {@inheritdoc} */
 char* st_copy_characters(const char *text, size_t length) {
   if (text == NULL) {
     return NULL;

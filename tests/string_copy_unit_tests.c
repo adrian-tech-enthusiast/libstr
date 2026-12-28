@@ -151,11 +151,38 @@ static int check_refused_copies(void) {
   return failure_count;
 }
 
+/**
+ * Check the copy of a text that may be missing. That the memory is missing is in
+ * allocation_unit_tests.c.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_optional_copies(void) {
+  const char text[] = "copy me";
+  char *copy = NULL;
+  int status = st_copy_optional_string(text, &copy);
+  int failure_count = unit_test_text("st_copy_optional_string(): the copy of a text", copy, "copy me");
+  failure_count += unit_test_report("st_copy_optional_string()", status == 0 && copy != text, "the copy has a block of its own");
+  allocator_free(copy);
+  copy = NULL;
+  status = st_copy_optional_string("", &copy);
+  failure_count += unit_test_report("st_copy_optional_string()", status == 0 && copy != NULL, "an empty text is one");
+  allocator_free(copy);
+  char place = '#';
+  copy = &place;
+  status = st_copy_optional_string(NULL, &copy);
+  failure_count += unit_test_report("st_copy_optional_string()", status == 0 && copy == NULL, "no text is no failure, and gives NULL");
+  status = st_copy_optional_string(text, NULL);
+  return failure_count + unit_test_report("st_copy_optional_string()", status == 1, "no place for the copy");
+}
+
 /** {@inheritdoc} */
 int run_string_copy_unit_tests(void) {
   int failure_count = check_whole_copies();
   failure_count += check_own_block();
   failure_count += check_copied_characters();
   failure_count += check_refused_copies();
+  failure_count += check_optional_copies();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
