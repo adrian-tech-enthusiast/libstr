@@ -3,6 +3,7 @@
  * @brief The tests of the reader, which takes a text piece by piece.
  */
 
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -562,6 +563,33 @@ static int check_missing_arguments_without_memory(void) {
 }
 
 /**
+ * Check that a text without a number at its start gets the same answer without memory: such a
+ * text stays wrong, however much memory there is later.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_no_number_without_memory(void) {
+  static const char *const texts[] = {"", "hello", " 1", ",2"};
+  struct allocator_counter *counter = allocator_counter_of_program();
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
+    struct st_reader reader;
+    (void)st_reader_start(&reader, texts[i]);
+    double number = UNTOUCHED;
+    allocator_counter_fail_once(counter, 1);
+    enum st_number_status status = st_reader_take_double(&reader, &number);
+    allocator_counter_fail_none(counter);
+    const char *rest = st_reader_rest(&reader);
+    int is_untouched = rest == texts[i] && number == UNTOUCHED;
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "no number at the start of \"%s\", also without memory (%d)", texts[i], (int)status);
+    failure_count += unit_test_report("st_reader_take_double()", status == ST_NUMBER_WRONG && is_untouched != 0, name);
+  }
+  return failure_count;
+}
+
+/**
  * Check for every character whether it is a blank: the ones from 1 to 32 are.
  *
  * @return int
@@ -713,13 +741,13 @@ static int is_number_character(char character) {
 }
 
 /**
- * Find the length of a number, by looking at each character.
+ * Find the length of a number, by looking at each character and with strtod().
  *
  * @param const char *text
  *   What the reader has left.
  *
  * @return size_t
- *   The number of characters; 0 when they aren't one number.
+ *   The number of characters; 0 when they aren't one number, or one that is too large.
  */
 static size_t find_number_length(const char *text) {
   char number[RANDOM_TEXT_LENGTH + 1] = "";
@@ -728,8 +756,11 @@ static size_t find_number_length(const char *text) {
     number[length] = text[length];
     length++;
   }
-  double value = 0.0;
-  return (st_parse_double(number, &value) == 0) ? length : 0;
+
+  // These characters alone make none of the other forms that strtod() reads.
+  char *end = NULL;
+  double value = strtod(number, &end);
+  return (*end == '\0' && isfinite(value)) ? length : 0;
 }
 
 /**
@@ -856,6 +887,7 @@ int run_reader_unit_tests(void) {
   failure_count += check_reader_without_start();
   failure_count += check_missing_arguments();
   failure_count += check_missing_arguments_without_memory();
+  failure_count += check_no_number_without_memory();
   failure_count += check_lists();
   failure_count += check_random_texts();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

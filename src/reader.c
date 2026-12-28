@@ -3,8 +3,9 @@
  * @brief Take a text apart piece by piece: a character, a word, the part between two marks, or
  *   a number. string_copy.c makes the new texts, and number_read.c reads the numbers.
  *
- * A reader is a place in the caller's text. Each function asks st_reader_rest() for it, which
- * takes a missing text as an empty one, and moves it only when it has taken something.
+ * A reader is a place in the caller's text. Each function gets this place from st_reader_rest(),
+ * which gives an empty text when the reader has none. It moves the reader only when it has taken
+ * something.
  */
 
 #include <string.h>
@@ -36,6 +37,54 @@ static int is_blank(char character) {
   return character != '\0' && (unsigned char)character <= LAST_BLANK;
 }
 
+/**
+ * Find the end of a part that stands between two marks.
+ *
+ * @param const char *text
+ *   The text, which should begin with the first mark.
+ * @param char first_mark
+ *   The mark before the part.
+ * @param char last_mark
+ *   The mark behind it, which can be the closing zero byte.
+ *
+ * @return const char*
+ *   The place of the last mark. NULL when one of the two isn't there.
+ */
+static const char* find_last_mark(const char *text, char first_mark, char last_mark) {
+  // The closing zero byte is no mark for a start: nothing follows it.
+  if (*text == '\0' || *text != first_mark) {
+    return NULL;
+  }
+  return strchr(&text[1], last_mark);
+}
+
+/**
+ * Read the first characters of a text as a number.
+ *
+ * @param const char *text
+ *   The text.
+ * @param size_t length
+ *   How many characters to read; 0 when no number comes next.
+ * @param double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return enum st_number_status
+ *   What came of it.
+ */
+static enum st_number_status read_first_characters(const char *text, size_t length, double *value_out) {
+  // Before the copy: without memory, a text without a number would look like one to try again.
+  if (length == 0) {
+    return ST_NUMBER_WRONG;
+  }
+  char *number = st_copy_characters(text, length);
+  if (number == NULL) {
+    return ST_NUMBER_NO_MEMORY;
+  }
+  enum st_number_status status = st_parse_double(number, value_out);
+  allocator_free(number);
+  return status;
+}
+
 /** {@inheritdoc} */
 int st_reader_start(struct st_reader *reader, const char *text) {
   if (reader == NULL) {
@@ -62,6 +111,9 @@ const char* st_reader_rest(const struct st_reader *reader) {
 
 /** {@inheritdoc} */
 void st_reader_step(struct st_reader *reader) {
+  if (reader == NULL) {
+    return;
+  }
   const char *rest = st_reader_rest(reader);
   if (*rest != '\0') {
     reader->rest = &rest[1];
@@ -96,10 +148,13 @@ int st_reader_take_text(struct st_reader *reader, const char *text) {
 
 /** {@inheritdoc} */
 char* st_reader_take_characters(struct st_reader *reader, size_t count) {
+  if (reader == NULL) {
+    return NULL;
+  }
   const char *rest = st_reader_rest(reader);
 
   // A zero byte among them is the end of the text: there are fewer.
-  if (reader == NULL || memchr(rest, '\0', count) != NULL) {
+  if (memchr(rest, '\0', count) != NULL) {
     return NULL;
   }
   char *characters = st_copy_characters(rest, count);
@@ -111,16 +166,15 @@ char* st_reader_take_characters(struct st_reader *reader, size_t count) {
 
 /** {@inheritdoc} */
 char* st_reader_take_between(struct st_reader *reader, char first_mark, char last_mark) {
-  // The closing zero byte is no mark for a start: nothing follows it.
-  char first = st_reader_character(reader);
-  if (first == '\0' || first != first_mark) {
+  if (reader == NULL) {
     return NULL;
   }
-  const char *start = &reader->rest[1];
-  const char *end = strchr(start, last_mark);
+  const char *rest = st_reader_rest(reader);
+  const char *end = find_last_mark(rest, first_mark, last_mark);
   if (end == NULL) {
     return NULL;
   }
+  const char *start = &rest[1];
   char *part = st_copy_characters(start, (size_t)(end - start));
   if (part != NULL) {
     // The last mark is taken too, but nothing goes past the closing zero byte.
@@ -132,18 +186,12 @@ char* st_reader_take_between(struct st_reader *reader, char first_mark, char las
 
 /** {@inheritdoc} */
 enum st_number_status st_reader_take_double(struct st_reader *reader, double *value_out) {
-  // Asked before the copy: without memory, a wrong call would look like one to try again.
   if (reader == NULL || value_out == NULL) {
     return ST_NUMBER_WRONG;
   }
   const char *rest = st_reader_rest(reader);
   size_t length = strspn(rest, NUMBER_CHARACTERS);
-  char *number = st_copy_characters(rest, length);
-  if (number == NULL) {
-    return ST_NUMBER_NO_MEMORY;
-  }
-  enum st_number_status status = st_parse_double(number, value_out);
-  allocator_free(number);
+  enum st_number_status status = read_first_characters(rest, length, value_out);
   if (status == ST_NUMBER_READ) {
     reader->rest = &rest[length];
   }
