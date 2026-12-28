@@ -699,6 +699,36 @@ static int check_digits(void) {
   return unit_test_report("st_is_digit()", wrong_count == 0, "it knows the ten digits among all characters");
 }
 
+/**
+ * Count the digits at the beginning of some texts.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_digit_counts(void) {
+  static const struct digits_case {
+    const char *name;
+    const char *text;
+    size_t digit_count;
+  } cases[] = {
+    {"all ten digits, and nothing behind them", "0123456789", 10},
+    {"it stops at a point", "12.34", 2},
+    {"it stops at the character before 0", "0/1", 1},
+    {"it stops at the character behind 9", "99:1", 2},
+    {"a space comes first", " 12", 0},
+    {"a sign comes first", "-1", 0},
+    {"it stops at a letter with an accent", "7\xC3\xA9", 1},
+    {"an empty text", "", 0},
+  };
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    size_t digit_count = st_digits_length(cases[i].text);
+    failure_count += unit_test_report("st_digits_length()", digit_count == cases[i].digit_count, cases[i].name);
+  }
+  size_t missing_count = st_digits_length(NULL);
+  return failure_count + unit_test_report("st_digits_length()", missing_count == 0, "a missing text");
+}
+
 /** {@inheritdoc} */
 int run_number_read_unit_tests(void) {
   int failure_count = check_sizes();
@@ -715,5 +745,6 @@ int run_number_read_unit_tests(void) {
   failure_count += check_wrong_texts_without_memory();
   failure_count += check_hexadecimal_values();
   failure_count += check_digits();
+  failure_count += check_digit_counts();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

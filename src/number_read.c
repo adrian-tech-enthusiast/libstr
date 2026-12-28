@@ -48,19 +48,6 @@ static const char* skip_sign(const char *text) {
 }
 
 /**
- * Skip digits.
- *
- * @param const char *text
- *   The text.
- *
- * @return const char*
- *   The first place without a digit.
- */
-static const char* skip_digits(const char *text) {
-  return &text[strspn(text, "0123456789")];
-}
-
-/**
  * Skip digits with one point or none. They may stand on one side of the point only.
  *
  * @param const char *text
@@ -70,12 +57,12 @@ static const char* skip_digits(const char *text) {
  *   The place behind them, or text itself when it starts with no such digits.
  */
 static const char* skip_digits_with_point(const char *text) {
-  const char *end = skip_digits(text);
+  const char *end = &text[st_digits_length(text)];
   if (*end != '.') {
     return end;
   }
   const char *decimals = &end[1];
-  const char *decimals_end = skip_digits(decimals);
+  const char *decimals_end = &decimals[st_digits_length(decimals)];
   // A point alone is no number.
   if (end == text && decimals_end == decimals) {
     return text;
@@ -97,8 +84,8 @@ static const char* skip_exponent(const char *text) {
     return text;
   }
   const char *digits = skip_sign(&text[1]);
-  const char *end = skip_digits(digits);
-  return (end == digits) ? text : end;
+  size_t digit_count = st_digits_length(digits);
+  return (digit_count == 0) ? text : &digits[digit_count];
 }
 
 /**
