@@ -110,6 +110,7 @@ the folder in `PREFIX`.
 int main(void) {
   // It has room for 16 characters, and grows when a text needs more.
   struct st_buffer *buffer = st_buffer_create(16);
+
   // The buffer remembers a piece that was refused, so one look at the end is enough.
   (void)st_buffer_append_quoted(buffer, "price");
   (void)st_buffer_append(buffer, ": ");
@@ -141,24 +142,28 @@ static const char *const reasons[] = {
   [ST_NUMBER_READ] = "no comma",
   [ST_NUMBER_WRONG] = "no number",
   [ST_NUMBER_TOO_LARGE] = "a number that is too large",
-  [ST_NUMBER_NO_MEMORY] = "no memory for the number"
+  [ST_NUMBER_NO_MEMORY] = "no memory for the number",
 };
 
 int main(void) {
   struct st_reader reader;
+
   // Only a text that is NULL is refused.
   (void)st_reader_start(&reader, "3.5,-20,8");
   double sum = 0.0;
   enum st_number_status status = ST_NUMBER_READ;
+
   // A number comes first, and another one behind each comma.
   do {
     double number = 0.0;
     status = st_reader_take_double(&reader, &number);
     sum += number;
   } while (status == ST_NUMBER_READ && st_reader_take_text(&reader, ",") == 0);
+
   // The last number has to stand at the end of the text.
   if (status != ST_NUMBER_READ || st_reader_character(&reader) != '\0') {
-    fprintf(stderr, "There is %s at \"%s\".\n", reasons[status], st_reader_rest(&reader));
+    const char *rest = st_reader_rest(&reader);
+    fprintf(stderr, "There is %s at \"%s\".\n", reasons[status], rest);
     return EXIT_FAILURE;
   }
   printf("The sum is %.1f.\n", sum);
@@ -176,6 +181,7 @@ nothing stands behind the last comma. With `"3.5,-20,1e999,8"`, it prints
 `NULL`. So only the last answer has to be looked at:
 
 ```c
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <strutils.h>
@@ -183,17 +189,20 @@ nothing stands behind the last comma. With `"3.5,-20,1e999,8"`, it prints
 /** Read an argument such as "--count=12". */
 static void read_argument(const char *argument) {
   static const char *const colors[] = {"red", "green", "blue"};
-  size_t color = st_find_text(st_text_after(argument, "--color="), colors, 3);
+  const char *name = st_text_after(argument, "--color=");
+  size_t color = st_find_text(name, colors, 3);
   if (color < 3) {
     printf("The color is number %zu.\n", color);
     return;
   }
   const char *digits = st_text_after(argument, "--count=");
+  size_t length = (digits != NULL) ? strlen(digits) : 0;
   size_t count = 0;
-  if (digits != NULL && st_parse_size(digits, strlen(digits), &count) == ST_NUMBER_READ) {
+  if (st_parse_size(digits, length, &count) == ST_NUMBER_READ) {
     printf("The count is %zu.\n", count);
     return;
   }
+
   // The array has room for 20 bytes of an argument of any length.
   char start[21];
   int is_cut = st_copy_start(argument, SIZE_MAX, start, sizeof(start));
@@ -210,7 +219,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 The color is number 2.
 The count is 12.
 Not known: --color=an even long...
@@ -239,7 +248,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 A line: "first line"
 A line: ""
 A line: "third line"
