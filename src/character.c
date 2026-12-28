@@ -1,7 +1,8 @@
 /**
  * @file character.c
- * @brief Write a character as UTF-8, cut a text between two characters, and find a control
- *   character. Programs call it; the other files of the library don't.
+ * @brief Write a character as UTF-8, cut a text between two characters, count them, and find
+ *   a control character and a byte-order mark. Programs call it; the other files of the
+ *   library don't.
  *
  * A text is cut byte by byte: the highest bits of each one tell whether a character begins
  * there, or goes on.
@@ -62,6 +63,12 @@ static const uint32_t first_byte_marks[] = {0x00, 0xC0, 0xE0, 0xF0};
  */
 #define CONTROL_FIRST_BYTE 0xC2
 #define LAST_CONTROL_SECOND_BYTE 0x9F
+
+/**
+ * The byte-order mark, U+FEFF, in UTF-8 (section 6 of RFC 3629), and the number of its bytes.
+ */
+#define BYTE_ORDER_MARK "\xEF\xBB\xBF"
+#define BYTE_ORDER_MARK_LENGTH (sizeof(BYTE_ORDER_MARK) - 1)
 
 /**
  * Tell whether a number is a character of Unicode that UTF-8 can write.
@@ -188,8 +195,50 @@ size_t st_text_start(const char *text, size_t most_bytes) {
 }
 
 /** {@inheritdoc} */
+int st_copy_start(const char *text, size_t length, char *copy, size_t size) {
+  if (copy == NULL || size == 0) {
+    return 1;
+  }
+  size_t most_bytes = (length < size) ? length : size - 1;
+  size_t copied_length = st_text_start(text, most_bytes);
+  // Asked before the copy, which can stand in the way of the text.
+  int is_whole = text != NULL && (copied_length == length || text[copied_length] == '\0');
+  if (copied_length > 0) {
+    memmove(copy, text, copied_length);
+  }
+  copy[copied_length] = '\0';
+  return (is_whole != 0) ? 0 : 1;
+}
+
+/** {@inheritdoc} */
+int st_end_cut_text(char *text, size_t size, int length) {
+  if (length >= 0 && (size_t)length < size) {
+    return 0;
+  }
+  if (text == NULL || size == 0) {
+    return 1;
+  }
+  // After an error of snprintf(), nothing says that there is a closing NUL.
+  size_t whole_length = (length < 0) ? 0 : st_text_start(text, size - 1);
+  text[whole_length] = '\0';
+  return 1;
+}
+
+/** {@inheritdoc} */
+size_t st_count_characters(const char *text) {
+  if (text == NULL) {
+    return 0;
+  }
+  size_t count = 0;
+  for (const char *place = text; *place != '\0'; place++) {
+    count += is_following_byte(*place) ? 0 : 1;
+  }
+  return count;
+}
+
+/** {@inheritdoc} */
 size_t st_control_length(const char *text) {
-  if (text == NULL || text[0] == '\0') {
+  if (st_is_empty(text)) {
     return 0;
   }
   unsigned char first = (unsigned char)text[0];
@@ -202,4 +251,30 @@ size_t st_control_length(const char *text) {
     return 2;
   }
   return 0;
+}
+
+/** {@inheritdoc} */
+void st_replace_controls(char *text) {
+  if (text == NULL) {
+    return;
+  }
+  const char *rest = text;
+  char *end = text;
+  while (*rest != '\0') {
+    size_t control_length = st_control_length(rest);
+    *end = (control_length > 0) ? ' ' : *rest;
+    end++;
+    rest += (control_length > 0) ? control_length : 1;
+  }
+  *end = '\0';
+}
+
+/** {@inheritdoc} */
+size_t st_byte_order_mark_length(const char *text, size_t most_bytes) {
+  if (text == NULL || most_bytes < BYTE_ORDER_MARK_LENGTH) {
+    return 0;
+  }
+  // The comparison ends at the closing NUL of a shorter text.
+  int has_mark = strncmp(text, BYTE_ORDER_MARK, BYTE_ORDER_MARK_LENGTH) == 0;
+  return (has_mark != 0) ? BYTE_ORDER_MARK_LENGTH : 0;
 }

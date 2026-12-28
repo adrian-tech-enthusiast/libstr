@@ -12,6 +12,7 @@
 #include "number_language_unit_tests.h"
 #include "number_read_unit_tests.h"
 #include "number_write_unit_tests.h"
+#include "question_unit_tests.h"
 #include "reader_unit_tests.h"
 #include "string_copy_unit_tests.h"
 
@@ -35,6 +36,7 @@ int main(void) {
     {"numbers in every language", run_number_language_unit_tests},
     {"copies", run_string_copy_unit_tests},
     {"characters", run_character_unit_tests},
+    {"questions", run_question_unit_tests},
     {"missing memory", run_allocation_unit_tests},
   };
   size_t group_count = sizeof(groups) / sizeof(groups[0]);

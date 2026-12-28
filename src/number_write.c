@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <num.h>
 #include "../include/strutils.h"
 
 /**
@@ -165,7 +166,7 @@ static int write_digits(double value, int digit_count, char *text, size_t size) 
  */
 static int is_full_number(double value) {
   // Infinity and "not a number" stop here, and the rest fits the whole type.
-  if (!(value >= -LARGEST_FULL_NUMBER && value <= LARGEST_FULL_NUMBER)) {
+  if (!num_is_between(value, -LARGEST_FULL_NUMBER, LARGEST_FULL_NUMBER)) {
     return 0;
   }
   int64_t whole = (int64_t)value;

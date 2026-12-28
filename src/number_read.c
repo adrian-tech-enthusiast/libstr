@@ -289,7 +289,7 @@ static enum st_number_status read_long_double_with_point(const char *text, long 
  */
 static int are_digits(const char *text, size_t length) {
   for (size_t i = 0; i < length; i++) {
-    if (text[i] < '0' || text[i] > '9') {
+    if (!st_is_digit(text[i])) {
       return 0;
     }
   }
@@ -336,6 +336,14 @@ enum st_number_status st_parse_size(const char *text, size_t length, size_t *val
 }
 
 /** {@inheritdoc} */
+enum st_number_status st_parse_plain_size(const char *text, size_t length, size_t *value_out) {
+  if (text != NULL && length > 1 && text[0] == '0') {
+    return ST_NUMBER_WRONG;
+  }
+  return st_parse_size(text, length, value_out);
+}
+
+/** {@inheritdoc} */
 enum st_number_status st_parse_double(const char *text, double *value_out) {
   // strtod() takes more than a decimal number, such as spaces and "inf" (C11, section
   // 7.22.1.3).
@@ -367,7 +375,7 @@ enum st_number_status st_parse_long_double(const char *text, long double *value_
 
 /** {@inheritdoc} */
 int st_hexadecimal_value(char digit) {
-  if (digit >= '0' && digit <= '9') {
+  if (st_is_digit(digit)) {
     return digit - '0';
   }
   if (digit >= 'a' && digit <= 'f') {
