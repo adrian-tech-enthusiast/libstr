@@ -278,11 +278,13 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_buffer_take_text()` | gives you the text, and leaves the buffer empty |
 | `st_itos()`, `st_ldtos()` | write a number as a new text, for a person to read |
 | `st_parse_plain_size()` | reads a whole number in the one form that a program writes, so `07` is refused |
+| `st_parse_positive_size()` | the same for a number above 0, such as an id that counts from 1 |
 | `st_parse_size()`, `st_parse_double()`, `st_parse_long_double()` | read a text that must be one whole number, or one decimal number, or say why it is refused |
 | `st_write_double()` | writes a decimal number into a place of yours, with 17 digits |
 | `st_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
 | `st_copy_optional_string()` | copies a text that may be missing, and tells no text from no memory |
+| `st_free_texts()` | frees the texts of an array, and the array itself |
 | `st_copy_start()` | copies as much of a text as fits into an array, without cutting a character |
 | `st_end_cut_text()` | ends a text that `snprintf()` has cut with a whole character |
 | `st_write_utf8()` | writes a character of Unicode as UTF-8 |
@@ -309,7 +311,7 @@ Each file of `src/` is one part. The parts call each other only through the func
 
 | File | What it does |
 |---|---|
-| `string_copy.c` | copies a text, or its first characters, to a new block. `st_copy_start()`, which copies into an array, is in `character.c`, because it cuts between two characters |
+| `string_copy.c` | copies a text, or its first characters, to a new block, and frees an array of texts. `st_copy_start()`, which copies into an array, is in `character.c`, because it cuts between two characters |
 | `number_read.c` | reads a number from a text, and a hexadecimal digit |
 | `number_write.c` | writes a number as a text, with all digits or with as few as it needs |
 | `reader.c` | takes a text apart: what comes next, a word, the part between two marks, a number |

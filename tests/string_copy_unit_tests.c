@@ -1,6 +1,6 @@
 /**
  * @file string_copy_unit_tests.c
- * @brief The tests of the copies of a text.
+ * @brief The tests of the copies of a text, and of the function that frees an array of them.
  */
 
 #include <stdint.h>
@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <allocator_counter.h>
 #include <test.h>
 #include "../include/strutils.h"
 #include "string_copy_unit_tests.h"
@@ -177,6 +178,35 @@ static int check_optional_copies(void) {
   return failure_count + unit_test_report("st_copy_optional_string()", status == 1, "no place for the copy");
 }
 
+/**
+ * Free arrays of texts, and count the blocks that stay. A block that is freed twice stops the
+ * program.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_freed_texts(void) {
+  const struct allocator_counter *counter = allocator_counter_of_program();
+  size_t block_count = allocator_counter_blocks(counter);
+  char **texts = allocator_allocate_zeroed(3, sizeof *texts);
+  if (texts == NULL) {
+    return unit_test_report("st_free_texts()", 0, "there is memory for the array");
+  }
+  texts[0] = st_copy_string("first");
+  texts[2] = st_copy_string("last");
+  size_t block_count_between = allocator_counter_blocks(counter);
+  st_free_texts(texts, 3);
+  size_t block_count_after = allocator_counter_blocks(counter);
+  int failure_count = unit_test_report("st_free_texts()", block_count_between == block_count + 3, "an array with two texts, and a place without one");
+  failure_count += unit_test_report("st_free_texts()", block_count_after == block_count, "both texts and the array are freed");
+
+  char **empty_array = allocator_allocate_zeroed(1, sizeof *empty_array);
+  st_free_texts(empty_array, 0);
+  st_free_texts(NULL, 3);
+  size_t last_block_count = allocator_counter_blocks(counter);
+  return failure_count + unit_test_report("st_free_texts()", last_block_count == block_count, "an array without a text, and no array");
+}
+
 /** {@inheritdoc} */
 int run_string_copy_unit_tests(void) {
   int failure_count = check_whole_copies();
@@ -184,5 +214,6 @@ int run_string_copy_unit_tests(void) {
   failure_count += check_copied_characters();
   failure_count += check_refused_copies();
   failure_count += check_optional_copies();
+  failure_count += check_freed_texts();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
