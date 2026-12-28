@@ -1,8 +1,8 @@
 /**
  * @file question.c
  * @brief Answer the short questions about a text: is it empty, is it the same as another
- *   one, what does it begin with, and where does it stand in a list. Programs call it, and
- *   character.c.
+ *   one, what does it begin with, where does it stand in a list, and how many different ones
+ *   does a list have. Programs call it, and character.c.
  */
 
 #include <stddef.h>
@@ -57,4 +57,19 @@ size_t st_find_text(const char *text, const char *const *texts, size_t count) {
     }
   }
   return count;
+}
+
+/** {@inheritdoc} */
+size_t st_count_different_texts(const char *const *texts, size_t count) {
+  if (texts == NULL) {
+    return 0;
+  }
+  size_t different_count = 0;
+  for (size_t i = 0; i < count; i++) {
+    // A text counts at its first place. For a NULL, no place is found.
+    if (st_find_text(texts[i], texts, count) == i) {
+      different_count++;
+    }
+  }
+  return different_count;
 }

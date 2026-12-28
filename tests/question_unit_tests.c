@@ -207,6 +207,30 @@ static int check_found_texts(void) {
   return failure_count + unit_test_report("st_find_text()", place == 5, "no array");
 }
 
+/**
+ * Count the different texts of some arrays.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_different_texts(void) {
+  // The second "red" is another copy, so that no address can answer the question.
+  const char copy[] = "red";
+  const char *const texts[] = {"red", "blue", copy, NULL, "", "blue", "re", NULL, ""};
+  size_t count = st_count_different_texts(texts, 9);
+  int failure_count = unit_test_report("st_count_different_texts()", count == 4, "each text counts once, and a place without one doesn't");
+  count = st_count_different_texts(texts, 3);
+  failure_count += unit_test_report("st_count_different_texts()", count == 2, "a place behind the count isn't looked at");
+  count = st_count_different_texts(&texts[2], 1);
+  failure_count += unit_test_report("st_count_different_texts()", count == 1, "one text");
+  count = st_count_different_texts(&texts[3], 1);
+  failure_count += unit_test_report("st_count_different_texts()", count == 0, "one place without a text");
+  count = st_count_different_texts(texts, 0);
+  failure_count += unit_test_report("st_count_different_texts()", count == 0, "an array without places");
+  count = st_count_different_texts(NULL, 9);
+  return failure_count + unit_test_report("st_count_different_texts()", count == 0, "no array");
+}
+
 /** {@inheritdoc} */
 int run_question_unit_tests(void) {
   int failure_count = check_same_texts();
@@ -214,5 +238,6 @@ int run_question_unit_tests(void) {
   failure_count += check_given_texts();
   failure_count += check_text_after();
   failure_count += check_found_texts();
+  failure_count += check_different_texts();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
