@@ -310,6 +310,58 @@ static int check_plain_sizes(void) {
 }
 
 /**
+ * Check a whole number above 0 that is too large, and missing arguments.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_refused_positive_sizes(void) {
+  size_t value = UNTOUCHED_SIZE;
+  enum st_number_status large_status = st_parse_positive_size("18446744073709551616", 20, &value);
+  enum st_number_status text_status = st_parse_positive_size(NULL, 2, &value);
+  enum st_number_status place_status = st_parse_positive_size("7", 1, NULL);
+  int is_too_large = large_status == ST_NUMBER_TOO_LARGE && value == UNTOUCHED_SIZE;
+  int are_refused = text_status == ST_NUMBER_WRONG && place_status == ST_NUMBER_WRONG;
+  int failure_count = unit_test_report("st_parse_positive_size()", is_too_large != 0, "one more than the largest one");
+  // The memory checks that run the tests see a look at the place behind the only character.
+  static const char only_digit[1] = {'0'};
+  enum st_number_status end_status = st_parse_positive_size(&only_digit[1], 0, &value);
+  failure_count += unit_test_report("st_parse_positive_size()", end_status == ST_NUMBER_WRONG, "no character is left in the array");
+  return failure_count + unit_test_report("st_parse_positive_size()", are_refused != 0, "no text, and no place for the value");
+}
+
+/**
+ * Check the whole numbers above 0.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_positive_sizes(void) {
+  static const char *const refused_texts[] = {"0", "00", "07", "+7", "-7", "7 ", "7a", ""};
+  int wrong_count = 0;
+  for (size_t i = 0; i < sizeof(refused_texts) / sizeof(refused_texts[0]); i++) {
+    size_t value = UNTOUCHED_SIZE;
+    size_t length = strlen(refused_texts[i]);
+    enum st_number_status status = st_parse_positive_size(refused_texts[i], length, &value);
+    if (status != ST_NUMBER_WRONG || value != UNTOUCHED_SIZE) {
+      printf("  \"%s\" is taken.\n", refused_texts[i]);
+      wrong_count++;
+    }
+  }
+  int failure_count = unit_test_report("st_parse_positive_size()", wrong_count == 0, "0, a zero in front, a sign, another character, and nothing");
+  size_t one = UNTOUCHED_SIZE;
+  size_t largest = UNTOUCHED_SIZE;
+  size_t ten = UNTOUCHED_SIZE;
+  enum st_number_status one_status = st_parse_positive_size("1", 1, &one);
+  enum st_number_status ten_status = st_parse_positive_size("10-", 2, &ten);
+  enum st_number_status largest_status = st_parse_positive_size("18446744073709551615", 20, &largest);
+  failure_count += unit_test_report("st_parse_positive_size()", one_status == ST_NUMBER_READ && one == 1, "the smallest one");
+  failure_count += unit_test_report("st_parse_positive_size()", ten_status == ST_NUMBER_READ && ten == 10, "a zero behind another digit, and nothing behind the length");
+  failure_count += unit_test_report("st_parse_positive_size()", largest_status == ST_NUMBER_READ && largest == SIZE_MAX, "the largest one");
+  return failure_count + check_refused_positive_sizes();
+}
+
+/**
  * Check that a text is a number.
  *
  * @param const struct double_case *expected
@@ -737,6 +789,7 @@ int run_number_read_unit_tests(void) {
   failure_count += check_wrong_characters();
   failure_count += check_size_without_closing_nul();
   failure_count += check_plain_sizes();
+  failure_count += check_positive_sizes();
   failure_count += check_doubles();
   failure_count += check_wrong_doubles();
   failure_count += check_large_doubles();

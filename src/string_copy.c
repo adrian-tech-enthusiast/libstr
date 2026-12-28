@@ -1,7 +1,7 @@
 /**
  * @file string_copy.c
- * @brief Copy a text, or its first characters, to a new block. Programs call it, and
- *   reader.c and number_write.c for the texts that they give.
+ * @brief Copy a text, or its first characters, to a new block, and free an array of such texts.
+ *   Programs call it, and reader.c and number_write.c for the texts that they give.
  */
 
 #include <string.h>
@@ -24,6 +24,17 @@ int st_copy_optional_string(const char *text, char **copy_out) {
   }
   *copy_out = st_copy_string(text);
   return (text != NULL && *copy_out == NULL) ? 1 : 0;
+}
+
+/** {@inheritdoc} */
+void st_free_texts(char **texts, size_t count) {
+  if (texts == NULL) {
+    return;
+  }
+  for (size_t i = 0; i < count; i++) {
+    allocator_free(texts[i]);
+  }
+  allocator_free(texts);
 }
 
 /** {@inheritdoc} */

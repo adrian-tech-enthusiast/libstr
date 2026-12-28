@@ -331,6 +331,15 @@ enum st_number_status st_parse_plain_size(const char *text, size_t length, size_
 }
 
 /** {@inheritdoc} */
+enum st_number_status st_parse_positive_size(const char *text, size_t length, size_t *value_out) {
+  // Without a zero in front, only 0 itself begins with one.
+  if (text != NULL && length > 0 && text[0] == '0') {
+    return ST_NUMBER_WRONG;
+  }
+  return st_parse_size(text, length, value_out);
+}
+
+/** {@inheritdoc} */
 enum st_number_status st_parse_double(const char *text, double *value_out) {
   // strtod() takes more than a decimal number, such as spaces and "inf" (C11, section
   // 7.22.1.3).

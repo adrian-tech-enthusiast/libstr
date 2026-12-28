@@ -413,6 +413,22 @@ enum st_number_status st_parse_size(const char *text, size_t length, size_t *val
 enum st_number_status st_parse_plain_size(const char *text, size_t length, size_t *value_out);
 
 /**
+ * Read a whole number above 0 in the one form that a program writes: like
+ * st_parse_plain_size(), but 0 is refused too. An id that counts from 1 is such a number.
+ *
+ * @param const char *text
+ *   The text. It doesn't need a closing NUL.
+ * @param size_t length
+ *   The number of characters to read.
+ * @param size_t *value_out
+ *   Receives the number, on success only.
+ *
+ * @return enum st_number_status
+ *   What st_parse_plain_size() gives; ST_NUMBER_WRONG for 0.
+ */
+enum st_number_status st_parse_positive_size(const char *text, size_t length, size_t *value_out);
+
+/**
  * Read a decimal number from a whole text, or refuse the text.
  *
  * The text must be one number and nothing else, in the first of the forms that
@@ -621,6 +637,18 @@ char* st_copy_string(const char *string);
  *   0 on success, also without a text. 1 when the memory is missing, or copy_out is NULL.
  */
 int st_copy_optional_string(const char *text, char **copy_out);
+
+/**
+ * Free the texts of an array, and the array itself.
+ *
+ * @param char **texts
+ *   The array. It and each of its texts came from the allocator, as the copies of
+ *   st_copy_string() do. A place without a text holds NULL. An array that is NULL has nothing
+ *   to free.
+ * @param size_t count
+ *   How many places it has.
+ */
+void st_free_texts(char **texts, size_t count);
 
 /**
  * Copy the first characters of a text to a new block, and add a closing NUL.
