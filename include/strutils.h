@@ -766,6 +766,29 @@ static inline int st_is_digit(char character) {
 }
 
 /**
+ * Count the digits 0 to 9 that a text begins with.
+ *
+ * It is static inline for the same reason as st_is_digit().
+ *
+ * @param const char *text
+ *   The text, or NULL.
+ *
+ * @return size_t
+ *   How many digits stand before the first other character; 0 when the text begins with another
+ *   one, and for NULL.
+ */
+static inline size_t st_digits_length(const char *text) {
+  if (text == NULL) {
+    return 0;
+  }
+  size_t length = 0;
+  while (st_is_digit(text[length])) {
+    length++;
+  }
+  return length;
+}
+
+/**
  * Read the value of a hexadecimal digit.
  *
  * @param char digit

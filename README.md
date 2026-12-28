@@ -291,6 +291,7 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_count_characters()` | counts the characters of a text in UTF-8 |
 | `st_byte_order_mark_length()` | tells whether a text begins with a byte-order mark, and how many bytes that has |
 | `st_is_digit()`, `st_hexadecimal_value()` | tell whether a character is one of the digits 0 to 9, and give the value of a hexadecimal digit |
+| `st_digits_length()` | tells how many digits a text begins with |
 | `st_is_empty()`, `st_are_given()` | tell whether there is nothing to read, and whether an array has a text at each place |
 | `st_is_same_text()` | tells whether some characters are the same as a whole other text |
 | `st_text_after()` | gives what follows the beginning of a text |
