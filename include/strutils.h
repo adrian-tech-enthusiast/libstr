@@ -1,7 +1,8 @@
 /**
  * @file strutils.h
- * @brief Read a text piece by piece, build one that grows, convert between numbers and
- *   texts, and answer the short questions about a text.
+ * @brief Read a text piece by piece or line by line, build one that grows, convert between
+ *   numbers and texts, answer the short questions about a text, count the edits between two,
+ *   copy and cut texts, and write and look at the characters of UTF-8.
  *
  * Every block that these functions give comes from liballocator. The caller gives
  * it back with allocator_free(), and never with free().
@@ -15,8 +16,8 @@
 #ifndef STRUTILS_H
 #define STRUTILS_H
 
+#include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 
 /**
  * Room for the text of any double that st_write_double() or st_write_short_double()
@@ -214,9 +215,30 @@ char* st_reader_take_between(struct st_reader *reader, char first_mark, char las
  *
  * @return enum st_number_status
  *   ST_NUMBER_READ, which is 0, when the number was taken. Otherwise the reason why not,
- *   and nothing is taken. In every language, the number is copied, so it needs memory.
+ *   and nothing is taken. In every language, the characters that a number can have are
+ *   copied, which needs memory. When none of them comes next, nothing is copied.
  */
 enum st_number_status st_reader_take_double(struct st_reader *reader, double *value_out);
+
+/**
+ * Take the next line from a text, without a copy: the text is cut at the line's end.
+ *
+ * A line ends with "\n", which becomes the closing zero byte of the line. A "\r" before it is
+ * part of the line.
+ *
+ * When there is no line, what is left tells why: it is empty when every line was taken.
+ * Otherwise it is a last line without a line end. Take that one as it is, or refuse it,
+ * because a file that was cut off looks like that.
+ *
+ * @param char **rest
+ *   What is left of the text. It moves behind the line, or stays where it is when there is no
+ *   line.
+ *
+ * @return char*
+ *   The line, in the place where it stood. NULL when no "\n" is left, or when rest or the
+ *   text is NULL.
+ */
+char* st_take_line(char **rest);
 
 /**
  * Create an empty buffer.
@@ -330,12 +352,12 @@ char* st_ldtos(long double value);
 /**
  * Write a double as a text that gives the same double when it is read.
  *
- * The text has 17 significant digits, as many as any double needs to be read back
- * (DBL_DECIMAL_DIG in C11, section 5.2.4.2.2), and an exponent when it needs one,
- * such as "-0.10000000000000001" or "1e+22". Its decimal sign is a point, whatever
- * language the program has set. st_parse_double() reads it back bit for bit.
- * Infinity and "not a number" become "inf" and "nan", which st_parse_double()
- * refuses. "nan" never has a sign.
+ * The text has up to 17 significant digits, as many as any double needs to be read back
+ * (DBL_DECIMAL_DIG in C11, section 5.2.4.2.2). Zeros at the end of the decimals are left
+ * out, and an exponent stands there when the number needs one: "-0.10000000000000001",
+ * "0.5" or "1e+22". The decimal sign is a point, whatever language the program has set.
+ * st_parse_double() reads the text back bit for bit. Infinity and "not a number" become
+ * "inf" and "nan", which st_parse_double() refuses. "nan" never has a sign.
  *
  * @param double value
  *   The number.
@@ -471,6 +493,57 @@ enum st_number_status st_parse_double(const char *text, double *value_out);
 enum st_number_status st_parse_long_double(const char *text, long double *value_out);
 
 /**
+ * Tell whether a character is one of the digits 0 to 9.
+ *
+ * isdigit() of the C library gives the same answer, but it takes an unsigned char: a letter
+ * with an accent can be a wrong argument for it. This one is static inline because a program
+ * that reads numbers asks it for every character.
+ *
+ * @param char character
+ *   The character.
+ *
+ * @return int
+ *   1 when it is; otherwise 0, also for the closing zero byte.
+ */
+static inline int st_is_digit(char character) {
+  return character >= '0' && character <= '9';
+}
+
+/**
+ * Count the digits 0 to 9 that a text begins with.
+ *
+ * It is static inline for the same reason as st_is_digit().
+ *
+ * @param const char *text
+ *   The text, or NULL.
+ *
+ * @return size_t
+ *   How many digits stand before the first other character; 0 when the text begins with another
+ *   one, and for NULL.
+ */
+static inline size_t st_digits_length(const char *text) {
+  if (text == NULL) {
+    return 0;
+  }
+  size_t length = 0;
+  while (st_is_digit(text[length])) {
+    length++;
+  }
+  return length;
+}
+
+/**
+ * Read the value of a hexadecimal digit.
+ *
+ * @param char digit
+ *   The digit, in capitals or not.
+ *
+ * @return int
+ *   The value from 0 to 15, or -1 when the character is no such digit.
+ */
+int st_hexadecimal_value(char digit);
+
+/**
  * Tell whether there is nothing to read: no text at all, or an empty one.
  *
  * @param const char *text
@@ -527,26 +600,6 @@ int st_is_same_text(const char *text, size_t length, const char *expected);
  *   looked at.
  */
 const char* st_text_after(const char *text, const char *beginning);
-
-/**
- * Take the next line from a text, without a copy: the text is cut at the line's end.
- *
- * A line ends with "\n", which becomes the closing zero byte of the line. A "\r" before it is
- * part of the line.
- *
- * When there is no line, what is left tells why: it is empty when every line was taken.
- * Otherwise it is a last line without a line end. Take that one as it is, or refuse it,
- * because a file that was cut off looks like that.
- *
- * @param char **rest
- *   What is left of the text. It moves behind the line, or stays where it is when there is no
- *   line.
- *
- * @return char*
- *   The line, in the place where it stood. NULL when no "\n" is left, or when rest or the
- *   text is NULL.
- */
-char* st_take_line(char **rest);
 
 /**
  * Find a text in an array of texts.
@@ -688,9 +741,10 @@ size_t st_write_utf8(uint32_t character, char *bytes);
  * Give the end of a text, with no more bytes than asked for: of a long path in a
  * message, for example, the part with the name of the file.
  *
- * It never starts in the middle of a character of UTF-8, but at the next one. For
- * that it looks at the mark of the bytes that follow the first one (section 3 of
- * RFC 3629), and at nothing else: it doesn't check that the text is UTF-8.
+ * A text that fits is given whole. A longer one is cut, and its end never starts in the
+ * middle of a character of UTF-8, but at the next one. For that it looks at the mark of
+ * the bytes that follow the first one (section 3 of RFC 3629), and at nothing else: it
+ * doesn't check that the text is UTF-8.
  *
  * @param const char *text
  *   The text.
@@ -821,56 +875,5 @@ void st_replace_controls(char *text);
  *   3 when the text begins with the mark; otherwise 0, also when text is NULL.
  */
 size_t st_byte_order_mark_length(const char *text, size_t most_bytes);
-
-/**
- * Tell whether a character is one of the digits 0 to 9.
- *
- * isdigit() of the C library gives the same answer, but it takes an unsigned char: a letter
- * with an accent can be a wrong argument for it. This one is static inline because a program
- * that reads numbers asks it for every character.
- *
- * @param char character
- *   The character.
- *
- * @return int
- *   1 when it is; otherwise 0, also for the closing zero byte.
- */
-static inline int st_is_digit(char character) {
-  return character >= '0' && character <= '9';
-}
-
-/**
- * Count the digits 0 to 9 that a text begins with.
- *
- * It is static inline for the same reason as st_is_digit().
- *
- * @param const char *text
- *   The text, or NULL.
- *
- * @return size_t
- *   How many digits stand before the first other character; 0 when the text begins with another
- *   one, and for NULL.
- */
-static inline size_t st_digits_length(const char *text) {
-  if (text == NULL) {
-    return 0;
-  }
-  size_t length = 0;
-  while (st_is_digit(text[length])) {
-    length++;
-  }
-  return length;
-}
-
-/**
- * Read the value of a hexadecimal digit.
- *
- * @param char digit
- *   The digit, in capitals or not.
- *
- * @return int
- *   The value from 0 to 15, or -1 when the character is no such digit.
- */
-int st_hexadecimal_value(char digit);
 
 #endif // STRUTILS_H

@@ -1,6 +1,7 @@
 /**
  * @file allocation_unit_tests.h
- * @brief The tests of missing memory: each allocation of each job fails once.
+ * @brief The tests of missing memory: each allocation of each job fails, alone and with all
+ *   after it.
  */
 
 #ifndef ALLOCATION_UNIT_TESTS_H

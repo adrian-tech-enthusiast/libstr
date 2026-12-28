@@ -1,6 +1,6 @@
 /**
  * @file number_language_unit_tests.c
- * @brief The tests of numbers in a text, in several languages.
+ * @brief The tests of the functions that read and write decimal numbers, in several languages.
  */
 
 #include <errno.h>

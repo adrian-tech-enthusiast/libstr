@@ -1,7 +1,7 @@
 /**
  * @file character_unit_tests.c
- * @brief The tests of UTF-8, the end and the start of a text, control characters, and the
- *   byte-order mark.
+ * @brief The tests of characters in UTF-8: one written, their number, a text cut or copied
+ *   between two of them, control characters, and the byte-order mark.
  */
 
 #include <stdint.h>
@@ -135,7 +135,7 @@ static int check_utf8_case(const struct utf8_case *expected) {
     differences += (bytes[i] != wanted);
   }
   char name[NAME_SIZE];
-  snprintf(name, sizeof(name), "0x%X gives %zu bytes (%zu), of which %d are wrong", (unsigned int)expected->character, expected->size, size, differences);
+  (void)snprintf(name, sizeof(name), "0x%X gives %zu bytes (%zu), of which %d are wrong", (unsigned int)expected->character, expected->size, size, differences);
   return unit_test_report("st_write_utf8()", size == expected->size && differences == 0, name);
 }
 
@@ -248,6 +248,7 @@ static const struct cut_case start_cases[] = {
   {"a text that was cut before", "a\xE2\x82", {0, 1, 1, 1, 1}},
   {"a text of Latin-1, whose last letter begins a character of UTF-8", "caf\xE9", {0, 1, 2, 3, 3, 3}},
   {"a text that begins with following bytes", "\xA9\xA9" "b", {0, 1, 2, 3, 3}},
+  {"a following byte behind a whole character", "a\xA9", {0, 1, 2, 2}},
 };
 
 /**

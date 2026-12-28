@@ -4,6 +4,7 @@
  */
 
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
@@ -32,6 +33,52 @@
  * The seed of the random pairs.
  */
 #define RANDOM_SEED 20261228
+
+/**
+ * Room for the name of a check: a few words, and two numbers.
+ */
+#define NAME_SIZE 128
+
+/**
+ * A pair of texts, and its number of edits.
+ */
+struct edit_case {
+
+  /**
+   * What is different in the two texts.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The characters of the first text.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * How many of them count.
+   *
+   * @var size_t length.
+   */
+  size_t length;
+
+  /**
+   * The other text.
+   *
+   * @var const char *expected.
+   */
+  const char *expected;
+
+  /**
+   * The fewest edits, worked out by hand.
+   *
+   * @var size_t edit_count.
+   */
+  size_t edit_count;
+};
 
 /**
  * Count the edits with all three texts in blocks of exactly their size. So the memory checks
@@ -73,13 +120,7 @@ static size_t count_in_blocks(const char *text, size_t length, const char *expec
  *   The number of failed checks.
  */
 static int check_known_pairs(void) {
-  static const struct edit_case {
-    const char *name;
-    const char *text;
-    size_t length;
-    const char *expected;
-    size_t edit_count;
-  } cases[] = {
+  static const struct edit_case cases[] = {
     {"the same text", "resize", 6, "resize", 0},
     {"two empty texts", "", 0, "", 0},
     {"nothing, and a text", "", 0, "abc", 3},
@@ -225,7 +266,9 @@ static int check_random_pairs(void) {
     wrong_count += (edit_count != expected_count) ? 1 : 0;
   }
   prng_destroy(prng);
-  return unit_test_report("st_count_edits()", wrong_count == 0, "1,000 random pairs, against every way there is");
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "%d random pairs, against every way there is (%zu are wrong)", RANDOM_PAIR_COUNT, wrong_count);
+  return unit_test_report("st_count_edits()", wrong_count == 0, name);
 }
 
 /**

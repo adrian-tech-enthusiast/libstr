@@ -37,9 +37,10 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   word that a user probably meant.
 - **Lines:** `st_take_line()` takes the next line from a text, and tells the end of the text from a
   last line that was cut off.
-- **Clear ownership:** the text that a reader reads is yours, and nothing changes it. Each text that
-  a function returns is a new block, which you free with `allocator_free()`. `st_take_line()` needs
-  no block: it cuts your text in the place where it stands.
+- **Clear ownership:** the text that a reader reads is yours, and nothing changes it. A function
+  that makes a new text gives you a block, which you free with `allocator_free()`.
+  `st_reader_rest()`, `st_text_after()` and `st_text_end()` make none: they give a place in your own
+  text. And `st_take_line()` cuts your text in the place where it stands.
 
 ## Standards and papers
 
@@ -225,6 +226,11 @@ The count is 12.
 Not known: --color=an even long...
 ```
 
+`st_parse_size()` takes a length, because a whole number often stands inside a longer text, such as
+the `12` in `12-34`. `st_parse_double()` takes none: `strtod()`, which reads the number, needs a
+text with its closing zero byte. For a decimal number inside a longer text, take
+`st_reader_take_double()`.
+
 ### Example 4: go through the lines of a text
 
 ```c
@@ -282,6 +288,7 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_reader_take_text()` | takes a text such as `true` when it comes next |
 | `st_reader_take_double()` | takes a number, or says why not |
 | `st_reader_take_between()`, `st_reader_take_characters()` | take the part between two marks, or a number of characters |
+| `st_take_line()` | takes the next line from a text, without a copy |
 | `st_buffer_create()`, `st_buffer_destroy()` | make an empty buffer, and free it |
 | `st_buffer_append()`, `st_buffer_append_quoted()`, `st_buffer_append_double()` | add to the end of the buffer |
 | `st_buffer_take_text()` | gives you the text, and leaves the buffer empty |
@@ -289,8 +296,10 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_parse_plain_size()` | reads a whole number in the one form that a program writes, so `07` is refused |
 | `st_parse_positive_size()` | the same for a number above 0, such as an id that counts from 1 |
 | `st_parse_size()`, `st_parse_double()`, `st_parse_long_double()` | read a text that must be one whole number, or one decimal number, or say why it is refused |
-| `st_write_double()` | writes a decimal number into a place of yours, with 17 digits |
+| `st_write_double()` | writes a decimal number into a place of yours, with up to 17 significant digits |
 | `st_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
+| `st_is_digit()`, `st_hexadecimal_value()` | tell whether a character is one of the digits 0 to 9, and give the value of a hexadecimal digit |
+| `st_digits_length()` | tells how many digits a text begins with |
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
 | `st_copy_optional_string()` | copies a text that may be missing, and tells no text from no memory |
 | `st_free_texts()` | frees the texts of an array, and the array itself |
@@ -303,15 +312,12 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_replace_controls()` | replaces each control character with a space |
 | `st_count_characters()` | counts the characters of a text in UTF-8 |
 | `st_byte_order_mark_length()` | tells whether a text begins with a byte-order mark, and how many bytes that has |
-| `st_is_digit()`, `st_hexadecimal_value()` | tell whether a character is one of the digits 0 to 9, and give the value of a hexadecimal digit |
-| `st_digits_length()` | tells how many digits a text begins with |
 | `st_is_empty()`, `st_are_given()` | tell whether there is nothing to read, and whether an array has a text at each place |
 | `st_is_same_text()` | tells whether some characters are the same as a whole other text |
 | `st_text_after()` | gives what follows the beginning of a text |
 | `st_find_text()` | finds a text in an array of texts |
 | `st_count_different_texts()` | counts the different texts of an array |
 | `st_count_edits()` | counts the edits that turn one text into another, to find the word that a user probably meant |
-| `st_take_line()` | takes the next line from a text, without a copy |
 
 ## How it is built
 
@@ -370,7 +376,9 @@ Bug reports and pull requests are welcome.
 
 1. Fork the repository, and create a branch for your change.
 2. Make the change with a test for it, and run `.github/build.sh`, which builds the library and runs
-   the tests.
+   the tests. The tests need three languages: Spanish (`es_ES.utf8`), German (`de_DE.utf8`) and
+   Pashto (`ps_AF.utf8`). The build makes them for itself with `localedef`, which needs the package
+   `locales` on Debian and Ubuntu. A test whose language is missing fails.
 3. Open a pull request that says what you changed and why.
 
 ## License
