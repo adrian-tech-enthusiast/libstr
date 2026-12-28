@@ -512,6 +512,26 @@ int st_is_same_text(const char *text, size_t length, const char *expected);
 const char* st_text_after(const char *text, const char *beginning);
 
 /**
+ * Take the next line from a text, without a copy: the text is cut at the line's end.
+ *
+ * A line ends with "\n", which becomes the closing NUL of the line. A "\r" before it is part
+ * of the line.
+ *
+ * When there is no line, what is left tells why: it is empty when every line was taken.
+ * Otherwise it is a last line without a line end. Take that one as it is, or refuse it,
+ * because a file that was cut off looks like that.
+ *
+ * @param char **rest
+ *   What is left of the text. It moves behind the line, or stays where it is when there is no
+ *   line.
+ *
+ * @return char*
+ *   The line, in the place where it stood. NULL when no "\n" is left, or when rest or the
+ *   text is NULL.
+ */
+char* st_take_line(char **rest);
+
+/**
  * Find a text in an array of texts.
  *
  * @param const char *text
