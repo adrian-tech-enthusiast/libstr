@@ -19,6 +19,7 @@
  * One job that allocates.
  */
 struct allocating_job {
+
   /**
    * What the job is, for the lines of its checks.
    *
@@ -123,6 +124,7 @@ static enum allocator_job_result copy_optional_string(void *context) {
   if (status != 0) {
     return (copy == NULL) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
   }
+
   // A 0 without a copy would say that there was no text.
   return (copy == NULL) ? ALLOCATOR_JOB_WRONG : check_text(copy, "copy me");
 }
@@ -314,7 +316,7 @@ int run_allocation_unit_tests(void) {
     {"st_parse_long_double() in Spanish", parse_long_double, 1, "es_ES.utf8", "0,5"},
     {"st_reader_take_double()", take_double, 1, "C", "0.5"},
     {"st_reader_take_double() in Spanish", take_double, 2, "es_ES.utf8", "0,5"},
-    {"st_write_short_double() in Spanish", write_short_double, 0, "es_ES.utf8", "0,5"}
+    {"st_write_short_double() in Spanish", write_short_double, 0, "es_ES.utf8", "0,5"},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {

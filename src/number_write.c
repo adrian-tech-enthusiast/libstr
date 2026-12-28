@@ -29,7 +29,7 @@ _Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libstr needs the usua
 _Static_assert(DBL_DECIMAL_DIG == 17, "libstr needs a double of 17 digits: ST_DOUBLE_TEXT_SIZE has room for them");
 
 /**
- * Room for any int as a string: the sign, up to 10 digits, and the NUL terminator.
+ * Room for any int as a string: the sign, up to 10 digits, and the closing zero byte.
  */
 #define ITOS_MAX_SIZE 12
 
@@ -46,7 +46,7 @@ _Static_assert(DBL_DECIMAL_DIG == 17, "libstr needs a double of 17 digits: ST_DO
 
 /**
  * Room for a long double as st_ldtos() prints it: the sign, the digits of the largest
- * one, the decimal sign of every language, the decimals, and the closing NUL.
+ * one, the decimal sign of every language, the decimals, and the closing zero byte.
  */
 #define WRITTEN_LONG_DOUBLE_SIZE (1 + LDBL_MAX_10_EXP + 1 + MB_LEN_MAX + NUMERIC_STRING_PRECISION + 1)
 
@@ -65,18 +65,20 @@ _Static_assert(DBL_DECIMAL_DIG == 17, "libstr needs a double of 17 digits: ST_DO
  * Find the decimal sign in a written number when it is another one than a point.
  *
  * @param char *number
- *   The text that printf() wrote for a number, with its closing NUL.
+ *   The text that printf() wrote for a number, with its closing zero byte.
  *
  * @return char*
  *   The first byte of the sign, or NULL when the number has a point or no sign.
  */
 static char* find_other_sign(char *number) {
   char *digits = (number[0] == '-') ? &number[1] : number;
+
   // The sign follows the first digits. "inf" and "nan" have none.
   char *sign = &digits[strspn(digits, DIGITS)];
   if (sign == digits) {
     return NULL;
   }
+
   // A whole number ends here, or goes on with its exponent.
   if (*sign == '.' || *sign == '\0' || *sign == 'e') {
     return NULL;
@@ -91,7 +93,7 @@ static char* find_other_sign(char *number) {
  * That sign can have several bytes. The text gets shorter then.
  *
  * @param char *number
- *   The text that printf() wrote for a number, with its closing NUL.
+ *   The text that printf() wrote for a number, with its closing zero byte.
  */
 static void put_point(char *number) {
   char *sign = find_other_sign(number);
@@ -113,7 +115,7 @@ static void put_point(char *number) {
  *   The number of significant digits, from 1 to 17. Zeros at the end of the
  *   decimals are left out.
  * @param char *number
- *   Receives the text with its closing NUL. It has room for WRITTEN_DOUBLE_SIZE bytes.
+ *   Receives the text with its closing zero byte. It has room for WRITTEN_DOUBLE_SIZE bytes.
  */
 static void print_digits(double value, int digit_count, char *number) {
   // printf() writes the sign of a "nan" too, which says nothing.
@@ -121,6 +123,7 @@ static void print_digits(double value, int digit_count, char *number) {
     memcpy(number, "nan", sizeof("nan"));
     return;
   }
+
   // It has room for every double, and can't fail: see st_itos().
   (void)snprintf(number, WRITTEN_DOUBLE_SIZE, "%.*g", digit_count, value);
   put_point(number);
@@ -134,7 +137,7 @@ static void print_digits(double value, int digit_count, char *number) {
  * @param int digit_count
  *   The number of significant digits; see print_digits().
  * @param char *text
- *   Receives the text with its closing NUL, on success only.
+ *   Receives the text with its closing zero byte, on success only.
  * @param size_t size
  *   The number of bytes at text.
  *
@@ -190,6 +193,7 @@ static int is_full_number(double value) {
  */
 static int is_read_back(double value, int digit_count) {
   char number[WRITTEN_DOUBLE_SIZE];
+
   // It has room for every double, and can't fail: see st_itos().
   (void)snprintf(number, sizeof(number), "%.*g", digit_count, value);
   double value_back = strtod(number, NULL);
@@ -228,6 +232,7 @@ char* st_itos(int value) {
   if (text == NULL) {
     return NULL;
   }
+
   // The block has room for every int, so nothing is cut. printf() needs no memory for a
   // text this short, so it can't fail. gcc counts on that, and would leave out a look at it.
   (void)snprintf(text, ITOS_MAX_SIZE, "%d", value);
@@ -242,6 +247,7 @@ char* st_ldtos(long double value) {
   }
   char number[WRITTEN_LONG_DOUBLE_SIZE];
   int length = snprintf(number, sizeof(number), "%.*Lf", NUMERIC_STRING_PRECISION, value);
+
   // printf() itself needs memory for a long number.
   if (length < 0) {
     return NULL;

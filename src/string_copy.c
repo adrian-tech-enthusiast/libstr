@@ -42,7 +42,8 @@ char* st_copy_characters(const char *text, size_t length) {
   if (text == NULL) {
     return NULL;
   }
-  // One byte more for the closing NUL. For the largest length that wraps around to 0,
+
+  // One byte more for the closing zero byte. For the largest length that wraps around to 0,
   // which the allocator refuses.
   char *copy = allocator_allocate(length + 1, sizeof(char));
   if (copy == NULL) {

@@ -107,7 +107,7 @@ struct double_case {
  * Check that the first characters of a text are a size.
  *
  * @param const char *text
- *   The text. It may have no closing NUL.
+ *   The text. It may have no closing zero byte.
  * @param size_t length
  *   How many of its characters are read.
  * @param size_t expected_value
@@ -158,7 +158,7 @@ static int check_sizes(void) {
     {"007", 3, 7},
     {"0000000000000000000000000000000000000042", 40, 42},
     {"123,456", 3, 123},
-    {"123", 2, 12}
+    {"123", 2, 12},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -196,6 +196,7 @@ static int check_size_limits(void) {
   text[length] = '0';
   int is_refused = is_size_refused(text, length + 1, ST_NUMBER_TOO_LARGE);
   failure_count += unit_test_report("st_parse_size()", is_refused, "the largest size with one more digit is too large");
+
   // Every SIZE_MAX of 16, 32 or 64 bits ends in a 5.
   text[length - 1]++;
   is_refused = is_size_refused(text, length, ST_NUMBER_TOO_LARGE);
@@ -229,6 +230,7 @@ static int count_taken_texts(char wrong_character) {
       taken_count++;
     }
   }
+
   // Alone, no other digit can make the text wrong.
   if (!is_size_refused(&wrong_character, 1, ST_NUMBER_WRONG)) {
     printf("  The character %d is taken alone.\n", wrong_character);
@@ -323,6 +325,7 @@ static int check_refused_positive_sizes(void) {
   int is_too_large = large_status == ST_NUMBER_TOO_LARGE && value == UNTOUCHED_SIZE;
   int are_refused = text_status == ST_NUMBER_WRONG && place_status == ST_NUMBER_WRONG;
   int failure_count = unit_test_report("st_parse_positive_size()", is_too_large != 0, "one more than the largest one");
+
   // The memory checks that run the tests see a look at the place behind the only character.
   static const char only_digit[1] = {'0'};
   enum st_number_status end_status = st_parse_positive_size(&only_digit[1], 0, &value);
@@ -393,7 +396,7 @@ static int check_doubles(void) {
     {"1.5e2", 150.0}, {"1.e2", 100.0}, {".5e1", 5.0},
     {"1.7976931348623157e308", DBL_MAX}, {"2.2250738585072014e-308", DBL_MIN}, {"5e-324", DBL_TRUE_MIN},
     // Too small for a double, and a 0 with a large exponent.
-    {"1e-999", 0.0}, {"-1e-999", -0.0}, {"0e999", 0.0}
+    {"1e-999", 0.0}, {"-1e-999", -0.0}, {"0e999", 0.0},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -440,7 +443,7 @@ static int check_wrong_doubles(void) {
     // What strtod() reads too: hexadecimal numbers and names.
     "0x10", "0x1p3", "0x", "inf", "-inf", "INF", "infinity", "nan", "-nan", "NAN(1)",
     // Too large for a double, but for the last character.
-    "1e999x", "1.8e308 "
+    "1e999x", "1.8e308 ",
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
@@ -493,7 +496,7 @@ enum number_state {
   STATE_EXPONENT_SIGN,
   STATE_EXPONENT_DIGITS,
   STATE_REFUSED,
-  STATE_COUNT
+  STATE_COUNT,
 };
 
 /**
@@ -505,7 +508,7 @@ enum character_kind {
   KIND_POINT,
   KIND_EXPONENT,
   KIND_OTHER,
-  KIND_COUNT
+  KIND_COUNT,
 };
 
 /**
@@ -554,7 +557,7 @@ static int is_number_by_table(const char *text) {
     [STATE_EXPONENT] = {STATE_EXPONENT_DIGITS, STATE_EXPONENT_SIGN, STATE_REFUSED, STATE_REFUSED, STATE_REFUSED},
     [STATE_EXPONENT_SIGN] = {STATE_EXPONENT_DIGITS, STATE_REFUSED, STATE_REFUSED, STATE_REFUSED, STATE_REFUSED},
     [STATE_EXPONENT_DIGITS] = {STATE_EXPONENT_DIGITS, STATE_REFUSED, STATE_REFUSED, STATE_REFUSED, STATE_REFUSED},
-    [STATE_REFUSED] = {STATE_REFUSED, STATE_REFUSED, STATE_REFUSED, STATE_REFUSED, STATE_REFUSED}
+    [STATE_REFUSED] = {STATE_REFUSED, STATE_REFUSED, STATE_REFUSED, STATE_REFUSED, STATE_REFUSED},
   };
   enum number_state state = STATE_START;
   for (size_t i = 0; text[i] != '\0'; i++) {
@@ -641,6 +644,7 @@ static int check_texts_of(struct prng *prng) {
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%d random texts give what the second check says (%d don't)", RANDOM_TEXT_COUNT, wrong_count);
   int failure_count = unit_test_report("st_parse_double()", wrong_count == 0, name);
+
   // Without texts of both kinds, the line above says nothing.
   (void)snprintf(name, sizeof(name), "some of them are numbers, and some aren't (%d are)", number_count);
   failure_count += unit_test_report("st_parse_double()", number_count > 0 && number_count < RANDOM_TEXT_COUNT, name);

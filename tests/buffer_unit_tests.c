@@ -104,14 +104,14 @@ struct refused_room {
 struct expected_text {
 
   /**
-   * The text, with its closing NUL.
+   * The text, with its closing zero byte.
    *
    * @var char text[RANDOM_TEXT_SIZE].
    */
   char text[RANDOM_TEXT_SIZE];
 
   /**
-   * Its length, without the closing NUL.
+   * Its length, without the closing zero byte.
    *
    * @var size_t length.
    */
@@ -207,7 +207,7 @@ static int check_quoted_texts(void) {
     {"an empty text gets quotes", "", "\"\""},
     {"a letter gets quotes", "a", "\"a\""},
     {"a text with quotes gets two more", "say \"hi\"", "\"say \"hi\"\""},
-    {"a backslash and a line break stay between quotes", "a\\b\n", "\"a\\b\n\""}
+    {"a backslash and a line break stay between quotes", "a\\b\n", "\"a\\b\n\""},
   };
   struct st_buffer *buffer = st_buffer_create(0);
   int failure_count = 0;
@@ -259,6 +259,7 @@ static int check_empty_buffers(void) {
   (void)append_sentence(buffer);
   failure_count += check_taken_text("the second sentence of the same buffer", buffer, SENTENCE);
   st_buffer_destroy(buffer);
+
   // A buffer can be freed with its text in it. The counter would see a lost block.
   buffer = st_buffer_create(8);
   (void)append_sentence(buffer);
@@ -320,6 +321,7 @@ static int check_missing_arguments(void) {
   int failure_count = unit_test_report("st_buffer_append()", refused_count == 5, "each piece is refused without a buffer");
   failure_count += check_taken_text("the text without a buffer", NULL, NULL);
   struct st_buffer *buffer = st_buffer_create(8);
+
   // This piece is taken, and must not come back at the start of the next text.
   int first_status = st_buffer_append(buffer, "old");
   refused_count = st_buffer_append(buffer, NULL) + st_buffer_append(buffer, "a");
@@ -342,8 +344,8 @@ static int check_missing_arguments(void) {
  */
 static int check_largest_capacities(void) {
   static const struct refused_room cases[] = {
-    {"room that wraps around with the closing NUL is refused", SIZE_MAX},
-    {"room that is too large for a block is refused", SIZE_MAX - 1}
+    {"room that wraps around with the closing zero byte is refused", SIZE_MAX},
+    {"room that is too large for a block is refused", SIZE_MAX - 1},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -458,7 +460,7 @@ static int append_random_piece(struct prng *prng, struct st_buffer *buffer, stru
   char piece[RANDOM_PIECE_LENGTH + 1];
   size_t length = (size_t)prng_next_below(prng, sizeof(piece));
   for (size_t i = 0; i < length; i++) {
-    // Every character but the NUL.
+    // Every character but the zero byte.
     piece[i] = (char)(1 + prng_next_below(prng, UINT8_MAX));
   }
   piece[length] = '\0';

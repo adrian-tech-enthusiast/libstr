@@ -66,7 +66,7 @@ static const struct long_double_case long_double_cases[] = {
   {"-123.4561295663786", -123.4561295663786L},
   {"789.0123456788999", 789.0123456788999L},
   {"118.0472176809648", 118.0472176809648L},
-  {"-118.0472176809648", -118.0472176809648L}
+  {"-118.0472176809648", -118.0472176809648L},
 };
 
 /**
@@ -107,7 +107,7 @@ static int check_ints(void) {
     {"-123", -123},
     {"456", 456},
     {"2147483647", INT_MAX},
-    {"-2147483648", INT_MIN}
+    {"-2147483648", INT_MIN},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -167,7 +167,7 @@ static int check_largest(long double value, const char *beginning, size_t expect
   size_t length = strlen(text);
   size_t beginning_length = strlen(beginning);
   const char *decimals = strchr(text, '.');
-  int begins_right = strncmp(text, beginning, beginning_length) == 0;
+  int begins_right = (strncmp(text, beginning, beginning_length) == 0);
   int ends_right = decimals != NULL && strcmp(decimals, ".0000000000000") == 0;
   allocator_free(text);
   char name[NAME_SIZE];

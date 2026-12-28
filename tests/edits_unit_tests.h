@@ -2,6 +2,7 @@
  * @file edits_unit_tests.h
  * @brief The tests of st_count_edits().
  */
+
 #ifndef EDITS_UNIT_TESTS_H
 #define EDITS_UNIT_TESTS_H
 

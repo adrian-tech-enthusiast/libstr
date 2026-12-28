@@ -63,6 +63,7 @@ static const char* skip_digits_with_point(const char *text) {
   }
   const char *decimals = &end[1];
   const char *decimals_end = &decimals[st_digits_length(decimals)];
+
   // A point alone is no number.
   if (end == text && decimals_end == decimals) {
     return text;
@@ -117,11 +118,12 @@ static int is_decimal_number(const char *text) {
  * but two threads must not call that at the same time.
  *
  * @param char *sign
- *   Receives the sign with its closing NUL. It has room for DECIMAL_SIGN_SIZE
+ *   Receives the sign with its closing zero byte. It has room for DECIMAL_SIGN_SIZE
  *   bytes.
  */
 static void find_decimal_sign(char *sign) {
   char sample[DECIMAL_SIGN_SIZE] = "";
+
   // printf() needs no memory for a text this short, so it can't fail. gcc counts on that,
   // and would leave out a look at the result.
   (void)snprintf(sample, sizeof(sample), "%.1f", 0.5);
@@ -149,7 +151,8 @@ static char* copy_for_language(const char *text) {
   if (copy == NULL) {
     return NULL;
   }
-  // The part before the point, the sign, and the part behind the point with its NUL.
+
+  // The part before the point, the sign, and the part behind the point with its zero byte.
   size_t point = strcspn(text, ".");
   size_t decimals = point + 1;
   memcpy(copy, text, point);
@@ -175,6 +178,7 @@ static enum st_number_status read_double(const char *text, double *value_out) {
   if (*end != '\0') {
     return ST_NUMBER_WRONG;
   }
+
   // A number that is too large gives infinity.
   if (!isfinite(value)) {
     return ST_NUMBER_TOO_LARGE;
@@ -199,6 +203,7 @@ static enum st_number_status read_double_with_point(const char *text, double *va
   if (status != ST_NUMBER_WRONG) {
     return status;
   }
+
   // The text is a number, so strtod() can only have stopped at its point: this language
   // has another decimal sign.
   char *copy = copy_for_language(text);
@@ -227,6 +232,7 @@ static enum st_number_status read_long_double(const char *text, long double *val
   if (*end != '\0') {
     return ST_NUMBER_WRONG;
   }
+
   // A number that is too large gives infinity, which minus itself is no number. isfinite()
   // is wrong for a long double under Valgrind, which calculates it with 64 bits.
   if (value - value != 0.0L) {
@@ -252,6 +258,7 @@ static enum st_number_status read_long_double_with_point(const char *text, long 
   if (status != ST_NUMBER_WRONG) {
     return status;
   }
+
   // The text is a number, so strtold() can only have stopped at its point: this language
   // has another decimal sign.
   char *copy = copy_for_language(text);
@@ -267,7 +274,7 @@ static enum st_number_status read_long_double_with_point(const char *text, long 
  * Tell whether the first characters of a text are digits.
  *
  * @param const char *text
- *   The text. It may have no closing NUL.
+ *   The text. It may have no closing zero byte.
  * @param size_t length
  *   How many of its characters are looked at.
  *
@@ -308,6 +315,7 @@ enum st_number_status st_parse_size(const char *text, size_t length, size_t *val
   if (text == NULL || value_out == NULL || length == 0) {
     return ST_NUMBER_WRONG;
   }
+
   // First of all, because a wrong character can stand behind too many digits.
   if (!are_digits(text, length)) {
     return ST_NUMBER_WRONG;
@@ -346,6 +354,7 @@ enum st_number_status st_parse_double(const char *text, double *value_out) {
   if (text == NULL || value_out == NULL || !is_decimal_number(text)) {
     return ST_NUMBER_WRONG;
   }
+
   // It sets errno for a number that is too large or too small. The status says the first
   // one, and the second one is no mistake here.
   int error = errno;
@@ -361,6 +370,7 @@ enum st_number_status st_parse_long_double(const char *text, long double *value_
   if (text == NULL || value_out == NULL || !is_decimal_number(text)) {
     return ST_NUMBER_WRONG;
   }
+
   // It sets errno for a number that is too large or too small. The status says the first
   // one, and the second one is no mistake here.
   int error = errno;

@@ -74,6 +74,7 @@ static int check_own_block(void) {
   const char *name = "the copy has a block of its own";
   char text[] = "separate";
   char *copy = st_copy_string(text);
+
   // The text itself is no block, so it must not reach allocator_free() below.
   if (copy == NULL || copy == text) {
     return unit_test_report("st_copy_string()", 0, name);
@@ -84,7 +85,7 @@ static int check_own_block(void) {
 }
 
 /**
- * Check a copy of the first characters of a text without a closing NUL.
+ * Check a copy of the first characters of a text without a closing zero byte.
  *
  * The characters fill a block of their own, so the memory checks that run the tests see a
  * read behind them.
@@ -106,12 +107,13 @@ static int check_first_characters(const char *characters, size_t size, size_t le
   }
   memcpy(block, characters, size);
   char *copy = st_copy_characters(block, length);
+
   // The copy must stay whole when the characters are gone.
   allocator_free(block);
   int is_right = copy != NULL && memcmp(copy, characters, length) == 0 && copy[length] == '\0';
   allocator_free(copy);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "it copies %zu of %zu characters, and closes them with a NUL", length, size);
+  (void)snprintf(name, sizeof(name), "it copies %zu of %zu characters, and closes them with a zero byte", length, size);
   return unit_test_report("st_copy_characters()", is_right, name);
 }
 
@@ -122,7 +124,7 @@ static int check_first_characters(const char *characters, size_t size, size_t le
  *   The number of failed checks.
  */
 static int check_copied_characters(void) {
-  // A NUL in the middle is a character like any other.
+  // A zero byte in the middle is a character like any other.
   static const char characters[] = {'a', 'b', '\0', 'c', 'd'};
   int failure_count = 0;
   for (size_t length = 0; length <= sizeof(characters); length++) {
@@ -141,7 +143,7 @@ static int check_refused_copies(void) {
   static const struct refused_copy cases[] = {
     {"no text is refused", NULL, 1},
     {"no text is refused, also for a length of 0", NULL, 0},
-    {"a length that leaves no room for the NUL is refused", "abc", SIZE_MAX}
+    {"a length that leaves no room for the zero byte is refused", "abc", SIZE_MAX},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -188,7 +190,7 @@ static int check_optional_copies(void) {
 static int check_freed_texts(void) {
   const struct allocator_counter *counter = allocator_counter_of_program();
   size_t block_count = allocator_counter_blocks(counter);
-  char **texts = allocator_allocate_zeroed(3, sizeof *texts);
+  char **texts = allocator_allocate_zeroed(3, sizeof(*texts));
   if (texts == NULL) {
     return unit_test_report("st_free_texts()", 0, "there is memory for the array");
   }
@@ -200,7 +202,7 @@ static int check_freed_texts(void) {
   int failure_count = unit_test_report("st_free_texts()", block_count_between == block_count + 3, "an array with two texts, and a place without one");
   failure_count += unit_test_report("st_free_texts()", block_count_after == block_count, "both texts and the array are freed");
 
-  char **empty_array = allocator_allocate_zeroed(1, sizeof *empty_array);
+  char **empty_array = allocator_allocate_zeroed(1, sizeof(*empty_array));
   st_free_texts(empty_array, 0);
   st_free_texts(NULL, 3);
   size_t last_block_count = allocator_counter_blocks(counter);
