@@ -3,7 +3,6 @@
  * @brief The tests of the short questions about a text.
  */
 
-#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
