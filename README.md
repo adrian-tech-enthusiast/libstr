@@ -70,12 +70,12 @@ that uses libstr doesn't need it:
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
-version 5.2.0:
+version 5.2.1:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v5.2.0
+   VERSION=v5.2.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so -o /usr/local/lib/libstr.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstr/$VERSION/include/strutils.h -o /usr/local/include/strutils.h
    ```
@@ -88,7 +88,7 @@ version 5.2.0:
    ```
 
 To put the library into your program instead, take `libstr.a` from the same release:
-[Compiling](#compiling) has the command. To build both yourself, clone the repository, run
+[Compiling](#compiling) has the command. To build the library yourself, clone the repository, run
 `.github/build.sh`, and then `sudo .github/build.sh install`, which writes to `/usr/local`, or to
 the folder in `PREFIX`.
 
