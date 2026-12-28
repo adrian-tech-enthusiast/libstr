@@ -34,8 +34,11 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
 - **Questions:** `st_is_empty()`, `st_is_same_text()` and `st_find_text()` compare, and
   `st_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
   text that may be missing needs no question of its own before.
+- **Lines:** `st_take_line()` takes the next line from a text, and tells the end of the text from a
+  last line that was cut off.
 - **Clear ownership:** the text that a reader reads is yours, and nothing changes it. Each text that
-  a function returns is a new block, which you free with `allocator_free()`.
+  a function returns is a new block, which you free with `allocator_free()`. `st_take_line()` needs
+  no block: it cuts your text in the place where it stands.
 
 ## Standards and papers
 
@@ -211,6 +214,36 @@ The count is 12.
 Not known: --colour=a very long...
 ```
 
+### Example 4: go through the lines of a text
+
+```c
+#include <stdio.h>
+#include <strutils.h>
+
+int main(void) {
+  char text[] = "first line\n\nthird line\nfour";
+  char *rest = text;
+  const char *line = st_take_line(&rest);
+  while (line != NULL) {
+    printf("A line: \"%s\"\n", line);
+    line = st_take_line(&rest);
+  }
+  if (!st_is_empty(rest)) {
+    printf("Without a line end: \"%s\"\n", rest);
+  }
+  return 0;
+}
+```
+
+It prints:
+
+```
+A line: "first line"
+A line: ""
+A line: "third line"
+Without a line end: "four"
+```
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with both libraries:
@@ -262,6 +295,7 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_is_same_text()` | tells whether some characters are the same as a whole other text |
 | `st_text_after()` | gives what follows the beginning of a text |
 | `st_find_text()` | finds a text in an array of texts |
+| `st_take_line()` | takes the next line from a text, without a copy |
 
 ## How it is built
 
@@ -276,10 +310,11 @@ Each file of `src/` is one part. The parts call each other only through the func
 | `reader.c` | takes a text apart: what comes next, a word, the part between two marks, a number |
 | `buffer.c` | builds a text that grows at its end |
 | `question.c` | answers the short questions: is a text empty, is it the same as another one, what follows its beginning, and where does it stand in an array |
+| `line.c` | takes a text apart line by line, in the place where it stands |
 | `character.c` | writes a character as UTF-8, cuts and copies a text between two characters, counts them, finds a control character and a byte-order mark |
 
-`string_copy.c`, `number_read.c` and `question.c` need none of the others. `reader.c` needs the
-first two, `number_write.c` needs `string_copy.c`, `buffer.c` needs `number_write.c`, and
+`string_copy.c`, `number_read.c`, `question.c` and `line.c` need none of the others. `reader.c`
+needs the first two, `number_write.c` needs `string_copy.c`, `buffer.c` needs `number_write.c`, and
 `character.c` needs `question.c`.
 
 So `st_reader_take_double()` first finds the characters that a number can have, and
