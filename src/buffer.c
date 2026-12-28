@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <num.h>
 #include "../include/strutils.h"
 
 /**
@@ -63,13 +64,11 @@ static int grow(struct st_buffer *buffer, size_t added_length) {
   if (added_length >= SIZE_MAX - buffer->length) {
     return 1;
   }
-  size_t size = buffer->length + added_length + 1;
+  size_t needed_size = buffer->length + added_length + 1;
   // Twice the room, so that many small pieces cost few new blocks. It can't wrap
   // around, because a block of the old size exists.
   size_t doubled_size = buffer->size * 2;
-  if (size < doubled_size) {
-    size = doubled_size;
-  }
+  size_t size = num_larger_size(needed_size, doubled_size);
   char *text = allocator_resize(buffer->text, size, sizeof(char));
   if (text == NULL) {
     return 1;

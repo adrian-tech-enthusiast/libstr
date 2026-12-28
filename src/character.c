@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <num.h>
 #include "../include/strutils.h"
 
 /**
@@ -219,7 +220,7 @@ int st_copy_start(const char *text, size_t length, char *copy, size_t size) {
     return 1;
   }
   // A text with as many bytes as the array has no room for its closing NUL.
-  size_t most_bytes = (length < size) ? length : size;
+  size_t most_bytes = num_smaller_size(length, size);
   size_t copied_length = find_length(text, most_bytes);
   int is_cut = copied_length == size;
   if (is_cut != 0) {

@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <num.h>
 #include <test.h>
 #include "../include/strutils.h"
 #include "character_unit_tests.h"
@@ -392,7 +393,7 @@ static int check_missing_controls(void) {
  */
 static int is_start_copied(const struct cut_case *expected, size_t length, size_t size) {
   size_t whole_length = strlen(expected->text);
-  size_t text_length = (length < whole_length) ? length : whole_length;
+  size_t text_length = num_smaller_size(length, whole_length);
   // Whatever fits is copied whole, also when it ends in the middle of a character.
   int expected_status = (text_length < size) ? 0 : 1;
   size_t start_length = (expected_status == 0) ? text_length : expected->places[size - 1];
