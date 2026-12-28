@@ -1,18 +1,20 @@
 /**
  * @file character_unit_tests.h
- * @brief The tests of UTF-8, the end and the start of a text, and control characters.
+ * @brief The tests of characters in UTF-8: one written, their number, a text cut or copied
+ *   between two of them, control characters, and the byte-order mark.
  */
 
 #ifndef CHARACTER_UNIT_TESTS_H
 #define CHARACTER_UNIT_TESTS_H
 
 /**
- * Run the unit tests for st_write_utf8(), st_text_end(), st_text_start() and
- * st_control_length().
+ * Run the unit tests for st_write_utf8(), st_count_characters(), st_text_end(),
+ * st_text_start(), st_copy_start(), st_end_cut_text(), st_control_length(),
+ * st_replace_controls() and st_byte_order_mark_length().
  *
  * They check the bytes on both sides of each limit of UTF-8, the numbers that
- * are no characters, the end and the start of a text for each length, and every character
- * with one byte or two as a control character.
+ * are no characters, the end and the start of a text for each length, a copy of it with
+ * each size, and every character with one byte or two as a control character.
  *
  * @return int
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.

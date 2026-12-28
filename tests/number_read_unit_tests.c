@@ -1,6 +1,7 @@
 /**
  * @file number_read_unit_tests.c
- * @brief The tests of st_parse_size(), st_parse_double() and st_hexadecimal_value().
+ * @brief The tests of the functions that read a number from a text, and of the ones that know its
+ *   digits.
  */
 
 #include <float.h>
@@ -45,9 +46,11 @@
 #define RANDOM_SEED 1
 
 /**
- * The number of values that a char can have.
+ * The number of values that a char can have, and how many of them are a hexadecimal digit: the
+ * ten digits, and six letters in both cases.
  */
 #define CHAR_VALUE_COUNT 256
+#define HEXADECIMAL_DIGIT_COUNT 22
 
 /**
  * The hexadecimal digits in the order of their values, first in small letters
@@ -101,6 +104,53 @@ struct double_case {
    * @var double value.
    */
   double value;
+};
+
+/**
+ * A text and the long double that it is.
+ */
+struct long_double_case {
+
+  /**
+   * The text.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * The number.
+   *
+   * @var long double value.
+   */
+  long double value;
+};
+
+/**
+ * A text, and the number of digits at its beginning.
+ */
+struct digits_case {
+
+  /**
+   * What the text holds.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The text.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * How many digits it begins with.
+   *
+   * @var size_t digit_count.
+   */
+  size_t digit_count;
 };
 
 /**
@@ -184,6 +234,20 @@ static int check_missing_size_arguments(void) {
 }
 
 /**
+ * Write the largest size as a text.
+ *
+ * @param char text[NUMBER_TEXT_SIZE]
+ *   Receives the text.
+ *
+ * @return size_t
+ *   Its length.
+ */
+static size_t write_largest_size(char text[NUMBER_TEXT_SIZE]) {
+  int length = snprintf(text, NUMBER_TEXT_SIZE, "%zu", SIZE_MAX);
+  return (size_t)length;
+}
+
+/**
  * Check the largest size, and the sizes that are too large.
  *
  * @return int
@@ -191,7 +255,7 @@ static int check_missing_size_arguments(void) {
  */
 static int check_size_limits(void) {
   char text[NUMBER_TEXT_SIZE];
-  size_t length = (size_t)snprintf(text, sizeof(text), "%zu", SIZE_MAX);
+  size_t length = write_largest_size(text);
   int failure_count = check_size(text, length, SIZE_MAX);
   text[length] = '0';
   int is_refused = is_size_refused(text, length + 1, ST_NUMBER_TOO_LARGE);
@@ -318,8 +382,13 @@ static int check_plain_sizes(void) {
  *   The number of checks that failed.
  */
 static int check_refused_positive_sizes(void) {
+  char text[NUMBER_TEXT_SIZE];
+  size_t length = write_largest_size(text);
+
+  // Every SIZE_MAX of 16, 32 or 64 bits ends in a 5.
+  text[length - 1]++;
   size_t value = UNTOUCHED_SIZE;
-  enum st_number_status large_status = st_parse_positive_size("18446744073709551616", 20, &value);
+  enum st_number_status large_status = st_parse_positive_size(text, length, &value);
   enum st_number_status text_status = st_parse_positive_size(NULL, 2, &value);
   enum st_number_status place_status = st_parse_positive_size("7", 1, NULL);
   int is_too_large = large_status == ST_NUMBER_TOO_LARGE && value == UNTOUCHED_SIZE;
@@ -357,7 +426,9 @@ static int check_positive_sizes(void) {
   size_t ten = UNTOUCHED_SIZE;
   enum st_number_status one_status = st_parse_positive_size("1", 1, &one);
   enum st_number_status ten_status = st_parse_positive_size("10-", 2, &ten);
-  enum st_number_status largest_status = st_parse_positive_size("18446744073709551615", 20, &largest);
+  char largest_text[NUMBER_TEXT_SIZE];
+  size_t largest_length = write_largest_size(largest_text);
+  enum st_number_status largest_status = st_parse_positive_size(largest_text, largest_length, &largest);
   failure_count += unit_test_report("st_parse_positive_size()", one_status == ST_NUMBER_READ && one == 1, "the smallest one");
   failure_count += unit_test_report("st_parse_positive_size()", ten_status == ST_NUMBER_READ && ten == 10, "a zero behind another digit, and nothing behind the length");
   failure_count += unit_test_report("st_parse_positive_size()", largest_status == ST_NUMBER_READ && largest == SIZE_MAX, "the largest one");
@@ -397,6 +468,9 @@ static int check_doubles(void) {
     {"1.7976931348623157e308", DBL_MAX}, {"2.2250738585072014e-308", DBL_MIN}, {"5e-324", DBL_TRUE_MIN},
     // Too small for a double, and a 0 with a large exponent.
     {"1e-999", 0.0}, {"-1e-999", -0.0}, {"0e999", 0.0},
+    // Just above the middle of two doubles. A long double in between would be the middle itself,
+    // and then become 1.
+    {"1.00000000000000011102230246251565404236316680908203126", 1.0 + DBL_EPSILON},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -463,6 +537,32 @@ static int check_large_doubles(void) {
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
     failure_count += check_refused_double(texts[i], ST_NUMBER_TOO_LARGE);
+  }
+  return failure_count;
+}
+
+/**
+ * Check texts that are one long double. The other tests of st_parse_long_double() run in several
+ * languages, in number_language_unit_tests.c.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_long_doubles(void) {
+  static const struct long_double_case cases[] = {
+    {"0.0000000000000", 0.0L},
+    {"-123.4561295663786", -123.4561295663786L},
+    {"789.0123456788999", 789.0123456788999L},
+    {"118.0472176809648", 118.0472176809648L},
+    {"-118.0472176809648", -118.0472176809648L},
+  };
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    long double value = -1.0L;
+    enum st_number_status status = st_parse_long_double(cases[i].text, &value);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "%s is read (%d)", cases[i].text, (int)status);
+    failure_count += unit_test_report("st_parse_long_double()", status == ST_NUMBER_READ && value == cases[i].value, name);
   }
   return failure_count;
 }
@@ -730,8 +830,8 @@ static int check_hexadecimal_values(void) {
     }
   }
   char name[NAME_SIZE];
-  snprintf(name, sizeof(name), "each of the %d characters has its value, and %d are digits", CHAR_VALUE_COUNT, digit_count);
-  return unit_test_report("st_hexadecimal_value()", wrong_count == 0, name);
+  (void)snprintf(name, sizeof(name), "each of the %d characters has its value, and %d are digits", CHAR_VALUE_COUNT, digit_count);
+  return unit_test_report("st_hexadecimal_value()", wrong_count == 0 && digit_count == HEXADECIMAL_DIGIT_COUNT, name);
 }
 
 /**
@@ -762,11 +862,7 @@ static int check_digits(void) {
  *   The number of failed checks.
  */
 static int check_digit_counts(void) {
-  static const struct digits_case {
-    const char *name;
-    const char *text;
-    size_t digit_count;
-  } cases[] = {
+  static const struct digits_case cases[] = {
     {"all ten digits, and nothing behind them", "0123456789", 10},
     {"it stops at a point", "12.34", 2},
     {"it stops at the character before 0", "0/1", 1},
@@ -797,6 +893,7 @@ int run_number_read_unit_tests(void) {
   failure_count += check_doubles();
   failure_count += check_wrong_doubles();
   failure_count += check_large_doubles();
+  failure_count += check_long_doubles();
   failure_count += check_missing_double_arguments();
   failure_count += check_random_doubles();
   failure_count += check_wrong_texts_without_memory();

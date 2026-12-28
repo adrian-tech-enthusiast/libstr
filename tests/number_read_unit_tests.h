@@ -1,18 +1,20 @@
 /**
  * @file number_read_unit_tests.h
- * @brief The tests of st_parse_size(), st_parse_double() and st_hexadecimal_value().
+ * @brief The tests of the functions that read a number from a text, and of the ones that know its
+ *   digits.
  */
 
 #ifndef NUMBER_READ_UNIT_TESTS_H
 #define NUMBER_READ_UNIT_TESTS_H
 
 /**
- * Run the unit tests for st_parse_size(), st_parse_double() and st_hexadecimal_value().
+ * Run the unit tests for st_parse_size(), st_parse_plain_size(), st_parse_positive_size(),
+ * st_parse_double(), st_parse_long_double(), st_hexadecimal_value(), st_is_digit() and
+ * st_digits_length().
  *
- * The tests check the limits of the first two functions, a wrong character at each place,
- * and that a refused text leaves the caller's value alone. Random texts compare
- * st_parse_double() with a second check of the form of a number. Every char has its value
- * as a hexadecimal digit.
+ * The tests check the limits of the functions, a wrong character at each place, and that a
+ * refused text leaves the caller's value alone. Random texts compare st_parse_double() with
+ * a second check of the form of a number. Every char has its value as a hexadecimal digit.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.

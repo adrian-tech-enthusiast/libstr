@@ -1,6 +1,7 @@
 /**
  * @file number_write_unit_tests.c
- * @brief The tests of whole numbers and long doubles as texts, and back.
+ * @brief The tests of st_itos() and st_ldtos(). number_language_unit_tests.c has those of
+ *   st_write_double() and st_write_short_double(), and runs each in several languages.
  */
 
 #include <float.h>
@@ -59,22 +60,6 @@ struct long_double_case {
 };
 
 /**
- * The long doubles that are written and read.
- */
-static const struct long_double_case long_double_cases[] = {
-  {"0.0000000000000", 0.0L},
-  {"-123.4561295663786", -123.4561295663786L},
-  {"789.0123456788999", 789.0123456788999L},
-  {"118.0472176809648", 118.0472176809648L},
-  {"-118.0472176809648", -118.0472176809648L},
-};
-
-/**
- * The number of them.
- */
-#define LONG_DOUBLE_CASE_COUNT (sizeof(long_double_cases) / sizeof(long_double_cases[0]))
-
-/**
  * Check the text that a function made of a number, and free it.
  *
  * @param const char *function
@@ -124,10 +109,17 @@ static int check_ints(void) {
  *   The number of failed checks.
  */
 static int check_long_doubles(void) {
+  static const struct long_double_case cases[] = {
+    {"0.0000000000000", 0.0L},
+    {"-123.4561295663786", -123.4561295663786L},
+    {"789.0123456788999", 789.0123456788999L},
+    {"118.0472176809648", 118.0472176809648L},
+    {"-118.0472176809648", -118.0472176809648L},
+  };
   int failure_count = 0;
-  for (size_t i = 0; i < LONG_DOUBLE_CASE_COUNT; i++) {
-    char *text = st_ldtos(long_double_cases[i].value);
-    failure_count += check_text("st_ldtos()", text, long_double_cases[i].text);
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char *text = st_ldtos(cases[i].value);
+    failure_count += check_text("st_ldtos()", text, cases[i].text);
   }
   return failure_count;
 }
@@ -188,31 +180,11 @@ static int check_largest_long_doubles(void) {
   return failure_count;
 }
 
-/**
- * Check that st_parse_long_double() reads what st_ldtos() writes.
- *
- * @return int
- *   The number of failed checks.
- */
-static int check_parsed_long_doubles(void) {
-  int failure_count = 0;
-  for (size_t i = 0; i < LONG_DOUBLE_CASE_COUNT; i++) {
-    const struct long_double_case *expected = &long_double_cases[i];
-    long double value = -1.0L;
-    int status = st_parse_long_double(expected->text, &value);
-    char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "%s is read (%d)", expected->text, status);
-    failure_count += unit_test_report("st_parse_long_double()", status == 0 && value == expected->value, name);
-  }
-  return failure_count;
-}
-
 /** {@inheritdoc} */
 int run_number_write_unit_tests(void) {
   int failure_count = check_ints();
   failure_count += check_long_doubles();
   failure_count += check_small_long_doubles();
   failure_count += check_largest_long_doubles();
-  failure_count += check_parsed_long_doubles();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

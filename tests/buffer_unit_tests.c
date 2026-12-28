@@ -79,6 +79,26 @@ struct quoted_case {
 };
 
 /**
+ * A number, and its text.
+ */
+struct number_case {
+
+  /**
+   * The text, as st_write_double() writes it.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * The number.
+   *
+   * @var double value.
+   */
+  double value;
+};
+
+/**
  * A room that no buffer can have.
  */
 struct refused_room {
@@ -227,18 +247,25 @@ static int check_quoted_texts(void) {
  *   The number of failed checks.
  */
 static int check_numbers(void) {
-  static const double values[] = {0.0, 0.1, -2.25, 1e22, -DBL_TRUE_MIN, -DBL_MAX, INFINITY, NAN};
+  static const struct number_case cases[] = {
+    {"0", 0.0},
+    {"0.10000000000000001", 0.1},
+    {"-2.25", -2.25},
+    {"1e+22", 1e22},
+    {"-4.9406564584124654e-324", -DBL_TRUE_MIN},
+    {"-1.7976931348623157e+308", -DBL_MAX},
+    {"inf", INFINITY},
+    {"nan", NAN},
+  };
   struct st_buffer *buffer = st_buffer_create(0);
   int failure_count = 0;
-  for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
-    char expected[ST_DOUBLE_TEXT_SIZE] = "";
-    (void)st_write_double(values[i], expected, sizeof(expected));
-    int status = st_buffer_append_double(buffer, values[i]);
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    int status = st_buffer_append_double(buffer, cases[i].value);
     char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "%s is appended", expected);
+    (void)snprintf(name, sizeof(name), "%s is appended", cases[i].text);
     failure_count += unit_test_report("st_buffer_append_double()", status == 0, name);
-    (void)snprintf(name, sizeof(name), "%s in a buffer, as st_write_double() writes it", expected);
-    failure_count += check_taken_text(name, buffer, expected);
+    (void)snprintf(name, sizeof(name), "%s in a buffer, as st_write_double() writes it", cases[i].text);
+    failure_count += check_taken_text(name, buffer, cases[i].text);
   }
   st_buffer_destroy(buffer);
   return failure_count;
@@ -339,12 +366,16 @@ static int check_missing_arguments(void) {
 /**
  * Check that a buffer with more room than there is memory for is refused.
  *
+ * The allocator refuses both sizes too, also the 0 to which the larger one would wrap around. So
+ * this doesn't show that the buffer looks at the size itself: only a text of nearly SIZE_MAX
+ * characters could show it.
+ *
  * @return int
  *   The number of failed checks.
  */
 static int check_largest_capacities(void) {
   static const struct refused_room cases[] = {
-    {"room that wraps around with the closing zero byte is refused", SIZE_MAX},
+    {"room for SIZE_MAX characters, without a size for the closing zero byte, is refused", SIZE_MAX},
     {"room that is too large for a block is refused", SIZE_MAX - 1},
   };
   int failure_count = 0;

@@ -1,14 +1,14 @@
 /**
  * @file number_write_unit_tests.h
- * @brief The tests of whole numbers and long doubles as texts, and back.
+ * @brief The tests of st_itos() and st_ldtos(). number_language_unit_tests.h has those of
+ *   st_write_double() and st_write_short_double().
  */
 
 #ifndef NUMBER_WRITE_UNIT_TESTS_H
 #define NUMBER_WRITE_UNIT_TESTS_H
 
 /**
- * Check the texts of st_itos() and st_ldtos(), up to the largest numbers, and that
- * st_parse_long_double() reads them back.
+ * Check the texts of st_itos() and st_ldtos(), up to the largest numbers.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
