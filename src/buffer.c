@@ -18,7 +18,7 @@
 struct st_buffer {
 
   /**
-   * The text with its closing zero byte. NULL while there is no block.
+   * The text. It has its closing zero byte from the first piece on. NULL while there is no block.
    *
    * @var char *text.
    */

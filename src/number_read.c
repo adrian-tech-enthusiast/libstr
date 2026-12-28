@@ -124,8 +124,8 @@ static int is_decimal_number(const char *text) {
 static void find_decimal_sign(char *sign) {
   char sample[DECIMAL_SIGN_SIZE] = "";
 
-  // printf() needs no memory for a text this short, so it can't fail. gcc counts on that,
-  // and would leave out a look at the result.
+  // snprintf() can't fail here: a text this short needs no memory. A check of its result would do
+  // nothing, because gcc counts on that too and leaves the check out.
   (void)snprintf(sample, sizeof(sample), "%.1f", 0.5);
   size_t sign_length = strcspn(&sample[1], "5");
   memcpy(sign, &sample[1], sign_length);
@@ -145,24 +145,27 @@ static void find_decimal_sign(char *sign) {
 static char* copy_for_language(const char *text) {
   char sign[DECIMAL_SIGN_SIZE];
   find_decimal_sign(sign);
-  size_t sign_length = strlen(sign);
-  size_t size = strlen(text) + 1;
-  char *copy = allocator_allocate(size + sign_length, sizeof(char));
-  if (copy == NULL) {
-    return NULL;
-  }
 
   // The part before the point, the sign, and the part behind the point with its zero byte.
   size_t point = strcspn(text, ".");
-  size_t decimals = point + 1;
+  size_t sign_length = strlen(sign);
+  const char *decimals = &text[point + 1];
+  size_t decimals_size = strlen(decimals) + 1;
+  char *copy = allocator_allocate(point + sign_length + decimals_size, sizeof(char));
+  if (copy == NULL) {
+    return NULL;
+  }
   memcpy(copy, text, point);
   memcpy(&copy[point], sign, sign_length);
-  memcpy(&copy[point + sign_length], &text[decimals], size - decimals);
+  memcpy(&copy[point + sign_length], decimals, decimals_size);
   return copy;
 }
 
 /**
  * Read a whole text as a double, with the decimal sign of the program's language.
+ *
+ * A double and a long double have a function of their own each, here and below. A double that is
+ * read as a long double first is rounded twice, and can become the neighbor of the right one.
  *
  * @param const char *text
  *   The text.
@@ -355,8 +358,8 @@ enum st_number_status st_parse_double(const char *text, double *value_out) {
     return ST_NUMBER_WRONG;
   }
 
-  // It sets errno for a number that is too large or too small. The status says the first
-  // one, and the second one is no mistake here.
+  // The caller finds errno as it was. strtod() sets it for a number that is too large, which the
+  // status says already, and for one that is too small, which is no mistake here.
   int error = errno;
   enum st_number_status status = read_double_with_point(text, value_out);
   errno = error;
@@ -371,8 +374,8 @@ enum st_number_status st_parse_long_double(const char *text, long double *value_
     return ST_NUMBER_WRONG;
   }
 
-  // It sets errno for a number that is too large or too small. The status says the first
-  // one, and the second one is no mistake here.
+  // The caller finds errno as it was. strtold() sets it for a number that is too large, which the
+  // status says already, and for one that is too small, which is no mistake here.
   int error = errno;
   enum st_number_status status = read_long_double_with_point(text, value_out);
   errno = error;

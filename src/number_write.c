@@ -124,7 +124,8 @@ static void print_digits(double value, int digit_count, char *number) {
     return;
   }
 
-  // It has room for every double, and can't fail: see st_itos().
+  // The array has room for every double, and a text this short needs no memory. So snprintf()
+  // can't fail.
   (void)snprintf(number, WRITTEN_DOUBLE_SIZE, "%.*g", digit_count, value);
   put_point(number);
 }
@@ -194,7 +195,8 @@ static int is_full_number(double value) {
 static int is_read_back(double value, int digit_count) {
   char number[WRITTEN_DOUBLE_SIZE];
 
-  // It has room for every double, and can't fail: see st_itos().
+  // The array has room for every double, and a text this short needs no memory. So snprintf()
+  // can't fail.
   (void)snprintf(number, sizeof(number), "%.*g", digit_count, value);
   double value_back = strtod(number, NULL);
   return value_back == value;
@@ -233,8 +235,9 @@ char* st_itos(int value) {
     return NULL;
   }
 
-  // The block has room for every int, so nothing is cut. printf() needs no memory for a
-  // text this short, so it can't fail. gcc counts on that, and would leave out a look at it.
+  // The block has room for every int, and a text this short needs no memory. So snprintf() can't
+  // fail. A check of its result would do nothing, because gcc counts on that too and leaves the
+  // check out.
   (void)snprintf(text, ITOS_MAX_SIZE, "%d", value);
   return text;
 }
