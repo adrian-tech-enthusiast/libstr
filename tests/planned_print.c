@@ -6,11 +6,12 @@
 
 #include <stddef.h>
 #include <stdio.h>
+#ifdef __GLIBC__
+#include <printf.h>
+#endif
 #include "planned_print.h"
 
 #ifdef __GLIBC__
-
-#include <printf.h>
 
 /**
  * Fail in place of writing a number, and leave a wrong text: C doesn't say what stands

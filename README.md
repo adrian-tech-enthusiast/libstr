@@ -69,7 +69,7 @@ that uses libstr doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | compares two sizes, and tells whether a number is between two others |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.2.0) or later | compares two sizes, and tells whether a number is between two others |
 
 ## Installation
 
@@ -203,7 +203,7 @@ static void read_argument(const char *argument) {
 int main(void) {
   read_argument("--color=blue");
   read_argument("--count=12");
-  read_argument("--colour=a very long name");
+  read_argument("--color=an even longer name");
   return 0;
 }
 ```
@@ -213,7 +213,7 @@ It prints:
 ```
 The color is number 2.
 The count is 12.
-Not known: --colour=a very long...
+Not known: --color=an even long...
 ```
 
 ### Example 4: go through the lines of a text

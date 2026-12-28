@@ -244,7 +244,7 @@ static int count_taken_texts(char wrong_character) {
  *   The number of failed checks.
  */
 static int check_wrong_characters(void) {
-  // The last two are the neighbours of the digits.
+  // The last two are the neighbors of the digits.
   static const char wrong_characters[] = {' ', '\t', '+', '-', '.', ',', 'a', 'x', '\0', '\xc3', '/', ':'};
   int taken_count = 0;
   for (size_t i = 0; i < sizeof(wrong_characters); i++) {

@@ -9,9 +9,9 @@
  * character of the first text turns it into the next row.
  */
 
-#include <num.h>
 #include <stdint.h>
 #include <string.h>
+#include <num.h>
 #include "../include/strutils.h"
 
 /**
