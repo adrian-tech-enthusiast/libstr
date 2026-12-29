@@ -66,7 +66,8 @@ struct allocating_job {
  *   The right text.
  *
  * @return enum allocator_job_result
- *   ALLOCATOR_JOB_FAILED for NULL, ALLOCATOR_JOB_DONE for the right text, otherwise ALLOCATOR_JOB_WRONG.
+ *   ALLOCATOR_JOB_FAILED for NULL, ALLOCATOR_JOB_DONE for the right text, otherwise
+ *   ALLOCATOR_JOB_WRONG.
  */
 static enum allocator_job_result check_text(char *text, const char *expected) {
   if (text == NULL) {
