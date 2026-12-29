@@ -72,6 +72,9 @@ that uses libstr doesn't need it:
 |---|---|---|
 | [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.5.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.5.0) or later | compares two sizes, and tells whether a number is between two others |
 
+Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
+[libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
+
 ## Installation
 
 The newest version is on the
@@ -346,29 +349,9 @@ the form of a number, and lets `strtod()` read it. Where the language of the pro
 `strtod()` stops at the point, and reads a second copy that has a comma. Only when all of it was a
 number does the reader move behind it.
 
-## From version 4 to version 5
+## Upgrading
 
-One struct did two jobs in version 4: it read a text and built one. Now each job has a struct of its
-own. The compiler finds each of these places:
-
-| Version 4 | Version 5 |
-|---|---|
-| `st_create(text)`, `st_destroy()` | `st_reader_start(&reader, text)` with a `struct st_reader` of yours. There is nothing to free |
-| `st_current_token()`, `st_next_token()` | `st_reader_character()`, and `st_reader_step()` or `st_reader_skip_blanks()` |
-| `st_sub_string()`, `st_slice_string()` | `st_reader_take_between()`, `st_reader_take_characters()` |
-| `st_starts_with()`, `st_extract_boolean()` | `st_reader_take_text()`, with `true` and `false` as texts |
-| `st_extract_double()`, a block for each number | `st_reader_take_double(&reader, &value)` |
-| `st_create_empty()`, `tokenizer->string` | `st_buffer_create()`, `st_buffer_take_text()`, `st_buffer_destroy()` |
-| `st_append_string()`, `st_append_quoted_string()`, `st_append_double()` | `st_buffer_append()`, `st_buffer_append_quoted()`, `st_buffer_append_double()` |
-| `st_expand_string()` | gone: a buffer grows by itself |
-| `st_stold(text)` and `errno` | `st_parse_long_double(text, &value)`, which takes the forms of `st_parse_double()` |
-| `st_extract_numbers()`, `st_is_numeric()` | gone: `st_reader_take_double()` says whether a number comes next, and `st_parse_double()` whether a text is one |
-
-Here the compiler finds nothing, but the library does something else:
-
-- **Reading a number leaves `errno` as it was.** Version 4 set it for a number that is too small.
-- **"Not a number" is always `nan`.** Version 4 wrote `-nan` for one with a sign.
-- **An empty buffer has an empty text.** In version 4, the text was full of spaces.
+[UPGRADING.md](UPGRADING.md) says what a program has to change for each new major version.
 
 ## Contributing
 
