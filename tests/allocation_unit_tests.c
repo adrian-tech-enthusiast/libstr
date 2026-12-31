@@ -26,6 +26,7 @@
 #include <string.h>
 #include <allocator.h>
 #include <allocator_counter.h>
+#include <allocator_counter_failures.h>
 #include <test.h>
 #include "../include/str_long_double.h"
 #include "../include/strutils.h"
@@ -291,9 +292,8 @@ static int check_job(const struct allocating_job *job) {
   } else {
     struct allocator_counter *counter = allocator_counter_of_program();
     const struct allocator_counter_job counted_job = {.run = job->run, .request_count = job->call_count};
-    char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-    int answer = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
-    failure_count += unit_test_report(job->name, answer == 1, text);
+    struct allocator_counter_result result = allocator_counter_fail_both_ways(counter, &counted_job);
+    failure_count += unit_test_report(job->name, result.is_right, result.text);
   }
   unit_test_leave_language();
   return failure_count;
