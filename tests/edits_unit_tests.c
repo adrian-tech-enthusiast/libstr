@@ -26,7 +26,7 @@
 #include <num.h>
 #include <prng.h>
 #include <test.h>
-#include "../include/strutils.h"
+#include "../include/str_question.h"
 #include "edits_unit_tests.h"
 
 /**

@@ -4,6 +4,10 @@ What a program has to change for each new major version of libstr, with the newe
 
 ## From version 5 to version 6
 
+`strutils.h` includes a header for each subject now, so most programs change nothing there. Only the
+two functions for `long double` need `#include <str_long_double.h>`. The header files are nine, and
+`strutils.h` doesn't compile without the others beside it.
+
 The type of a function says now which kind of answer it gives. The compiler finds each of these
 places:
 

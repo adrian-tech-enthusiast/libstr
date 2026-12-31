@@ -1,0 +1,234 @@
+/*
+  +----------------------------------------------------------------------+
+  | Copyright 2024-2026 Adrián Morelos                                   |
+  +----------------------------------------------------------------------+
+  | This source file is subject to the Apache License 2.0 that is        |
+  | bundled with this package in the file LICENSE, and is available      |
+  | through the World Wide Web at                                        |
+  | <https://www.apache.org/licenses/LICENSE-2.0>.                       |
+  |                                                                      |
+  | SPDX-License-Identifier: Apache-2.0                                  |
+  +----------------------------------------------------------------------+
+  | Author: Adrián Morelos <https://github.com/adrian-tech-enthusiast>   |
+  +----------------------------------------------------------------------+
+*/
+
+/**
+ * @file str_number.h
+ * @brief Write a number as a text, and read one from a text.
+ *
+ * The decimal sign is a point, whatever language the program has set. Reading refuses everything
+ * that isn't one number, and errno stays as it was.
+ *
+ * @see https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf
+ *   The C11 standard in its last public draft, N1570, 2011.
+ */
+
+#ifndef STR_NUMBER_H
+#define STR_NUMBER_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include "str_status_codes.h"
+
+/**
+ * Room for the text of any double that st_write_double() or st_write_short_double()
+ * writes: the sign, 17 digits, the point, an exponent such as e-308, and the closing
+ * zero byte.
+ */
+#define ST_DOUBLE_TEXT_SIZE 25
+
+/**
+ * Write a whole number as a text.
+ *
+ * @param int value
+ *   The number.
+ *
+ * @return char*
+ *   The text, which the caller frees with allocator_free(). NULL when the memory is
+ *   missing.
+ */
+char* st_itos(int value);
+
+/**
+ * Write a double as a text that gives the same double when it is read.
+ *
+ * The text has up to 17 significant digits, as many as any double needs to be read back
+ * (DBL_DECIMAL_DIG in C11, section 5.2.4.2.2). Zeros at the end of the decimals are left
+ * out, and an exponent stands there when the number needs one: "-0.10000000000000001",
+ * "0.5" or "1e+22". The decimal sign is a point, whatever language the program has set.
+ * st_parse_double() reads the text back bit for bit. Infinity and "not a number" become
+ * "inf" and "nan", which st_parse_double() refuses. "nan" never has a sign.
+ *
+ * @param double value
+ *   The number.
+ * @param char *text
+ *   Receives the text with its closing zero byte, on success only.
+ * @param size_t size
+ *   The number of bytes at text. ST_DOUBLE_TEXT_SIZE is enough for every double.
+ *
+ * @return int
+ *   0 on success. 1 when text is NULL, or size is too small.
+ */
+int st_write_double(double value, char *text, size_t size);
+
+/**
+ * Write a double short, for a person to read: "0.1", and not
+ * "0.10000000000000001".
+ *
+ * It takes the fewest digits with which printf() writes a text that gives the same
+ * double when it is read. For a few powers of two, such as 2^-44, there is another
+ * text that is one digit shorter.
+ *
+ * A whole number from -2^53 to 2^53 stands in full, such as "20000". Every other
+ * number has 1 to 17 significant digits, and an exponent when it needs one, such as
+ * "1e+22". In everything else it is like st_write_double(): the decimal sign is a
+ * point in every language, st_parse_double() reads the text back bit for bit, and
+ * infinity and "not a number" become "inf" and "nan", the second one always
+ * without a sign.
+ *
+ * @param double value
+ *   The number.
+ * @param char *text
+ *   Receives the text with its closing zero byte, on success only.
+ * @param size_t size
+ *   The number of bytes at text. ST_DOUBLE_TEXT_SIZE is enough for every double.
+ *
+ * @return int
+ *   0 on success. 1 when text is NULL, or size is too small.
+ */
+int st_write_short_double(double value, char *text, size_t size);
+
+/**
+ * Read a decimal number from a whole text, or refuse the text.
+ *
+ * The text must be one number and nothing else, in the first of the forms that
+ * strtod() reads (C11, section 7.22.1.3): a sign or none, digits with one point or
+ * none, and an exponent or none, such as "-12.5e3". "1." and ".5" are numbers too.
+ * A space, text around the number, hexadecimal digits, "inf" and "nan" are
+ * refused. The decimal sign is a point, whatever language the program has set. A
+ * number that is too small for a double gives what strtod() gives: the nearest
+ * one, or 0.
+ *
+ * errno stays as it was.
+ *
+ * @param const char *text
+ *   The text, with its closing zero byte.
+ * @param double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return enum st_status
+ *   ST_OK on success; otherwise the reason why not. Memory is only needed for a text with a point,
+ *   in a language with another decimal sign.
+ */
+enum st_status st_parse_double(const char *text, double *value_out);
+
+/**
+ * Read a whole number from the first characters of a text, or refuse them.
+ *
+ * All of these characters must be digits. Leading zeros are accepted. A space, a sign and any other
+ * character are refused, and nothing behind the first of them is read.
+ *
+ * @param const char *text
+ *   The text. It needs no closing zero byte.
+ * @param size_t length
+ *   The number of characters to read.
+ * @param size_t *value_out
+ *   Receives the number, on success only.
+ *
+ * @return enum st_status
+ *   ST_OK, ST_WRONG_FORM or ST_TOO_LARGE. ST_BAD_ARGUMENT for a NULL. With a length of 0, it is
+ *   ST_WRONG_FORM. It needs no memory.
+ */
+enum st_status st_parse_size(const char *text, size_t length, size_t *value_out);
+
+/**
+ * Read a whole number in the one form that a program writes: like st_parse_size(), but a zero may
+ * only stand alone. So two different texts are never the same number, such as the names "part-7"
+ * and "part-07".
+ *
+ * @param const char *text
+ *   The text. It needs no closing zero byte.
+ * @param size_t length
+ *   The number of characters to read.
+ * @param size_t *value_out
+ *   Receives the number, on success only.
+ *
+ * @return enum st_status
+ *   What st_parse_size() gives; ST_WRONG_FORM for a zero in front of another digit.
+ */
+enum st_status st_parse_plain_size(const char *text, size_t length, size_t *value_out);
+
+/**
+ * Read a whole number above 0 in the one form that a program writes: like st_parse_plain_size(),
+ * but 0 is refused too. An id that counts from 1 is such a number.
+ *
+ * @param const char *text
+ *   The text. It needs no closing zero byte.
+ * @param size_t length
+ *   The number of characters to read.
+ * @param size_t *value_out
+ *   Receives the number, on success only.
+ *
+ * @return enum st_status
+ *   What st_parse_plain_size() gives; ST_WRONG_FORM for 0.
+ */
+enum st_status st_parse_positive_size(const char *text, size_t length, size_t *value_out);
+
+/**
+ * Read a whole number in hexadecimal digits, in capitals or not: 17 for "0011", as in "\u0011".
+ * Nothing behind the first character that is no digit is read.
+ *
+ * @param const char *text
+ *   The text. It needs no closing zero byte. A "0x" in front is refused.
+ * @param size_t length
+ *   The number of characters to read.
+ * @param size_t *value_out
+ *   Receives the number, on success only.
+ *
+ * @return enum st_status
+ *   What st_parse_size() gives.
+ */
+enum st_status st_parse_hexadecimal_size(const char *text, size_t length, size_t *value_out);
+
+/**
+ * Tell whether a character is one of the digits 0 to 9.
+ *
+ * isdigit() of the C library gives the same answer, but it takes an unsigned char: a letter with an
+ * accent can be a wrong argument for it. This one is static inline because a program that reads
+ * numbers asks it for every character.
+ *
+ * @param char character
+ *   The character.
+ *
+ * @return bool
+ *   True when it is; false also for the closing zero byte.
+ */
+static inline bool st_is_digit(char character) {
+  return character >= '0' && character <= '9';
+}
+
+/**
+ * Count the digits 0 to 9 that a text begins with.
+ *
+ * It is static inline for the same reason as st_is_digit().
+ *
+ * @param const char *text
+ *   The text, or NULL.
+ *
+ * @return size_t
+ *   How many digits stand before the first other character; 0 when the text begins with another
+ *   one, and for NULL.
+ */
+static inline size_t st_digits_length(const char *text) {
+  if (text == NULL) {
+    return 0;
+  }
+  size_t length = 0;
+  while (st_is_digit(text[length])) {
+    length++;
+  }
+  return length;
+}
+
+#endif // STR_NUMBER_H

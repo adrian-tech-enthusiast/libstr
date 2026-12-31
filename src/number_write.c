@@ -33,7 +33,9 @@
 #include <string.h>
 #include <allocator.h>
 #include <num.h>
-#include "../include/strutils.h"
+#include "../include/str_copy.h"
+#include "../include/str_long_double.h"
+#include "../include/str_number.h"
 
 /**
  * What libstr assumes about the machine. A compiler that has it otherwise stops

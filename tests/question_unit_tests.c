@@ -23,7 +23,7 @@
 #include <string.h>
 #include <allocator.h>
 #include <test.h>
-#include "../include/strutils.h"
+#include "../include/str_question.h"
 #include "question_unit_tests.h"
 
 /**

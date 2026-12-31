@@ -26,7 +26,10 @@
 #include <stdbool.h>
 #include <string.h>
 #include <allocator.h>
-#include "../include/strutils.h"
+#include "../include/str_copy.h"
+#include "../include/str_number.h"
+#include "../include/str_reader.h"
+#include "../include/str_status_codes.h"
 
 /**
  * The last character that is a blank: the space. The tab, the line ends and the other

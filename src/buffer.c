@@ -26,7 +26,8 @@
 #include <string.h>
 #include <allocator.h>
 #include <num.h>
-#include "../include/strutils.h"
+#include "../include/str_buffer.h"
+#include "../include/str_number.h"
 
 /**
  * A text that grows, and the room that it has.
