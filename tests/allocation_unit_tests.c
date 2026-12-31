@@ -149,21 +149,6 @@ static enum allocator_job_result copy_optional_string(void *context) {
 }
 
 /**
- * Write an int as a text.
- *
- * @param void *context
- *   Not used.
- *
- * @return enum allocator_job_result
- *   How the job ended.
- */
-static enum allocator_job_result write_int(void *context) {
-  (void)context;
-  char *text = st_itos(-12);
-  return check_text(text, "-12");
-}
-
-/**
  * Write a long double as a text.
  *
  * @param void *context
@@ -174,8 +159,12 @@ static enum allocator_job_result write_int(void *context) {
  */
 static enum allocator_job_result write_long_double(void *context) {
   (void)context;
-  char *text = st_ldtos(1.5L);
-  return check_text(text, "1.5000000000000");
+  char text[ST_LONG_DOUBLE_TEXT_SIZE] = "#";
+  enum st_status status = st_write_long_double(1.5L, text);
+  if (status == ST_OK) {
+    return (strcmp(text, "1.5000000000000") == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+  }
+  return (status == ST_NO_MEMORY && text[0] == '#') ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -251,9 +240,7 @@ static enum allocator_job_result parse_long_double(void *context) {
 static enum allocator_job_result write_short_double(void *context) {
   (void)context;
   char text[ST_DOUBLE_TEXT_SIZE] = "";
-  if (st_write_short_double(0.1, text, sizeof(text)) != 0) {
-    return ALLOCATOR_JOB_FAILED;
-  }
+  st_write_short_double(0.1, text);
   return (strcmp(text, "0.1") == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
 }
 
@@ -300,7 +287,7 @@ static int check_job(const struct allocating_job *job) {
 }
 
 /**
- * Check that st_ldtos() gives no text when printf() fails, as it does without memory for a
+ * Check that st_write_long_double() says it when printf() fails, as it does without memory for a
  * long number.
  *
  * @return int
@@ -308,14 +295,14 @@ static int check_job(const struct allocating_job *job) {
  */
 static int check_failed_print(void) {
   if (fail_prints() != 0) {
-    printf("[Skipped] st_ldtos(): with this C library, no test can let printf() fail.\n");
+    printf("[Skipped] st_write_long_double(): with this C library, no test can let printf() fail.\n");
     return 0;
   }
   enum allocator_job_result result = write_long_double(NULL);
   allow_prints();
-  int failure_count = unit_test_report("st_ldtos()", result == ALLOCATOR_JOB_FAILED, "it gives no text when printf() fails");
+  int failure_count = unit_test_report("st_write_long_double()", result == ALLOCATOR_JOB_FAILED, "it says that there is no memory when printf() fails, and writes nothing");
   result = write_long_double(NULL);
-  failure_count += unit_test_report("st_ldtos()", result == ALLOCATOR_JOB_DONE, "it gives the next text when printf() writes again");
+  failure_count += unit_test_report("st_write_long_double()", result == ALLOCATOR_JOB_DONE, "it writes the next text when printf() writes again");
   return failure_count;
 }
 
@@ -327,8 +314,7 @@ int run_allocation_unit_tests(void) {
     {"st_copy_string()", copy_string, 1, "C", "0.5"},
     {"st_copy_characters()", copy_characters, 1, "C", "0.5"},
     {"st_copy_optional_string()", copy_optional_string, 1, "C", "0.5"},
-    {"st_itos()", write_int, 1, "C", "0.5"},
-    {"st_ldtos()", write_long_double, 1, "C", "0.5"},
+    {"st_write_long_double()", write_long_double, 0, "C", "0.5"},
     {"st_parse_double()", parse_double, 0, "C", "0.5"},
     {"st_parse_double() in Spanish", parse_double, 1, "es_ES.utf8", "0,5"},
     {"st_parse_long_double() in Spanish", parse_long_double, 1, "es_ES.utf8", "0,5"},

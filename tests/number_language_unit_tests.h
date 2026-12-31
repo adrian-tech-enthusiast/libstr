@@ -22,7 +22,7 @@
 #define NUMBER_LANGUAGE_UNIT_TESTS_H
 
 /**
- * Run the unit tests for st_write_double(), st_write_short_double(), st_ldtos(),
+ * Run the unit tests for st_write_double(), st_write_short_double(), st_write_long_double(),
  * st_buffer_append_double(), st_parse_double(), st_parse_long_double() and
  * st_reader_take_double() in several languages.
  *

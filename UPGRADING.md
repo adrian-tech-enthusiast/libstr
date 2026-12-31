@@ -15,10 +15,16 @@ places:
 |---|---|
 | `enum st_number_status`: `ST_NUMBER_READ`, `ST_NUMBER_WRONG`, `ST_NUMBER_TOO_LARGE`, `ST_NUMBER_NO_MEMORY` | `enum st_status`: `ST_OK`, `ST_WRONG_FORM`, `ST_TOO_LARGE`, `ST_NO_MEMORY`. `st_status_text()` has a sentence for each |
 | `st_find_text(text, texts, count)`, which gave the count for "none" | `st_has_text(text, texts, &place, count)`, which is true or false. The place can be `NULL` |
+| `text = st_itos(value)`, a block to free | `char text[ST_INT_TEXT_SIZE]` and `st_write_int(value, text)` |
+| `text = st_ldtos(value)`, a block to free | `char text[ST_LONG_DOUBLE_TEXT_SIZE]` and `st_write_long_double(value, text)`, which gives a status. The array has 4,949 bytes with the `long double` of an x86 processor |
+| `(void)st_write_double(value, text, sizeof(text))`, and `st_write_short_double()` | `st_write_double(value, text)`. The array has `ST_DOUBLE_TEXT_SIZE` bytes, always. It gives nothing, because it can't fail |
 | `st_hexadecimal_value(digit)`, -1 for no digit | `st_parse_hexadecimal_size(text, length, &value)`, for all digits of a number in one call |
 
 The compiler finds nothing here:
 
+- **An array for a number that is a plain `char *`,** such as a parameter, can be too small. Version 5
+  refused it. Now gcc and clang warn about an array that they see, and the program has to know the
+  rest.
 - **A `NULL` is `ST_BAD_ARGUMENT`.** Version 5 said `ST_NUMBER_WRONG`, as for a text that is no
   number.
 - **`ST_NO_MEMORY` and `ST_TOO_LARGE` have other numbers** than before. The names say what they said.

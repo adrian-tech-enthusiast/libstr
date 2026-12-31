@@ -193,9 +193,7 @@ int st_buffer_append_quoted(struct st_buffer *buffer, const char *text) {
 /** {@inheritdoc} */
 int st_buffer_append_double(struct st_buffer *buffer, double value) {
   char text[ST_DOUBLE_TEXT_SIZE];
-
-  // It refuses only a text that doesn't fit, and this size is enough for every double.
-  (void)st_write_double(value, text, sizeof(text));
+  st_write_double(value, text);
   return st_buffer_append(buffer, text);
 }
 
