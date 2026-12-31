@@ -23,7 +23,7 @@
  *   struct str_buffer *buffer = str_buffer_create(64);
  *   str_buffer_append(buffer, "The price is ");
  *   str_buffer_append_double(buffer, 12.5);
- *   char *text = str_buffer_finish(buffer);
+ *   char *text = str_buffer_finish(&buffer);
  *
  * Then text is NULL when anything went wrong, also when there was no memory for the buffer itself.
  */
@@ -99,17 +99,18 @@ void str_buffer_append_double(struct str_buffer *buffer, double value);
 size_t str_buffer_length(const struct str_buffer *buffer);
 
 /**
- * Finish a buffer: give its text, and free the buffer.
+ * Finish a buffer: give its text, free the buffer, and set the caller's pointer to NULL.
  *
- * @param struct str_buffer *buffer
- *   The buffer. Nobody may use it afterwards, also when the result is NULL.
+ * @param struct str_buffer **buffer
+ *   The address of the pointer to the buffer. The buffer is gone after the call, also when the
+ *   result is NULL.
  *
  * @return char*
  *   The text with a closing zero byte, which the caller frees with allocator_free(). It is an empty
- *   text when nothing was appended. NULL when a piece is missing, or the buffer is NULL. With zero
- *   bytes among the characters, ask str_buffer_length() before this call.
+ *   text when nothing was appended. NULL when a piece is missing, and for NULL or a pointer that is
+ *   NULL. With zero bytes among the characters, ask str_buffer_length() before this call.
  */
-char* str_buffer_finish(struct str_buffer *buffer);
+char* str_buffer_finish(struct str_buffer **buffer);
 
 /**
  * Free a buffer with its text, when nobody wants the text any more, and set the caller's pointer

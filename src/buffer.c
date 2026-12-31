@@ -168,12 +168,16 @@ void str_buffer_append_double(struct str_buffer *buffer, double value) {
   str_buffer_append(buffer, text);
 }
 
-/** {@inheritdoc} */
-char* str_buffer_finish(struct str_buffer *buffer) {
-  if (buffer == NULL) {
-    return NULL;
-  }
-
+/**
+ * Give the text of a buffer, and free the buffer.
+ *
+ * @param struct str_buffer *buffer
+ *   The buffer, which is there.
+ *
+ * @return char*
+ *   The text, which the caller frees. NULL when a piece is missing.
+ */
+static char* take_text(struct str_buffer *buffer) {
   // Without any piece, the block has no closing zero byte yet.
   str_buffer_append(buffer, "");
   char *text = buffer->text;
@@ -185,6 +189,16 @@ char* str_buffer_finish(struct str_buffer *buffer) {
   }
   allocator_free(buffer);
   return text;
+}
+
+/** {@inheritdoc} */
+char* str_buffer_finish(struct str_buffer **buffer) {
+  if (buffer == NULL || *buffer == NULL) {
+    return NULL;
+  }
+  struct str_buffer *finished = *buffer;
+  *buffer = NULL;
+  return take_text(finished);
 }
 
 /** {@inheritdoc} */

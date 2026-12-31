@@ -655,7 +655,7 @@ static int check_places(const char *language) {
 static int check_appended_double(const char *language) {
   struct str_buffer *buffer = str_buffer_create(0);
   str_buffer_append_double(buffer, -2.25);
-  char *text = str_buffer_finish(buffer);
+  char *text = str_buffer_finish(&buffer);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%s: str_buffer_append_double() writes a point", language);
   int failure_count = unit_test_text(name, text, "-2.25");

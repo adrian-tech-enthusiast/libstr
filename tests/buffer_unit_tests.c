@@ -142,7 +142,7 @@ struct expected_text {
  *   The number of failed checks.
  */
 static int check_finished_text(const char *name, struct str_buffer *buffer, const char *expected) {
-  char *text = str_buffer_finish(buffer);
+  char *text = str_buffer_finish(&buffer);
   int failure_count = unit_test_text(name, text, expected);
   allocator_free(text);
   return failure_count;
@@ -193,7 +193,7 @@ static int check_exact_room(void) {
   struct str_buffer *buffer = str_buffer_create(length);
   size_t earlier_count = allocator_counter_calls(counter);
   append_sentence(buffer);
-  char *text = str_buffer_finish(buffer);
+  char *text = str_buffer_finish(&buffer);
   size_t call_count = allocator_counter_calls(counter) - earlier_count;
   bool is_right = text != NULL && strcmp(text, SENTENCE) == 0;
   allocator_free(text);
@@ -249,6 +249,19 @@ static int check_empty_buffers(void) {
 
   // A second call finds that pointer, and frees nothing twice.
   str_buffer_destroy(&buffer);
+
+  // A finished buffer is gone too, and its pointer says so.
+  buffer = str_buffer_create(8);
+  append_sentence(buffer);
+  char *text = str_buffer_finish(&buffer);
+  failure_count += unit_test_report("str_buffer_finish()", buffer == NULL, "the pointer of the caller is NULL after its buffer was finished");
+  failure_count += unit_test_report("str_buffer_finish() and its text", text != NULL, "the text is there when the pointer is NULL");
+  allocator_free(text);
+
+  // Neither a second finish nor a destroy finds a buffer there.
+  const char *second_text = str_buffer_finish(&buffer);
+  failure_count += unit_test_report("a second str_buffer_finish()", second_text == NULL, "it gives no text, and frees nothing twice");
+  str_buffer_destroy(&buffer);
   return failure_count;
 }
 
@@ -263,8 +276,10 @@ static int check_missing_arguments(void) {
   str_buffer_destroy(NULL);
   struct str_buffer *no_buffer = NULL;
   str_buffer_destroy(&no_buffer);
+  const char *no_text = str_buffer_finish(NULL);
   append_sentence(NULL);
   int failure_count = check_finished_text("there is no text without a buffer", NULL, NULL);
+  failure_count += unit_test_report("str_buffer_finish() without the address of a pointer", no_text == NULL, "it gives no text");
 
   // The missing piece is the only one, the first one, the last one, and one in the middle.
   struct str_buffer *buffer = str_buffer_create(8);
@@ -302,7 +317,7 @@ static int check_characters(void) {
   str_buffer_append(buffer, "");
   str_buffer_append_characters(buffer, "\0e", 2);
   size_t length = str_buffer_length(buffer);
-  char *text = str_buffer_finish(buffer);
+  char *text = str_buffer_finish(&buffer);
   int failure_count = unit_test_report("str_buffer_length()", first_length == 0 && middle_length == 4 && length == 8, "it counts each character, also a zero byte, and none for a length of 0");
 
   // The closing zero byte is the ninth one of both.
@@ -447,7 +462,7 @@ static int check_growth(void) {
     str_buffer_append(buffer, "x");
   }
   size_t request_count = allocator_counter_calls(counter) - earlier_count;
-  char *text = str_buffer_finish(buffer);
+  char *text = str_buffer_finish(&buffer);
   size_t length = (text != NULL) ? strlen(text) : 0;
   allocator_free(text);
   char name[NAME_SIZE];
@@ -520,7 +535,7 @@ static bool is_random_text_right(struct prng *prng) {
     append_random_piece(prng, buffer, &expected);
   }
   size_t length = str_buffer_length(buffer);
-  char *text = str_buffer_finish(buffer);
+  char *text = str_buffer_finish(&buffer);
   bool is_right = text != NULL && length == expected.length && memcmp(text, expected.text, length + 1) == 0;
   allocator_free(text);
   return is_right;

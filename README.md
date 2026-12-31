@@ -122,7 +122,7 @@ int main(void) {
   // The first four characters of a longer text.
   str_buffer_append_characters(buffer, " EUR, and more", 4);
   size_t length = str_buffer_length(buffer);
-  char *text = str_buffer_finish(buffer);
+  char *text = str_buffer_finish(&buffer);
   if (text == NULL) {
     fprintf(stderr, "There is no memory for the text.\n");
     return EXIT_FAILURE;
@@ -341,7 +341,7 @@ that needs one subject can include that header alone.
 | `str_buffer_append()`, `str_buffer_append_double()` | add a text or a number to its end |
 | `str_buffer_append_characters()` | adds a number of characters, which can be any bytes, such as a piece of a file |
 | `str_buffer_length()` | tells how many characters the text has so far |
-| `str_buffer_finish()` | gives you the text, and frees the buffer |
+| `str_buffer_finish()` | gives you the text, frees the buffer, and sets the pointer to `NULL` |
 | `str_buffer_destroy()` | frees a buffer that nobody wants any more, with its text, and sets the pointer to `NULL` |
 
 ### Numbers
