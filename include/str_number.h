@@ -20,6 +20,9 @@
  * The decimal sign is a point, whatever language the program has set. Reading refuses everything
  * that isn't one number, and errno stays as it was.
  *
+ * The functions that write need an array of a fixed size, which has room for every number. gcc and
+ * clang warn about an array that is smaller, and about NULL. So they can't fail, and give nothing.
+ *
  * @see https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf
  *   The C11 standard in its last public draft, N1570, 2011.
  */
@@ -32,9 +35,13 @@
 #include "str_status_codes.h"
 
 /**
- * Room for the text of any double that st_write_double() or st_write_short_double()
- * writes: the sign, 17 digits, the point, an exponent such as e-308, and the closing
- * zero byte.
+ * Room for the text of any int: the sign, 10 digits and the closing zero byte.
+ */
+#define ST_INT_TEXT_SIZE 12
+
+/**
+ * Room for the text of any double that st_write_double() or st_write_short_double() writes: the
+ * sign, 17 digits, the point, an exponent such as e-308, and the closing zero byte.
  */
 #define ST_DOUBLE_TEXT_SIZE 25
 
@@ -43,61 +50,48 @@
  *
  * @param int value
  *   The number.
- *
- * @return char*
- *   The text, which the caller frees with allocator_free(). NULL when the memory is
- *   missing.
+ * @param char text_out[static ST_INT_TEXT_SIZE]
+ *   Receives the text with its closing zero byte. The compiler can't see how much room is behind
+ *   a plain char *.
  */
-char* st_itos(int value);
+void st_write_int(int value, char text_out[static ST_INT_TEXT_SIZE]);
 
 /**
  * Write a double as a text that gives the same double when it is read.
  *
  * The text has up to 17 significant digits, as many as any double needs to be read back
- * (DBL_DECIMAL_DIG in C11, section 5.2.4.2.2). Zeros at the end of the decimals are left
- * out, and an exponent stands there when the number needs one: "-0.10000000000000001",
- * "0.5" or "1e+22". The decimal sign is a point, whatever language the program has set.
- * st_parse_double() reads the text back bit for bit. Infinity and "not a number" become
- * "inf" and "nan", which st_parse_double() refuses. "nan" never has a sign.
+ * (DBL_DECIMAL_DIG in C11, section 5.2.4.2.2). Zeros at the end of the decimals are left out, and
+ * an exponent stands there when the number needs one: "-0.10000000000000001", "0.5" or "1e+22".
+ * st_parse_double() reads the text back bit for bit. Infinity and "not a number" become "inf" and
+ * "nan", which st_parse_double() refuses. "nan" never has a sign.
  *
  * @param double value
  *   The number.
- * @param char *text
- *   Receives the text with its closing zero byte, on success only.
- * @param size_t size
- *   The number of bytes at text. ST_DOUBLE_TEXT_SIZE is enough for every double.
- *
- * @return int
- *   0 on success. 1 when text is NULL, or size is too small.
+ * @param char text_out[static ST_DOUBLE_TEXT_SIZE]
+ *   Receives the text with its closing zero byte. The compiler can't see how much room is behind
+ *   a plain char *.
  */
-int st_write_double(double value, char *text, size_t size);
+void st_write_double(double value, char text_out[static ST_DOUBLE_TEXT_SIZE]);
 
 /**
- * Write a double short, for a person to read: "0.1", and not
- * "0.10000000000000001".
+ * Write a double short, for a person to read: "0.1", and not "0.10000000000000001".
  *
- * It takes the fewest digits with which printf() writes a text that gives the same
- * double when it is read. For a few powers of two, such as 2^-44, there is another
- * text that is one digit shorter.
+ * It takes the fewest digits with which printf() writes a text that gives the same double when it
+ * is read. For a few powers of two, such as 2^-44, there is another text that is one digit
+ * shorter.
  *
- * A whole number from -2^53 to 2^53 stands in full, such as "20000". Every other
- * number has 1 to 17 significant digits, and an exponent when it needs one, such as
- * "1e+22". In everything else it is like st_write_double(): the decimal sign is a
- * point in every language, st_parse_double() reads the text back bit for bit, and
- * infinity and "not a number" become "inf" and "nan", the second one always
- * without a sign.
+ * A whole number from -2^53 to 2^53 stands in full, such as "20000". Every other number has 1 to
+ * 17 significant digits, and an exponent when it needs one, such as "1e+22". In everything else it
+ * is like st_write_double(): st_parse_double() reads the text back bit for bit, and infinity and
+ * "not a number" become "inf" and "nan", the second one always without a sign.
  *
  * @param double value
  *   The number.
- * @param char *text
- *   Receives the text with its closing zero byte, on success only.
- * @param size_t size
- *   The number of bytes at text. ST_DOUBLE_TEXT_SIZE is enough for every double.
- *
- * @return int
- *   0 on success. 1 when text is NULL, or size is too small.
+ * @param char text_out[static ST_DOUBLE_TEXT_SIZE]
+ *   Receives the text with its closing zero byte. The compiler can't see how much room is behind
+ *   a plain char *.
  */
-int st_write_short_double(double value, char *text, size_t size);
+void st_write_short_double(double value, char text_out[static ST_DOUBLE_TEXT_SIZE]);
 
 /**
  * Read a decimal number from a whole text, or refuse the text.

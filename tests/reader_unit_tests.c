@@ -279,7 +279,7 @@ static enum st_status take_double(struct st_reader *reader, char *piece) {
 
   // After a refusal, the number must be the one that was there.
   if (status == ST_OK || number != UNTOUCHED) {
-    (void)st_write_short_double(number, piece, TEXT_SIZE);
+    st_write_short_double(number, piece);
   }
   return status;
 }

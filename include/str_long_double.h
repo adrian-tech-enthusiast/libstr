@@ -22,26 +22,34 @@
 #ifndef STR_LONG_DOUBLE_H
 #define STR_LONG_DOUBLE_H
 
+#include <float.h>
 #include "str_status_codes.h"
+
+/**
+ * Room for the text of any long double that st_write_long_double() writes: the sign, all digits of
+ * the largest one before the point, the point, 13 decimals and the closing zero byte.
+ */
+#define ST_LONG_DOUBLE_TEXT_SIZE (LDBL_MAX_10_EXP + 17)
 
 /**
  * Write a long double as a text for a person to read.
  *
- * It has 13 decimals, and no exponent. So a number loses its later digits, and a small
- * one becomes 0, with its sign: -1e-20 is "-0.0000000000000". For a text that a program
- * reads back, take st_write_double().
- *
- * The decimal sign is a point, whatever language the program has set. Infinity and
- * "not a number" become "inf" and "nan", the second one always without a sign.
+ * It has 13 decimals, and no exponent. So a number loses its later digits, and a small one becomes
+ * 0, with its sign: -1e-20 is "-0.0000000000000". For a text that a program reads back, take
+ * st_write_double(). Infinity and "not a number" become "inf" and "nan", the second one always
+ * without a sign.
  *
  * @param long double value
  *   The number.
+ * @param char text_out[ST_LONG_DOUBLE_TEXT_SIZE]
+ *   Receives the text with its closing zero byte, on success only. The compiler can't see how much
+ *   room is behind a plain char *.
  *
- * @return char*
- *   The text, which the caller frees with allocator_free(). NULL when the memory is
- *   missing.
+ * @return enum st_status
+ *   ST_OK. ST_BAD_ARGUMENT without a place. ST_NO_MEMORY when printf() has none: it needs some for
+ *   a number with very many digits.
  */
-char* st_ldtos(long double value);
+enum st_status st_write_long_double(long double value, char text_out[ST_LONG_DOUBLE_TEXT_SIZE]);
 
 /**
  * Read a decimal number from a whole text as a long double, or refuse the text. In everything but
