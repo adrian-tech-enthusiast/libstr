@@ -97,7 +97,7 @@ static enum allocator_job_result check_text(char *text, const char *expected) {
 }
 
 /**
- * Copy a string.
+ * Copy a text.
  *
  * @param void *context
  *   Not used.
@@ -105,9 +105,9 @@ static enum allocator_job_result check_text(char *text, const char *expected) {
  * @return enum allocator_job_result
  *   How the job ended.
  */
-static enum allocator_job_result copy_string(void *context) {
+static enum allocator_job_result copy_text(void *context) {
   (void)context;
-  char *copy = st_copy_string("copy me");
+  char *copy = st_copy_text("copy me");
   return check_text(copy, "copy me");
 }
 
@@ -127,7 +127,7 @@ static enum allocator_job_result copy_characters(void *context) {
 }
 
 /**
- * Copy a string that may be missing.
+ * Copy a text that may be missing.
  *
  * @param void *context
  *   Not used.
@@ -135,11 +135,11 @@ static enum allocator_job_result copy_characters(void *context) {
  * @return enum allocator_job_result
  *   How the job ended.
  */
-static enum allocator_job_result copy_optional_string(void *context) {
+static enum allocator_job_result copy_optional_text(void *context) {
   (void)context;
   char place = '#';
   char *copy = &place;
-  enum st_status status = st_copy_optional_string("copy me", &copy);
+  enum st_status status = st_copy_optional_text("copy me", &copy);
   if (status != ST_OK) {
     return (copy == NULL) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
   }
@@ -311,9 +311,9 @@ int run_allocation_unit_tests(void) {
   // The reader and the buffer have these tests in their own files. Only where the
   // decimal sign is no point, a number is copied before it is read.
   static const struct allocating_job jobs[] = {
-    {"st_copy_string()", copy_string, 1, "C", "0.5"},
+    {"st_copy_text()", copy_text, 1, "C", "0.5"},
     {"st_copy_characters()", copy_characters, 1, "C", "0.5"},
-    {"st_copy_optional_string()", copy_optional_string, 1, "C", "0.5"},
+    {"st_copy_optional_text()", copy_optional_text, 1, "C", "0.5"},
     {"st_write_long_double()", write_long_double, 0, "C", "0.5"},
     {"st_parse_double()", parse_double, 0, "C", "0.5"},
     {"st_parse_double() in Spanish", parse_double, 1, "es_ES.utf8", "0,5"},

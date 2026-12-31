@@ -22,7 +22,7 @@
 #define STRING_COPY_UNIT_TESTS_H
 
 /**
- * Check that st_copy_string(), st_copy_characters() and st_copy_optional_string() give a text
+ * Check that st_copy_text(), st_copy_characters() and st_copy_optional_text() give a text
  * of its own, what they refuse, and that st_free_texts() frees every text of an array.
  *
  * @return int

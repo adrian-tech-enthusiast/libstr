@@ -21,6 +21,10 @@ places:
 | `(void)st_buffer_append(buffer, text)`, and `st_buffer_append_double()` | the same without `(void)`: they give nothing. The end tells whether all is there |
 | `st_buffer_take_text(buffer)` and then `st_buffer_destroy(buffer)` | `st_buffer_finish(buffer)`, which does both. For a second text, make a second buffer |
 | `st_buffer_append_quoted(buffer, text)` | gone: it left a quote inside the text as it was. Append the quotes yourself, or take libjson for JSON |
+| `st_copy_string()`, `st_copy_optional_string()` | `st_copy_text()`, `st_copy_optional_text()` |
+| `st_copy_start(text, SIZE_MAX, copy, size)` | `st_copy_text_into(text, copy, size)`, with one size |
+| `st_copy_start(text, length, copy, size)` | `st_copy_characters_into(text, length, copy, size)` |
+| `is_cut = st_copy_start(...)` | ask before the call: `strlen(text) >= size`. Both new functions give nothing |
 | `st_hexadecimal_value(digit)`, -1 for no digit | `st_parse_hexadecimal_size(text, length, &value)`, for all digits of a number in one call |
 
 The compiler finds nothing here:
@@ -33,7 +37,7 @@ The compiler finds nothing here:
 - **`ST_NO_MEMORY` and `ST_TOO_LARGE` have other numbers** than before. The names say what they said.
 - **A yes or no is a `bool`.** `st_is_empty()` and the other questions gave 1 or 0. Compile the
   program again: one that was compiled with the old header reads the answer wrongly.
-- **`st_reader_start()`, `st_reader_take_text()` and `st_copy_optional_string()` give a status.** 0 is
+- **`st_reader_start()`, `st_reader_take_text()` and `st_copy_optional_text()` give a status.** 0 is
   still the good answer, and has the name `ST_OK`.
 
 ## From version 4 to version 5

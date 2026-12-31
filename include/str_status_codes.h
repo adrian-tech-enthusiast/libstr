@@ -17,7 +17,7 @@
  * @file str_status_codes.h
  * @brief Everything that a call of this library can answer, and a sentence for each answer.
  *
- * A function that gives a text isn't among them, such as st_copy_string(): it gives NULL when it
+ * A function that gives a text isn't among them, such as st_copy_text(): it gives NULL when it
  * can't.
  */
 
