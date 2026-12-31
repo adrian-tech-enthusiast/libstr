@@ -234,27 +234,30 @@ size_t st_text_start(const char *text, size_t most_bytes) {
 }
 
 /** {@inheritdoc} */
-int st_copy_start(const char *text, size_t length, char *copy, size_t size) {
-  if (copy == NULL || size == 0) {
-    return 1;
+void st_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size) {
+  if (copy_out == NULL || size == 0) {
+    return;
   }
   if (text == NULL) {
-    copy[0] = '\0';
-    return 1;
+    copy_out[0] = '\0';
+    return;
   }
 
   // A text with as many bytes as the array has no room for its closing zero byte.
   size_t most_bytes = num_smaller_size(length, size);
   size_t copied_length = find_length(text, most_bytes);
-  bool is_cut = (copied_length == size);
-  if (is_cut) {
+  if (copied_length == size) {
     copied_length = st_text_start(text, size - 1);
   }
 
   // The text can stand in the array itself.
-  memmove(copy, text, copied_length);
-  copy[copied_length] = '\0';
-  return is_cut;
+  memmove(copy_out, text, copied_length);
+  copy_out[copied_length] = '\0';
+}
+
+/** {@inheritdoc} */
+void st_copy_text_into(const char *text, char *copy_out, size_t size) {
+  st_copy_characters_into(text, SIZE_MAX, copy_out, size);
 }
 
 /** {@inheritdoc} */

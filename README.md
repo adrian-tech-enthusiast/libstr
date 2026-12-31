@@ -31,9 +31,9 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   `st_text_start()` give the end or the start of a long text without cutting one, and
   `st_control_length()` finds a control character before it reaches a terminal.
   `st_parse_hexadecimal_size()` reads the digits of an escape such as `\u00e9`.
-- **Cutting:** `st_copy_start()` copies as much of a text as fits into an array of yours, and
+- **Cutting:** `st_copy_text_into()` copies as much of a text as fits into an array of yours, and
   `st_end_cut_text()` repairs a text that `snprintf()` has cut in the middle of a character. Both
-  say whether something is missing, and leave a text that fits as it is, also when it isn't UTF-8.
+  leave a text that fits as it is, also when it isn't UTF-8.
 - **Questions:** `st_is_empty()`, `st_is_same_text()` and `st_has_text()` compare, and
   `st_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
   text that may be missing needs no question of its own before. `st_count_edits()` helps to find the
@@ -190,7 +190,7 @@ nothing stands behind the last comma. With `"3.5,-20,1e999,8"`, it prints
 `NULL`. So only the last answer has to be looked at:
 
 ```c
-#include <stdint.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <strutils.h>
@@ -214,8 +214,9 @@ static void read_argument(const char *argument) {
 
   // The array has room for 20 bytes of an argument of any length.
   char start[21];
-  int missing = st_copy_start(argument, SIZE_MAX, start, sizeof(start));
-  printf("Not known: %s%s\n", start, (missing != 0) ? "..." : "");
+  bool is_cut = (strlen(argument) >= sizeof(start));
+  st_copy_text_into(argument, start, sizeof(start));
+  printf("Not known: %s%s\n", start, is_cut ? "..." : "");
 }
 
 int main(void) {
@@ -381,9 +382,9 @@ that needs one subject can include that header alone.
 
 | Function | What it does |
 |---|---|
-| `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
-| `st_copy_optional_string()` | copies a text that may be missing, and tells no text from no memory |
-| `st_copy_start()` | copies as much of a text as fits into an array, without cutting a character |
+| `st_copy_text()`, `st_copy_characters()` | copy a whole text, or its first characters, to new memory |
+| `st_copy_optional_text()` | copies a text that may be missing, and tells no text from no memory |
+| `st_copy_text_into()`, `st_copy_characters_into()` | copy as much of a text, or of its first characters, as fits into an array, without cutting a character |
 | `st_free_texts()` | frees the texts of an array, and the array itself |
 
 ### Questions
@@ -437,7 +438,7 @@ Each file of `src/` is one part. The parts call each other only through the func
 
 | File | Header | What it does |
 |---|---|---|
-| `string_copy.c` | `str_copy.h` | copies a text, or its first characters, to a new block, and frees an array of texts. `st_copy_start()`, which copies into an array, is in `character.c`, because it cuts between two characters |
+| `string_copy.c` | `str_copy.h` | copies a text, or its first characters, to a new block, and frees an array of texts. `st_copy_text_into()`, which copies into an array, is in `character.c`, because it cuts between two characters |
 | `number_read.c` | `str_number.h`, `str_long_double.h` | reads a number from a text |
 | `number_write.c` | `str_number.h`, `str_long_double.h` | writes a number as a text, with all digits or with as few as it needs |
 | `reader.c` | `str_reader.h` | takes a text apart: what comes next, a word, the part between two marks, a number |
