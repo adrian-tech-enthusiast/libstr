@@ -29,7 +29,7 @@
 #include <allocator_counter.h>
 #include <prng.h>
 #include <test.h>
-#include "../include/strutils.h"
+#include "../include/str_buffer.h"
 #include "buffer_unit_tests.h"
 
 /**

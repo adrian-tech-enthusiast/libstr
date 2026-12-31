@@ -29,6 +29,7 @@
 #include <allocator.h>
 #include <prng.h>
 #include <test.h>
+#include "../include/str_long_double.h"
 #include "../include/strutils.h"
 #include "number_language_unit_tests.h"
 

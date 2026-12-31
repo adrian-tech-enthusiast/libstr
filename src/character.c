@@ -28,7 +28,9 @@
 #include <stdint.h>
 #include <string.h>
 #include <num.h>
-#include "../include/strutils.h"
+#include "../include/str_character.h"
+#include "../include/str_copy.h"
+#include "../include/str_question.h"
 
 /**
  * The characters from which UTF-8 needs two bytes, three and four: the first

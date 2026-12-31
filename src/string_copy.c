@@ -21,7 +21,8 @@
 
 #include <string.h>
 #include <allocator.h>
-#include "../include/strutils.h"
+#include "../include/str_copy.h"
+#include "../include/str_status_codes.h"
 
 /** {@inheritdoc} */
 char* st_copy_string(const char *string) {

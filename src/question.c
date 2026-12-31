@@ -23,7 +23,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
-#include "../include/strutils.h"
+#include "../include/str_question.h"
 
 /** {@inheritdoc} */
 bool st_is_empty(const char *text) {

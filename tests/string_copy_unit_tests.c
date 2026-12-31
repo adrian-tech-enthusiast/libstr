@@ -26,7 +26,8 @@
 #include <allocator.h>
 #include <allocator_counter.h>
 #include <test.h>
-#include "../include/strutils.h"
+#include "../include/str_copy.h"
+#include "../include/str_status_codes.h"
 #include "string_copy_unit_tests.h"
 
 /**

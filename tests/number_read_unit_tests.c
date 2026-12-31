@@ -30,7 +30,9 @@
 #include <allocator_counter.h>
 #include <prng.h>
 #include <test.h>
-#include "../include/strutils.h"
+#include "../include/str_long_double.h"
+#include "../include/str_number.h"
+#include "../include/str_status_codes.h"
 #include "number_read_unit_tests.h"
 
 /**
