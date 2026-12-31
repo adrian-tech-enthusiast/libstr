@@ -112,11 +112,13 @@ size_t st_buffer_length(const struct st_buffer *buffer);
 char* st_buffer_finish(struct st_buffer *buffer);
 
 /**
- * Free a buffer with its text, when nobody wants the text any more.
+ * Free a buffer with its text, when nobody wants the text any more, and set the caller's pointer
+ * to NULL.
  *
- * @param struct st_buffer *buffer
- *   The buffer; nothing happens when it is NULL.
+ * @param struct st_buffer **buffer
+ *   The address of the pointer to the buffer. NULL is allowed, and so is a pointer that is NULL:
+ *   nothing happens then.
  */
-void st_buffer_destroy(struct st_buffer *buffer);
+void st_buffer_destroy(struct st_buffer **buffer);
 
 #endif // STR_BUFFER_H

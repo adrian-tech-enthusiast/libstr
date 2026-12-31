@@ -244,7 +244,11 @@ static int check_empty_buffers(void) {
   // A buffer can be freed with its text in it. The counter would see a lost block.
   buffer = st_buffer_create(8);
   append_sentence(buffer);
-  st_buffer_destroy(buffer);
+  st_buffer_destroy(&buffer);
+  failure_count += unit_test_report("st_buffer_destroy()", buffer == NULL, "the pointer of the caller is NULL after its buffer was freed");
+
+  // A second call finds that pointer, and frees nothing twice.
+  st_buffer_destroy(&buffer);
   return failure_count;
 }
 
@@ -257,6 +261,8 @@ static int check_empty_buffers(void) {
 static int check_missing_arguments(void) {
   // It may not crash.
   st_buffer_destroy(NULL);
+  struct st_buffer *no_buffer = NULL;
+  st_buffer_destroy(&no_buffer);
   append_sentence(NULL);
   int failure_count = check_finished_text("there is no text without a buffer", NULL, NULL);
 
@@ -377,7 +383,7 @@ static int check_largest_capacities(void) {
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     struct st_buffer *buffer = st_buffer_create(cases[i].capacity);
     failure_count += unit_test_report("st_buffer_create()", buffer == NULL, cases[i].name);
-    st_buffer_destroy(buffer);
+    st_buffer_destroy(&buffer);
   }
   return failure_count;
 }
@@ -418,7 +424,7 @@ static int check_failed_requests(void) {
   size_t earlier_count = allocator_counter_calls(counter);
   struct st_buffer *buffer = st_buffer_create(0);
   append_sentence(buffer);
-  st_buffer_destroy(buffer);
+  st_buffer_destroy(&buffer);
   size_t request_count = allocator_counter_calls(counter) - earlier_count;
   int failure_count = unit_test_report("st_buffer_append()", request_count > 3, "a sentence needs more than one larger room");
   for (size_t i = 1; i <= request_count; i++) {

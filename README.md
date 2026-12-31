@@ -338,7 +338,7 @@ that needs one subject can include that header alone.
 | `st_buffer_append_characters()` | adds a number of characters, which can be any bytes, such as a piece of a file |
 | `st_buffer_length()` | tells how many characters the text has so far |
 | `st_buffer_finish()` | gives you the text, and frees the buffer |
-| `st_buffer_destroy()` | frees a buffer that nobody wants any more, with its text |
+| `st_buffer_destroy()` | frees a buffer that nobody wants any more, with its text, and sets the pointer to `NULL` |
 
 ### Numbers
 

@@ -20,6 +20,7 @@ places:
 | `(void)st_write_double(value, text, sizeof(text))`, and `st_write_short_double()` | `st_write_double(value, text)`. The array has `ST_DOUBLE_TEXT_SIZE` bytes, always. It gives nothing, because it can't fail |
 | `(void)st_buffer_append(buffer, text)`, and `st_buffer_append_double()` | the same without `(void)`: they give nothing. The end tells whether all is there |
 | `st_buffer_take_text(buffer)` and then `st_buffer_destroy(buffer)` | `st_buffer_finish(buffer)`, which does both. For a second text, make a second buffer |
+| `st_buffer_destroy(buffer)` | `st_buffer_destroy(&buffer)`, which sets your pointer to `NULL` |
 | `st_buffer_append_quoted(buffer, text)` | gone: it left a quote inside the text as it was. Append the quotes yourself, or take libjson for JSON |
 | `st_copy_string()`, `st_copy_optional_string()` | `st_copy_text()`, `st_copy_optional_text()` |
 | `st_copy_start(text, SIZE_MAX, copy, size)` | `st_copy_text_into(text, copy, size)`, with one size |

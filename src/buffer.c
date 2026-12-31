@@ -125,7 +125,7 @@ struct st_buffer* st_buffer_create(size_t capacity) {
     return NULL;
   }
   if (make_room(buffer, capacity) != ST_OK) {
-    st_buffer_destroy(buffer);
+    st_buffer_destroy(&buffer);
     return NULL;
   }
   return buffer;
@@ -188,10 +188,11 @@ char* st_buffer_finish(struct st_buffer *buffer) {
 }
 
 /** {@inheritdoc} */
-void st_buffer_destroy(struct st_buffer *buffer) {
-  if (buffer == NULL) {
+void st_buffer_destroy(struct st_buffer **buffer) {
+  if (buffer == NULL || *buffer == NULL) {
     return;
   }
-  allocator_free(buffer->text);
-  allocator_free(buffer);
+  allocator_free((*buffer)->text);
+  allocator_free(*buffer);
+  *buffer = NULL;
 }
