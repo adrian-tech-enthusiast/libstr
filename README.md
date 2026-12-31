@@ -16,14 +16,14 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   remembers a piece that it couldn't take, so you append as often as you like, and look once:
   `str_buffer_finish()` gives the text and frees the buffer. `str_buffer_append_characters()` takes
   any bytes with their length, also zero bytes.
-- **Numbers:** `str_write_double()` writes a number that `str_parse_double()` reads back bit for bit,
-  and `str_write_short_double()` does it with as few digits as `printf()` needs for that. They write
-  into an array of yours whose size is a name, so they need no memory and can't fail.
-  `str_parse_size()`, `str_parse_double()` and `str_parse_long_double()` read a number, or say why not:
-  the text isn't one, it is too large for its type, or there is no memory. `str_status_text()` has a
-  sentence for each answer. The decimal sign is always a point, also in a program that is set to a
-  language with a comma. `str_parse_double_characters()` reads a number from the middle of a text:
-  it takes the count of its characters, and needs no closing zero byte behind them.
+- **Numbers:** `str_write_double()` writes a number that `str_parse_double()` reads back bit for
+  bit, and `str_write_short_double()` does it with as few digits as `printf()` needs for that. They
+  write into an array of yours whose size is a name, so they need no memory and can't fail.
+  `str_parse_size()`, `str_parse_double()` and `str_parse_long_double()` read a number, or say why
+  not: the text isn't one, it is too large for its type, or there is no memory. `str_status_text()`
+  has a sentence for each answer. The decimal sign is always a point, also in a program that is set
+  to a language with a comma. `str_parse_double_characters()` reads a number from the middle of a
+  text: it takes the count of its characters, and needs no closing zero byte behind them.
 - **Characters:** `str_write_utf8()` writes any character of Unicode as UTF-8. `str_text_end()` and
   `str_text_start()` give the end or the start of a long text without cutting one, and
   `str_control_length()` finds a control character before it reaches a terminal.
@@ -33,8 +33,8 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   leave a text that fits as it is, also when it isn't UTF-8.
 - **Questions:** `str_is_empty()`, `str_is_same_text()` and `str_has_text()` compare, and
   `str_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
-  text that may be missing needs no question of its own before. `str_count_edits()` helps to find the
-  word that a user probably meant.
+  text that may be missing needs no question of its own before. `str_count_edits()` helps to find
+  the word that a user probably meant.
 - **Lines:** `str_take_line()` takes the next line from a text, and tells the end of the text from a
   last line that was cut off.
 - **Clear ownership:** a text that a function reads is yours, and nothing changes it. A function
@@ -315,6 +315,10 @@ gcc -o my_program my_program.c libstr.a liballocator.a
 ```
 
 ## API
+
+Each name begins with `str_` or `STR_`. C keeps the names for itself that begin with `str` and a
+lowercase letter, such as `strlen()`; these have an underscore there, so none of them is one of
+those.
 
 `str.h` includes a header for each subject, and each function is described there. A program
 that needs one subject can include that header alone.

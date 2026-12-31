@@ -108,8 +108,8 @@ void str_write_short_double(double value, char text_out[static STR_DOUBLE_TEXT_S
  *   Receives the number, on success only.
  *
  * @return enum str_status
- *   STR_OK, STR_WRONG_FORM or STR_TOO_LARGE. STR_BAD_ARGUMENT for a NULL. STR_NO_MEMORY can only come
- *   for a number with more characters than any program writes, because a shorter one needs no
+ *   STR_OK, STR_WRONG_FORM or STR_TOO_LARGE. STR_BAD_ARGUMENT for a NULL. STR_NO_MEMORY can only
+ *   come for a number with more characters than any program writes, because a shorter one needs no
  *   memory.
  */
 enum str_status str_parse_double(const char *text, double *value_out);

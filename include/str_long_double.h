@@ -46,8 +46,8 @@
  *   room is behind a plain char *.
  *
  * @return enum str_status
- *   STR_OK. STR_BAD_ARGUMENT without a place. STR_NO_MEMORY when printf() has none: it needs some for
- *   a number with very many digits.
+ *   STR_OK. STR_BAD_ARGUMENT without a place. STR_NO_MEMORY when printf() has none: it needs some
+ *   for a number with very many digits.
  */
 enum str_status str_write_long_double(long double value, char text_out[STR_LONG_DOUBLE_TEXT_SIZE]);
 

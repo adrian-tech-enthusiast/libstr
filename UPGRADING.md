@@ -4,6 +4,18 @@ What a program has to change for each new major version of libstr, with the newe
 
 ## From version 5 to version 6
 
+The header and the names have the library's name now: `strutils.h` is `str.h`, and what began with
+`st_` or `ST_` begins with `str_` or `STR_`. This line changes the sources of a program. It leaves a
+name alone that stands behind a point or an arrow, because the fields of `struct stat` begin with
+`st_` too:
+
+```sh
+sed -i -E 's/(^|[^.>[:alnum:]_])st_/\1str_/g; s/\bST_/STR_/g; s/\bstrutils\.h/str.h/g' src/*.c src/*.h
+```
+
+Run it first, and then go through the tables below: their left column has the names of version 5,
+so that you find what you wrote.
+
 `str.h` includes a header for each subject now, so most programs change nothing there. Only the
 two functions for `long double` need `#include <str_long_double.h>`. The header files are nine, and
 `str.h` doesn't compile without the others beside it.
@@ -30,12 +42,13 @@ places:
 
 The compiler finds nothing here:
 
-- **An array for a number that is a plain `char *`,** such as a parameter, can be too small. Version 5
-  refused it. Now gcc and clang warn about an array that they see, and the program has to know the
+- **An array for a number that is a plain `char *`,** such as a parameter, can be too small. Version
+  5 refused it. Now gcc and clang warn about an array that they see, and the program has to know the
   rest.
 - **A `NULL` is `STR_BAD_ARGUMENT`.** Version 5 said `ST_NUMBER_WRONG`, as for a text that is no
   number.
-- **`STR_NO_MEMORY` and `STR_TOO_LARGE` have other numbers** than before. The names say what they said.
+- **`STR_NO_MEMORY` and `STR_TOO_LARGE` have other numbers** than before. The names say what they
+  said.
 - **A yes or no is a `bool`.** `str_is_empty()` and the other questions gave 1 or 0. Compile the
   program again: one that was compiled with the old header reads the answer wrongly.
 - **`str_copy_optional_text()` gives a status.** 0 is still the good answer, and has the name
