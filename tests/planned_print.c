@@ -67,7 +67,8 @@ static int refuse_number(FILE *stream, const struct printf_info *info, const voi
 static int name_value(const struct printf_info *info, size_t count, int *types, int *sizes) {
   (void)sizes;
   if (count > 0) {
-    types[0] = (info->is_long_double != 0) ? PA_DOUBLE | PA_FLAG_LONG_DOUBLE : PA_DOUBLE;
+    unsigned int long_mark = info->is_long_double;
+    types[0] = (long_mark != 0) ? PA_DOUBLE | PA_FLAG_LONG_DOUBLE : PA_DOUBLE;
   }
   return 1;
 }

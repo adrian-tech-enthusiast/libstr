@@ -31,8 +31,10 @@
 #ifndef STRUTILS_H
 #define STRUTILS_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "str_status_codes.h"
 
 /**
  * Room for the text of any double that st_write_double() or st_write_short_double()
@@ -40,33 +42,6 @@
  * zero byte.
  */
 #define ST_DOUBLE_TEXT_SIZE 25
-
-/**
- * What came of reading a number. Only a number that was read is 0.
- */
-enum st_number_status {
-
-  /**
-   * The number was read.
-   */
-  ST_NUMBER_READ = 0,
-
-  /**
-   * The text isn't one number, such as "", "1e" and "5em", or a pointer is NULL.
-   */
-  ST_NUMBER_WRONG = 1,
-
-  /**
-   * The text is a number, but its type can't hold one this large, such as "1e999" for a
-   * double.
-   */
-  ST_NUMBER_TOO_LARGE = 2,
-
-  /**
-   * There is no memory. The text can be a number that is read well the next time.
-   */
-  ST_NUMBER_NO_MEMORY = 3,
-};
 
 /**
  * A text that is read piece by piece, from its start to its end.
@@ -117,11 +92,10 @@ struct st_buffer;
  * @param const char *text
  *   The text. It can be empty: the reader is at its end then.
  *
- * @return int
- *   0 on success. 1 when a pointer is NULL. Without a text, the reader has an empty
- *   one.
+ * @return enum st_status
+ *   ST_OK, or ST_BAD_ARGUMENT for a NULL. Without a text, the reader has an empty one.
  */
-int st_reader_start(struct st_reader *reader, const char *text);
+enum st_status st_reader_start(struct st_reader *reader, const char *text);
 
 /**
  * Give the next character, without taking it.
@@ -167,19 +141,19 @@ void st_reader_skip_blanks(struct st_reader *reader);
 /**
  * Take a text when it comes next.
  *
- * It compares characters, and knows nothing about words: "true" is taken from
- * "trueish" too, and "ish" is left. Look at st_reader_character() when something must
- * follow, or must not.
+ * It compares characters, and knows nothing about words: "true" is taken from "trueish" too, and
+ * "ish" is left. Look at st_reader_character() when something must follow, or must not.
  *
  * @param struct st_reader *reader
  *   The reader.
  * @param const char *text
  *   The text. An empty one is always there.
  *
- * @return int
- *   0 when the text was taken. 1 when another one comes, or a pointer is NULL.
+ * @return enum st_status
+ *   ST_OK when the text was taken, ST_WRONG_FORM when another one comes, and ST_BAD_ARGUMENT for a
+ *   NULL.
  */
-int st_reader_take_text(struct st_reader *reader, const char *text);
+enum st_status st_reader_take_text(struct st_reader *reader, const char *text);
 
 /**
  * Take a number of characters.
@@ -216,24 +190,23 @@ char* st_reader_take_between(struct st_reader *reader, char first_mark, char las
 /**
  * Take a number, in the form that st_parse_double() reads.
  *
- * It ends before the first character that no number has, so before everything but
- * digits, "+", "-", ".", "e" and "E". All of it must be one number: "10-20" and "5em"
- * are refused.
+ * It ends before the first character that no number has, so before everything but digits, "+", "-",
+ * ".", "e" and "E". All of it must be one number: "10-20" and "5em" are refused.
  *
- * When no number comes next, it is ST_NUMBER_WRONG, also at the end of the text. To tell
- * the end of a list from a mistake, look at st_reader_character(): it is '\0' only there.
+ * When no number comes next, it is ST_WRONG_FORM, also at the end of the text. To tell the end of a
+ * list from a mistake, look at st_reader_character(): it is '\0' only there.
  *
  * @param struct st_reader *reader
  *   The reader.
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
- *   ST_NUMBER_READ, which is 0, when the number was taken. Otherwise the reason why not,
- *   and nothing is taken. In every language, the characters that a number can have are
- *   copied, which needs memory. When none of them comes next, nothing is copied.
+ * @return enum st_status
+ *   ST_OK when the number was taken. Otherwise the reason why not, as for st_parse_double(), and
+ *   nothing is taken. In every language, the characters that a number can have are copied, which
+ *   needs memory. When none of them comes next, nothing is copied.
  */
-enum st_number_status st_reader_take_double(struct st_reader *reader, double *value_out);
+enum st_status st_reader_take_double(struct st_reader *reader, double *value_out);
 
 /**
  * Take the next line from a text, without a copy: the text is cut at the line's end.
@@ -414,56 +387,56 @@ int st_write_double(double value, char *text, size_t size);
 int st_write_short_double(double value, char *text, size_t size);
 
 /**
- * Read a whole number from the first characters of a text, or refuse it.
+ * Read a whole number from the first characters of a text, or refuse them.
  *
- * All of these characters must be digits. Leading zeros are accepted. A space, a
- * sign and any other character are refused.
+ * All of these characters must be digits. Leading zeros are accepted. A space, a sign and any other
+ * character are refused, and nothing behind the first of them is read.
  *
  * @param const char *text
- *   The text. It doesn't need a closing zero byte.
+ *   The text. It needs no closing zero byte.
  * @param size_t length
  *   The number of characters to read.
  * @param size_t *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
- *   ST_NUMBER_READ, which is 0, on success; otherwise the reason why not. With a length of
- *   0, it is ST_NUMBER_WRONG. It needs no memory, so it never gives ST_NUMBER_NO_MEMORY.
+ * @return enum st_status
+ *   ST_OK, ST_WRONG_FORM or ST_TOO_LARGE. ST_BAD_ARGUMENT for a NULL. With a length of 0, it is
+ *   ST_WRONG_FORM. It needs no memory.
  */
-enum st_number_status st_parse_size(const char *text, size_t length, size_t *value_out);
+enum st_status st_parse_size(const char *text, size_t length, size_t *value_out);
 
 /**
- * Read a whole number in the one form that a program writes: like st_parse_size(), but a zero
- * may only stand alone. So two different texts are never the same number, such as the names
- * "part-7" and "part-07".
+ * Read a whole number in the one form that a program writes: like st_parse_size(), but a zero may
+ * only stand alone. So two different texts are never the same number, such as the names "part-7"
+ * and "part-07".
  *
  * @param const char *text
- *   The text. It doesn't need a closing zero byte.
+ *   The text. It needs no closing zero byte.
  * @param size_t length
  *   The number of characters to read.
  * @param size_t *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
- *   What st_parse_size() gives; ST_NUMBER_WRONG for a zero in front of another digit.
+ * @return enum st_status
+ *   What st_parse_size() gives; ST_WRONG_FORM for a zero in front of another digit.
  */
-enum st_number_status st_parse_plain_size(const char *text, size_t length, size_t *value_out);
+enum st_status st_parse_plain_size(const char *text, size_t length, size_t *value_out);
 
 /**
- * Read a whole number above 0 in the one form that a program writes: like
- * st_parse_plain_size(), but 0 is refused too. An id that counts from 1 is such a number.
+ * Read a whole number above 0 in the one form that a program writes: like st_parse_plain_size(),
+ * but 0 is refused too. An id that counts from 1 is such a number.
  *
  * @param const char *text
- *   The text. It doesn't need a closing zero byte.
+ *   The text. It needs no closing zero byte.
  * @param size_t length
  *   The number of characters to read.
  * @param size_t *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
- *   What st_parse_plain_size() gives; ST_NUMBER_WRONG for 0.
+ * @return enum st_status
+ *   What st_parse_plain_size() gives; ST_WRONG_FORM for 0.
  */
-enum st_number_status st_parse_positive_size(const char *text, size_t length, size_t *value_out);
+enum st_status st_parse_positive_size(const char *text, size_t length, size_t *value_out);
 
 /**
  * Read a decimal number from a whole text, or refuse the text.
@@ -483,44 +456,40 @@ enum st_number_status st_parse_positive_size(const char *text, size_t length, si
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
- *   ST_NUMBER_READ, which is 0, on success; otherwise the reason why not. Memory is only
- *   needed for a text with a point, in a language with another decimal sign.
+ * @return enum st_status
+ *   ST_OK on success; otherwise the reason why not. Memory is only needed for a text with a point,
+ *   in a language with another decimal sign.
  */
-enum st_number_status st_parse_double(const char *text, double *value_out);
+enum st_status st_parse_double(const char *text, double *value_out);
 
 /**
- * Read a decimal number from a whole text as a long double, or refuse the text.
- *
- * In everything but the type it is like st_parse_double(): the same texts are
- * numbers, a number that is too small gives the nearest long double, and errno stays
- * as it was.
+ * Read a decimal number from a whole text as a long double, or refuse the text. In everything but
+ * the type it is like st_parse_double().
  *
  * @param const char *text
  *   The text, with its closing zero byte.
  * @param long double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
- *   ST_NUMBER_READ, which is 0, on success; otherwise the reason why not, as
- *   st_parse_double() gives it.
+ * @return enum st_status
+ *   As for st_parse_double().
  */
-enum st_number_status st_parse_long_double(const char *text, long double *value_out);
+enum st_status st_parse_long_double(const char *text, long double *value_out);
 
 /**
  * Tell whether a character is one of the digits 0 to 9.
  *
- * isdigit() of the C library gives the same answer, but it takes an unsigned char: a letter
- * with an accent can be a wrong argument for it. This one is static inline because a program
- * that reads numbers asks it for every character.
+ * isdigit() of the C library gives the same answer, but it takes an unsigned char: a letter with an
+ * accent can be a wrong argument for it. This one is static inline because a program that reads
+ * numbers asks it for every character.
  *
  * @param char character
  *   The character.
  *
- * @return int
- *   1 when it is; otherwise 0, also for the closing zero byte.
+ * @return bool
+ *   True when it is; false also for the closing zero byte.
  */
-static inline int st_is_digit(char character) {
+static inline bool st_is_digit(char character) {
   return character >= '0' && character <= '9';
 }
 
@@ -548,15 +517,20 @@ static inline size_t st_digits_length(const char *text) {
 }
 
 /**
- * Read the value of a hexadecimal digit.
+ * Read a whole number in hexadecimal digits, in capitals or not: 17 for "0011", as in "\u0011".
+ * Nothing behind the first character that is no digit is read.
  *
- * @param char digit
- *   The digit, in capitals or not.
+ * @param const char *text
+ *   The text. It needs no closing zero byte. A "0x" in front is refused.
+ * @param size_t length
+ *   The number of characters to read.
+ * @param size_t *value_out
+ *   Receives the number, on success only.
  *
- * @return int
- *   The value from 0 to 15, or -1 when the character is no such digit.
+ * @return enum st_status
+ *   What st_parse_size() gives.
  */
-int st_hexadecimal_value(char digit);
+enum st_status st_parse_hexadecimal_size(const char *text, size_t length, size_t *value_out);
 
 /**
  * Tell whether there is nothing to read: no text at all, or an empty one.
@@ -564,10 +538,10 @@ int st_hexadecimal_value(char digit);
  * @param const char *text
  *   The text, or NULL.
  *
- * @return int
- *   1 for NULL and for ""; otherwise 0. A blank is something to read.
+ * @return bool
+ *   True for NULL and for "". A blank is something to read.
  */
-int st_is_empty(const char *text);
+bool st_is_empty(const char *text);
 
 /**
  * Tell whether an array has a text at each of its places. An empty text is one.
@@ -577,15 +551,15 @@ int st_is_empty(const char *text);
  * @param size_t count
  *   How many places it has.
  *
- * @return int
- *   1 when none of them is NULL, also when it has no places; otherwise 0, also when texts is
- *   NULL and should have some.
+ * @return bool
+ *   True when none of them is NULL, also when it has no places. False also when the array is NULL
+ *   and should have some.
  */
-int st_are_given(const char *const *texts, size_t count);
+bool st_are_given(const char *const *texts, size_t count);
 
 /**
- * Tell whether some characters are the same as a whole other text: the name in
- * "--name=value", for example, or a cell of a line.
+ * Tell whether some characters are the same as a whole other text: the name in "--name=value", for
+ * example, or a cell of a line.
  *
  * @param const char *text
  *   The characters. They need no closing zero byte, and more may follow.
@@ -594,11 +568,10 @@ int st_are_given(const char *const *texts, size_t count);
  * @param const char *expected
  *   The other text, with its closing zero byte.
  *
- * @return int
- *   1 when both have the same bytes and the same length; otherwise 0, also when one of them
- *   is NULL.
+ * @return bool
+ *   True when both have the same bytes and the same length; false also when one of them is NULL.
  */
-int st_is_same_text(const char *text, size_t length, const char *expected);
+bool st_is_same_text(const char *text, size_t length, const char *expected);
 
 /**
  * Tell what follows the beginning of a text: "12" for "after-12" and "after-".
@@ -609,34 +582,35 @@ int st_is_same_text(const char *text, size_t length, const char *expected);
  *   What it should begin with. Every text begins with the empty one.
  *
  * @return const char*
- *   The place in the text right behind the beginning, which is the closing zero byte when
- *   nothing follows. NULL when the text begins with something else, or one of the two is
- *   NULL. So the result can be the text of the next call, and only the last one has to be
- *   looked at.
+ *   The place in the text right behind the beginning, which is the closing zero byte when nothing
+ *   follows. NULL when the text begins with something else, or one of the two is NULL. So the
+ *   result can be the text of the next call, and only the last one has to be looked at.
  */
 const char* st_text_after(const char *text, const char *beginning);
 
 /**
- * Find a text in an array of texts.
+ * Tell whether a text is in an array of texts, and where.
  *
  * @param const char *text
  *   The text to look for.
  * @param const char *const *texts
  *   The array. A place may be NULL: no text is found there.
+ * @param size_t *place_out
+ *   Receives the first place that has the same text, counted from 0. It stays as it is when there
+ *   is none. NULL when only the answer counts.
  * @param size_t count
- *   How many places it has.
+ *   How many places the array has.
  *
- * @return size_t
- *   The first place that has the same text, counted from 0. count when there is none, and
- *   when text or texts is NULL.
+ * @return bool
+ *   True when it is there; false also when the text or the array is NULL.
  */
-size_t st_find_text(const char *text, const char *const *texts, size_t count);
+bool st_has_text(const char *text, const char *const *texts, size_t *place_out, size_t count);
 
 /**
  * Count the different texts of an array: 2 for "red", "blue" and "red".
  *
- * Each text is compared with the ones before it, up to the first that is the same. So a long
- * array of texts that are all different takes a while.
+ * Each text is compared with the ones before it, up to the first that is the same. So a long array
+ * of texts that are all different takes a while.
  *
  * @param const char *const *texts
  *   The array. A place may be NULL: it has no text, and isn't counted.
@@ -644,21 +618,20 @@ size_t st_find_text(const char *text, const char *const *texts, size_t count);
  *   How many places it has.
  *
  * @return size_t
- *   How many different texts there are; 0 when texts is NULL.
+ *   How many different texts there are; 0 when the array is NULL.
  */
 size_t st_count_different_texts(const char *const *texts, size_t count);
 
 /**
- * Count the edits that turn one text into another. Each edit adds, drops or changes one
- * character. So a program can find the word that a user probably meant: the one with the
- * fewest edits.
+ * Count the edits that turn one text into another. Each edit adds, drops or changes one character.
+ * So a program can find the word that a user probably meant: the one with the fewest edits.
  *
- * It is the distance of Levenshtein, 1966, by the method of Wagner and Fischer. A character is
- * a byte here, so a letter with an accent counts as the two that it has in UTF-8.
+ * It is the distance of Levenshtein, 1966, by the method of Wagner and Fischer. A character is a
+ * byte here, so a letter with an accent counts as the two that it has in UTF-8.
  *
  * @see https://doi.org/10.1145/321796.321811
- *   Wagner, R. A. and Fischer, M. J. (1974). The String-to-String Correction Problem.
- *   Journal of the ACM, 21(1), 168-173.
+ *   Wagner, R. A. and Fischer, M. J. (1974). The String-to-String Correction Problem. Journal of
+ *   the ACM, 21(1), 168-173.
  *
  * @param const char *text
  *   The characters of the first text. They need no closing zero byte, and more may follow.
@@ -666,16 +639,16 @@ size_t st_count_different_texts(const char *const *texts, size_t count);
  *   How many there are.
  * @param const char *expected
  *   The other text, with its closing zero byte.
- * @param size_t *counts
+ * @param size_t *workspace
  *   Room for the numbers in between. What stands there afterwards means nothing.
- * @param size_t count_room
+ * @param size_t room
  *   How many numbers fit. It takes one more than the other text has characters.
  *
  * @return size_t
- *   The smallest number of edits, which is 0 for the same text. SIZE_MAX when there is too
- *   little room, or a pointer is NULL.
+ *   The smallest number of edits, which is 0 for the same text. SIZE_MAX when there is too little
+ *   room, or a pointer is NULL: no text is further away.
  */
-size_t st_count_edits(const char *text, size_t length, const char *expected, size_t *counts, size_t count_room);
+size_t st_count_edits(const char *text, size_t length, const char *expected, size_t *workspace, size_t room);
 
 /**
  * Copy a text to a new block.
@@ -699,13 +672,13 @@ char* st_copy_string(const char *string);
  * @param const char *text
  *   The text, or NULL.
  * @param char **copy_out
- *   Receives the copy, which the caller frees with allocator_free(). It receives NULL when
- *   there is no text, and when the memory is missing.
+ *   Receives the copy, which the caller frees with allocator_free(). It receives NULL when there is
+ *   no text, and when the memory is missing.
  *
- * @return int
- *   0 on success, also without a text. 1 when the memory is missing, or copy_out is NULL.
+ * @return enum st_status
+ *   ST_OK, also without a text; ST_NO_MEMORY; ST_BAD_ARGUMENT when copy_out is NULL.
  */
-int st_copy_optional_string(const char *text, char **copy_out);
+enum st_status st_copy_optional_string(const char *text, char **copy_out);
 
 /**
  * Free the texts of an array, and the array itself.

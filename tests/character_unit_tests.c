@@ -19,6 +19,7 @@
  *   between two of them, control characters, and the byte-order mark.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -345,8 +346,8 @@ static size_t find_control_length(uint32_t character) {
   if (character >= 0x80 && character <= 0x9F) {
     return 2;
   }
-  int is_short_control = (character >= 0x01 && character <= 0x1F) || character == 0x7F;
-  return (is_short_control != 0) ? 1 : 0;
+  bool is_short_control = (character >= 0x01 && character <= 0x1F) || character == 0x7F;
+  return (is_short_control) ? 1 : 0;
 }
 
 /**
@@ -405,10 +406,10 @@ static int check_missing_controls(void) {
  * @param size_t size
  *   The size of the copy, at least 1.
  *
- * @return int
- *   1 when the copy and the result are right; otherwise 0.
+ * @return bool
+ *   True when the copy and the result are right.
  */
-static int is_start_copied(const struct cut_case *expected, size_t length, size_t size) {
+static bool is_start_copied(const struct cut_case *expected, size_t length, size_t size) {
   size_t whole_length = strlen(expected->text);
   size_t text_length = num_smaller_size(length, whole_length);
 
@@ -417,7 +418,7 @@ static int is_start_copied(const struct cut_case *expected, size_t length, size_
   size_t start_length = (expected_status == 0) ? text_length : expected->places[size - 1];
   char *text = allocator_allocate(length + 1, sizeof(char));
   char *copy = allocator_allocate(size, sizeof(char));
-  int is_right = 0;
+  bool is_right = false;
   if (text != NULL && copy != NULL) {
     memcpy(&text[1], expected->text, length);
     memset(copy, UNTOUCHED_BYTE, size);
@@ -505,24 +506,24 @@ static int check_special_starts(void) {
  * @param size_t size
  *   The size, at least 2: gcc refuses a print that has room for the zero byte only.
  *
- * @return int
- *   1 when the text and the result are right; otherwise 0.
+ * @return bool
+ *   True when the text and the result are right.
  */
-static int is_cut_ended(const struct cut_case *expected, size_t size) {
+static bool is_cut_ended(const struct cut_case *expected, size_t size) {
   char *text = allocator_allocate(size, sizeof(char));
   if (text == NULL) {
-    return 0;
+    return false;
   }
   int length = snprintf(text, size, "%s", expected->text);
   int status = st_end_cut_text(text, size, length);
   size_t text_length = strlen(expected->text);
 
   // A whole text stays as it is, also when it ends in the middle of a character.
-  int is_whole = (text_length < size);
-  size_t right_length = (is_whole != 0) ? text_length : expected->places[size - 1];
-  int has_bytes = memcmp(text, expected->text, right_length) == 0 && text[right_length] == '\0';
+  bool is_whole = (text_length < size);
+  size_t right_length = (is_whole) ? text_length : expected->places[size - 1];
+  bool has_bytes = memcmp(text, expected->text, right_length) == 0 && text[right_length] == '\0';
   allocator_free(text);
-  return has_bytes != 0 && status == 1 - is_whole;
+  return has_bytes && status == 1 - is_whole;
 }
 
 /**

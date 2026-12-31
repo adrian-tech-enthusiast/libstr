@@ -23,6 +23,7 @@
  * something.
  */
 
+#include <stdbool.h>
 #include <string.h>
 #include <allocator.h>
 #include "../include/strutils.h"
@@ -44,10 +45,10 @@
  * @param char character
  *   The character.
  *
- * @return int
- *   1 for a space or a control character. 0 for any other one, and for the zero byte.
+ * @return bool
+ *   True for a space or a control character; false for any other one, and for the zero byte.
  */
-static int is_blank(char character) {
+static bool is_blank(char character) {
   // A character above 127 is negative in a signed char.
   return character != '\0' && (unsigned char)character <= LAST_BLANK;
 }
@@ -83,34 +84,30 @@ static const char* find_last_mark(const char *text, char first_mark, char last_m
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
+ * @return enum st_status
  *   What came of it.
  */
-static enum st_number_status read_first_characters(const char *text, size_t length, double *value_out) {
+static enum st_status read_first_characters(const char *text, size_t length, double *value_out) {
   // Before the copy: without memory, a text without a number would look like one to try again.
   if (length == 0) {
-    return ST_NUMBER_WRONG;
+    return ST_WRONG_FORM;
   }
   char *number = st_copy_characters(text, length);
   if (number == NULL) {
-    return ST_NUMBER_NO_MEMORY;
+    return ST_NO_MEMORY;
   }
-  enum st_number_status status = st_parse_double(number, value_out);
+  enum st_status status = st_parse_double(number, value_out);
   allocator_free(number);
   return status;
 }
 
 /** {@inheritdoc} */
-int st_reader_start(struct st_reader *reader, const char *text) {
+enum st_status st_reader_start(struct st_reader *reader, const char *text) {
   if (reader == NULL) {
-    return 1;
+    return ST_BAD_ARGUMENT;
   }
-  if (text == NULL) {
-    reader->rest = "";
-    return 1;
-  }
-  reader->rest = text;
-  return 0;
+  reader->rest = (text == NULL) ? "" : text;
+  return (text == NULL) ? ST_BAD_ARGUMENT : ST_OK;
 }
 
 /** {@inheritdoc} */
@@ -148,17 +145,17 @@ void st_reader_skip_blanks(struct st_reader *reader) {
 }
 
 /** {@inheritdoc} */
-int st_reader_take_text(struct st_reader *reader, const char *text) {
+enum st_status st_reader_take_text(struct st_reader *reader, const char *text) {
   if (reader == NULL || text == NULL) {
-    return 1;
+    return ST_BAD_ARGUMENT;
   }
   const char *rest = st_reader_rest(reader);
   size_t length = strlen(text);
   if (strncmp(rest, text, length) != 0) {
-    return 1;
+    return ST_WRONG_FORM;
   }
   reader->rest = &rest[length];
-  return 0;
+  return ST_OK;
 }
 
 /** {@inheritdoc} */
@@ -200,14 +197,14 @@ char* st_reader_take_between(struct st_reader *reader, char first_mark, char las
 }
 
 /** {@inheritdoc} */
-enum st_number_status st_reader_take_double(struct st_reader *reader, double *value_out) {
+enum st_status st_reader_take_double(struct st_reader *reader, double *value_out) {
   if (reader == NULL || value_out == NULL) {
-    return ST_NUMBER_WRONG;
+    return ST_BAD_ARGUMENT;
   }
   const char *rest = st_reader_rest(reader);
   size_t length = strspn(rest, NUMBER_CHARACTERS);
-  enum st_number_status status = read_first_characters(rest, length, value_out);
-  if (status == ST_NUMBER_READ) {
+  enum st_status status = read_first_characters(rest, length, value_out);
+  if (status == ST_OK) {
     reader->rest = &rest[length];
   }
   return status;

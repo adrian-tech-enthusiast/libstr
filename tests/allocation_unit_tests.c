@@ -19,6 +19,7 @@
  *   after it.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -136,8 +137,8 @@ static enum allocator_job_result copy_optional_string(void *context) {
   (void)context;
   char place = '#';
   char *copy = &place;
-  int status = st_copy_optional_string("copy me", &copy);
-  if (status != 0) {
+  enum st_status status = st_copy_optional_string("copy me", &copy);
+  if (status != ST_OK) {
     return (copy == NULL) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
   }
 
@@ -187,11 +188,11 @@ static enum allocator_job_result write_long_double(void *context) {
 static enum allocator_job_result parse_double(void *context) {
   (void)context;
   double value = -1.0;
-  enum st_number_status status = st_parse_double("1.5", &value);
-  if (status == ST_NUMBER_READ) {
+  enum st_status status = st_parse_double("1.5", &value);
+  if (status == ST_OK) {
     return (value == 1.5) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (status == ST_NUMBER_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == ST_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -208,13 +209,13 @@ static enum allocator_job_result take_double(void *context) {
   struct st_reader reader;
   (void)st_reader_start(&reader, "1.5,");
   double value = -1.0;
-  enum st_number_status status = st_reader_take_double(&reader, &value);
+  enum st_status status = st_reader_take_double(&reader, &value);
   char next = st_reader_character(&reader);
-  if (status == ST_NUMBER_READ) {
+  if (status == ST_OK) {
     return (value == 1.5 && next == ',') ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  int is_untouched = value == -1.0 && next == '1';
-  return (status == ST_NUMBER_NO_MEMORY && is_untouched != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  bool is_untouched = value == -1.0 && next == '1';
+  return (status == ST_NO_MEMORY && is_untouched) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -229,11 +230,11 @@ static enum allocator_job_result take_double(void *context) {
 static enum allocator_job_result parse_long_double(void *context) {
   (void)context;
   long double value = -1.0L;
-  enum st_number_status status = st_parse_long_double("1.5", &value);
-  if (status == ST_NUMBER_READ) {
+  enum st_status status = st_parse_long_double("1.5", &value);
+  if (status == ST_OK) {
     return (value == 1.5L) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (status == ST_NUMBER_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == ST_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -290,8 +291,8 @@ static int check_job(const struct allocating_job *job) {
     struct allocator_counter *counter = allocator_counter_of_program();
     const struct allocator_counter_job counted_job = {.run = job->run, .request_count = job->call_count};
     char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-    int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
-    failure_count += unit_test_report(job->name, is_right, text);
+    int answer = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
+    failure_count += unit_test_report(job->name, answer == 1, text);
   }
   unit_test_leave_language();
   return failure_count;

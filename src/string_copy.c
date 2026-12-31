@@ -33,12 +33,12 @@ char* st_copy_string(const char *string) {
 }
 
 /** {@inheritdoc} */
-int st_copy_optional_string(const char *text, char **copy_out) {
+enum st_status st_copy_optional_string(const char *text, char **copy_out) {
   if (copy_out == NULL) {
-    return 1;
+    return ST_BAD_ARGUMENT;
   }
   *copy_out = st_copy_string(text);
-  return (text != NULL && *copy_out == NULL) ? 1 : 0;
+  return (text != NULL && *copy_out == NULL) ? ST_NO_MEMORY : ST_OK;
 }
 
 /** {@inheritdoc} */

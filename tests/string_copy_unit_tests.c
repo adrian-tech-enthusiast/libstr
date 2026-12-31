@@ -18,6 +18,7 @@
  * @brief The tests of the copies of a text, and of the function that frees an array of them.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -125,7 +126,7 @@ static int check_first_characters(const char *characters, size_t size, size_t le
 
   // The copy must stay whole when the characters are gone.
   allocator_free(block);
-  int is_right = copy != NULL && memcmp(copy, characters, length) == 0 && copy[length] == '\0';
+  bool is_right = copy != NULL && memcmp(copy, characters, length) == 0 && copy[length] == '\0';
   allocator_free(copy);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "it copies %zu of %zu characters, and closes them with a zero byte", length, size);
@@ -179,20 +180,20 @@ static int check_refused_copies(void) {
 static int check_optional_copies(void) {
   const char text[] = "copy me";
   char *copy = NULL;
-  int status = st_copy_optional_string(text, &copy);
+  enum st_status status = st_copy_optional_string(text, &copy);
   int failure_count = unit_test_text("st_copy_optional_string(): the copy of a text", copy, "copy me");
-  failure_count += unit_test_report("st_copy_optional_string()", status == 0 && copy != text, "the copy has a block of its own");
+  failure_count += unit_test_report("st_copy_optional_string()", status == ST_OK && copy != text, "the copy has a block of its own");
   allocator_free(copy);
   copy = NULL;
   status = st_copy_optional_string("", &copy);
-  failure_count += unit_test_report("st_copy_optional_string()", status == 0 && copy != NULL, "an empty text is one");
+  failure_count += unit_test_report("st_copy_optional_string()", status == ST_OK && copy != NULL, "an empty text is one");
   allocator_free(copy);
   char place = '#';
   copy = &place;
   status = st_copy_optional_string(NULL, &copy);
-  failure_count += unit_test_report("st_copy_optional_string()", status == 0 && copy == NULL, "no text is no failure, and gives NULL");
+  failure_count += unit_test_report("st_copy_optional_string()", status == ST_OK && copy == NULL, "no text is no failure, and gives NULL");
   status = st_copy_optional_string(text, NULL);
-  return failure_count + unit_test_report("st_copy_optional_string()", status == 1, "no place for the copy");
+  return failure_count + unit_test_report("st_copy_optional_string()", status == ST_BAD_ARGUMENT, "no place for the copy");
 }
 
 /**

@@ -21,6 +21,7 @@
  * one is refused too, so the caller can append many pieces and look once.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include <allocator.h>
@@ -54,11 +55,11 @@ struct st_buffer {
   size_t size;
 
   /**
-   * 1 when a piece was refused, and the text has a hole. Otherwise 0.
+   * True when a piece was refused, and the text has a hole.
    *
-   * @var int is_refused.
+   * @var bool is_refused.
    */
-  int is_refused;
+  bool is_refused;
 };
 
 /**
@@ -106,14 +107,15 @@ static int grow(struct st_buffer *buffer, size_t added_length) {
  *   0 when there is room for it and for the closing zero byte, otherwise 1.
  */
 static int make_room(struct st_buffer *buffer, size_t length) {
-  if (buffer->is_refused != 0) {
+  if (buffer->is_refused) {
     return 1;
   }
   if (length < buffer->size - buffer->length) {
     return 0;
   }
-  buffer->is_refused = grow(buffer, length);
-  return buffer->is_refused;
+  int status = grow(buffer, length);
+  buffer->is_refused = (status != 0);
+  return status;
 }
 
 /**
@@ -150,7 +152,7 @@ static int append_between(struct st_buffer *buffer, const char *text, const char
     return 1;
   }
   if (text == NULL) {
-    buffer->is_refused = 1;
+    buffer->is_refused = true;
     return 1;
   }
   size_t mark_length = strlen(mark);
