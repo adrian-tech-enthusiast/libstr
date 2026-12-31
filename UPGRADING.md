@@ -18,6 +18,9 @@ places:
 | `text = st_itos(value)`, a block to free | `char text[ST_INT_TEXT_SIZE]` and `st_write_int(value, text)` |
 | `text = st_ldtos(value)`, a block to free | `char text[ST_LONG_DOUBLE_TEXT_SIZE]` and `st_write_long_double(value, text)`, which gives a status. The array has 4,949 bytes with the `long double` of an x86 processor |
 | `(void)st_write_double(value, text, sizeof(text))`, and `st_write_short_double()` | `st_write_double(value, text)`. The array has `ST_DOUBLE_TEXT_SIZE` bytes, always. It gives nothing, because it can't fail |
+| `(void)st_buffer_append(buffer, text)`, and `st_buffer_append_double()` | the same without `(void)`: they give nothing. The end tells whether all is there |
+| `st_buffer_take_text(buffer)` and then `st_buffer_destroy(buffer)` | `st_buffer_finish(buffer)`, which does both. For a second text, make a second buffer |
+| `st_buffer_append_quoted(buffer, text)` | gone: it left a quote inside the text as it was. Append the quotes yourself, or take libjson for JSON |
 | `st_hexadecimal_value(digit)`, -1 for no digit | `st_parse_hexadecimal_size(text, length, &value)`, for all digits of a number in one call |
 
 The compiler finds nothing here:
