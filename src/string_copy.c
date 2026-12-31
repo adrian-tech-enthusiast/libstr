@@ -25,25 +25,25 @@
 #include "../include/str_status_codes.h"
 
 /** {@inheritdoc} */
-char* st_copy_text(const char *text) {
+char* str_copy_text(const char *text) {
   if (text == NULL) {
     return NULL;
   }
   size_t length = strlen(text);
-  return st_copy_characters(text, length);
+  return str_copy_characters(text, length);
 }
 
 /** {@inheritdoc} */
-enum st_status st_copy_optional_text(const char *text, char **copy_out) {
+enum str_status str_copy_optional_text(const char *text, char **copy_out) {
   if (copy_out == NULL) {
-    return ST_BAD_ARGUMENT;
+    return STR_BAD_ARGUMENT;
   }
-  *copy_out = st_copy_text(text);
-  return (text != NULL && *copy_out == NULL) ? ST_NO_MEMORY : ST_OK;
+  *copy_out = str_copy_text(text);
+  return (text != NULL && *copy_out == NULL) ? STR_NO_MEMORY : STR_OK;
 }
 
 /** {@inheritdoc} */
-void st_free_texts(char **texts, size_t count) {
+void str_free_texts(char **texts, size_t count) {
   if (texts == NULL) {
     return;
   }
@@ -54,7 +54,7 @@ void st_free_texts(char **texts, size_t count) {
 }
 
 /** {@inheritdoc} */
-char* st_copy_characters(const char *text, size_t length) {
+char* str_copy_characters(const char *text, size_t length) {
   if (text == NULL) {
     return NULL;
   }

@@ -22,7 +22,7 @@
 #define BUFFER_UNIT_TESTS_H
 
 /**
- * Run the tests of all st_buffer_...() functions.
+ * Run the tests of all str_buffer_...() functions.
  *
  * @return int
  *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.

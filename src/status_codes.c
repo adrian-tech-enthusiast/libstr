@@ -21,17 +21,17 @@
 #include "../include/str_status_codes.h"
 
 /** {@inheritdoc} */
-const char* st_status_text(enum st_status status) {
+const char* str_status_text(enum str_status status) {
   switch (status) {
-    case ST_OK:
+    case STR_OK:
       return "It worked.";
-    case ST_BAD_ARGUMENT:
+    case STR_BAD_ARGUMENT:
       return "The call is wrong: a pointer is NULL.";
-    case ST_NO_MEMORY:
+    case STR_NO_MEMORY:
       return "There is not enough memory.";
-    case ST_TOO_LARGE:
+    case STR_TOO_LARGE:
       return "The number is too large for its type.";
-    case ST_WRONG_FORM:
+    case STR_WRONG_FORM:
       return "The text doesn't have the right form.";
     default:
       return "This number is no status of libstr.";

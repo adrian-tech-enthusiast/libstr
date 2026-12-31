@@ -22,8 +22,8 @@
 #define STRING_COPY_UNIT_TESTS_H
 
 /**
- * Check that st_copy_text(), st_copy_characters() and st_copy_optional_text() give a text
- * of its own, what they refuse, and that st_free_texts() frees every text of an array.
+ * Check that str_copy_text(), str_copy_characters() and str_copy_optional_text() give a text
+ * of its own, what they refuse, and that str_free_texts() frees every text of an array.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.

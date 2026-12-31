@@ -92,7 +92,7 @@ static bool is_same_in_blocks(const struct same_case *line) {
   if (text != NULL && expected != NULL) {
     memcpy(&text[1], line->text, line->length);
     memcpy(expected, line->expected, expected_size);
-    bool is_same = st_is_same_text(&text[1], line->length, expected);
+    bool is_same = str_is_same_text(&text[1], line->length, expected);
     is_right = (is_same == line->is_same);
   }
   allocator_free(text);
@@ -124,12 +124,12 @@ static int check_same_texts(void) {
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     bool is_right = is_same_in_blocks(&cases[i]);
-    failure_count += unit_test_report("st_is_same_text()", is_right, cases[i].name);
+    failure_count += unit_test_report("str_is_same_text()", is_right, cases[i].name);
   }
-  bool is_same = st_is_same_text(NULL, 0, "");
-  failure_count += unit_test_report("st_is_same_text()", !is_same, "no characters at all are not an empty text");
-  is_same = st_is_same_text("", 0, NULL);
-  return failure_count + unit_test_report("st_is_same_text()", !is_same, "nothing to compare with");
+  bool is_same = str_is_same_text(NULL, 0, "");
+  failure_count += unit_test_report("str_is_same_text()", !is_same, "no characters at all are not an empty text");
+  is_same = str_is_same_text("", 0, NULL);
+  return failure_count + unit_test_report("str_is_same_text()", !is_same, "nothing to compare with");
 }
 
 /**
@@ -139,14 +139,14 @@ static int check_same_texts(void) {
  *   The number of failed checks.
  */
 static int check_empty_texts(void) {
-  bool is_empty = st_is_empty(NULL);
-  int failure_count = unit_test_report("st_is_empty()", is_empty, "no text");
-  is_empty = st_is_empty("");
-  failure_count += unit_test_report("st_is_empty()", is_empty, "an empty text");
-  is_empty = st_is_empty(" ");
-  failure_count += unit_test_report("st_is_empty()", !is_empty, "a blank is something to read");
-  is_empty = st_is_empty("a");
-  return failure_count + unit_test_report("st_is_empty()", !is_empty, "a letter");
+  bool is_empty = str_is_empty(NULL);
+  int failure_count = unit_test_report("str_is_empty()", is_empty, "no text");
+  is_empty = str_is_empty("");
+  failure_count += unit_test_report("str_is_empty()", is_empty, "an empty text");
+  is_empty = str_is_empty(" ");
+  failure_count += unit_test_report("str_is_empty()", !is_empty, "a blank is something to read");
+  is_empty = str_is_empty("a");
+  return failure_count + unit_test_report("str_is_empty()", !is_empty, "a letter");
 }
 
 /**
@@ -157,18 +157,18 @@ static int check_empty_texts(void) {
  */
 static int check_given_texts(void) {
   const char *const texts[] = {"a", "", "c", NULL};
-  bool are_given = st_are_given(texts, 3);
-  int failure_count = unit_test_report("st_are_given()", are_given, "three texts, one of them empty");
-  are_given = st_are_given(texts, 4);
-  failure_count += unit_test_report("st_are_given()", !are_given, "the last place has none");
-  are_given = st_are_given(&texts[3], 1);
-  failure_count += unit_test_report("st_are_given()", !are_given, "the only place has none");
-  are_given = st_are_given(&texts[3], 0);
-  failure_count += unit_test_report("st_are_given()", are_given, "an array without places");
-  are_given = st_are_given(NULL, 0);
-  failure_count += unit_test_report("st_are_given()", are_given, "no array, and no places");
-  are_given = st_are_given(NULL, 1);
-  return failure_count + unit_test_report("st_are_given()", !are_given, "no array, which should have a place");
+  bool are_given = str_are_given(texts, 3);
+  int failure_count = unit_test_report("str_are_given()", are_given, "three texts, one of them empty");
+  are_given = str_are_given(texts, 4);
+  failure_count += unit_test_report("str_are_given()", !are_given, "the last place has none");
+  are_given = str_are_given(&texts[3], 1);
+  failure_count += unit_test_report("str_are_given()", !are_given, "the only place has none");
+  are_given = str_are_given(&texts[3], 0);
+  failure_count += unit_test_report("str_are_given()", are_given, "an array without places");
+  are_given = str_are_given(NULL, 0);
+  failure_count += unit_test_report("str_are_given()", are_given, "no array, and no places");
+  are_given = str_are_given(NULL, 1);
+  return failure_count + unit_test_report("str_are_given()", !are_given, "no array, which should have a place");
 }
 
 /**
@@ -179,28 +179,28 @@ static int check_given_texts(void) {
  */
 static int check_text_after(void) {
   static const char text[] = "after-12";
-  const char *rest = st_text_after(text, "after-");
-  int failure_count = unit_test_report("st_text_after()", rest == &text[6], "the place behind the beginning");
-  rest = st_text_after(text, text);
-  failure_count += unit_test_report("st_text_after()", rest == &text[8], "nothing follows: the closing zero byte");
-  rest = st_text_after(text, "");
-  failure_count += unit_test_report("st_text_after()", rest == text, "every text begins with the empty one");
-  rest = st_text_after(text, "before-");
-  failure_count += unit_test_report("st_text_after()", rest == NULL, "another beginning");
-  rest = st_text_after("aft", "after-");
-  failure_count += unit_test_report("st_text_after()", rest == NULL, "the text ends too early");
-  rest = st_text_after(NULL, "after-");
-  failure_count += unit_test_report("st_text_after()", rest == NULL, "no text");
-  rest = st_text_after(text, NULL);
-  failure_count += unit_test_report("st_text_after()", rest == NULL, "no beginning");
+  const char *rest = str_text_after(text, "after-");
+  int failure_count = unit_test_report("str_text_after()", rest == &text[6], "the place behind the beginning");
+  rest = str_text_after(text, text);
+  failure_count += unit_test_report("str_text_after()", rest == &text[8], "nothing follows: the closing zero byte");
+  rest = str_text_after(text, "");
+  failure_count += unit_test_report("str_text_after()", rest == text, "every text begins with the empty one");
+  rest = str_text_after(text, "before-");
+  failure_count += unit_test_report("str_text_after()", rest == NULL, "another beginning");
+  rest = str_text_after("aft", "after-");
+  failure_count += unit_test_report("str_text_after()", rest == NULL, "the text ends too early");
+  rest = str_text_after(NULL, "after-");
+  failure_count += unit_test_report("str_text_after()", rest == NULL, "no text");
+  rest = str_text_after(text, NULL);
+  failure_count += unit_test_report("str_text_after()", rest == NULL, "no beginning");
 
   // The result of one call is the text of the next one, also when it is NULL.
-  const char *middle = st_text_after(text, "after");
-  rest = st_text_after(middle, "-");
-  failure_count += unit_test_text("st_text_after(): two calls in a row", rest, "12");
-  middle = st_text_after(text, "before");
-  rest = st_text_after(middle, "-");
-  return failure_count + unit_test_report("st_text_after()", rest == NULL, "the first of two calls finds nothing");
+  const char *middle = str_text_after(text, "after");
+  rest = str_text_after(middle, "-");
+  failure_count += unit_test_text("str_text_after(): two calls in a row", rest, "12");
+  middle = str_text_after(text, "before");
+  rest = str_text_after(middle, "-");
+  return failure_count + unit_test_report("str_text_after()", rest == NULL, "the first of two calls finds nothing");
 }
 
 /**
@@ -222,10 +222,10 @@ static int check_text_after(void) {
  */
 static int check_place(const char *text, const char *const *texts, size_t count, size_t expected, const char *name) {
   size_t place = UNTOUCHED_PLACE;
-  bool is_there = st_has_text(text, texts, &place, count);
-  bool is_there_without_place = st_has_text(text, texts, NULL, count);
+  bool is_there = str_has_text(text, texts, &place, count);
+  bool is_there_without_place = str_has_text(text, texts, NULL, count);
   bool is_expected = (expected != UNTOUCHED_PLACE);
-  return unit_test_report("st_has_text()", place == expected && is_there == is_expected && is_there_without_place == is_expected, name);
+  return unit_test_report("str_has_text()", place == expected && is_there == is_expected && is_there_without_place == is_expected, name);
 }
 
 /**
@@ -258,18 +258,18 @@ static int check_different_texts(void) {
   // The second "red" is another copy, so that no address can answer the question.
   const char copy[] = "red";
   const char *const texts[] = {"red", "blue", copy, NULL, "", "blue", "re", NULL, ""};
-  size_t count = st_count_different_texts(texts, 9);
-  int failure_count = unit_test_report("st_count_different_texts()", count == 4, "each text counts once, and a place without one doesn't");
-  count = st_count_different_texts(texts, 3);
-  failure_count += unit_test_report("st_count_different_texts()", count == 2, "a place behind the count isn't looked at");
-  count = st_count_different_texts(&texts[2], 1);
-  failure_count += unit_test_report("st_count_different_texts()", count == 1, "one text");
-  count = st_count_different_texts(&texts[3], 1);
-  failure_count += unit_test_report("st_count_different_texts()", count == 0, "one place without a text");
-  count = st_count_different_texts(texts, 0);
-  failure_count += unit_test_report("st_count_different_texts()", count == 0, "an array without places");
-  count = st_count_different_texts(NULL, 9);
-  return failure_count + unit_test_report("st_count_different_texts()", count == 0, "no array");
+  size_t count = str_count_different_texts(texts, 9);
+  int failure_count = unit_test_report("str_count_different_texts()", count == 4, "each text counts once, and a place without one doesn't");
+  count = str_count_different_texts(texts, 3);
+  failure_count += unit_test_report("str_count_different_texts()", count == 2, "a place behind the count isn't looked at");
+  count = str_count_different_texts(&texts[2], 1);
+  failure_count += unit_test_report("str_count_different_texts()", count == 1, "one text");
+  count = str_count_different_texts(&texts[3], 1);
+  failure_count += unit_test_report("str_count_different_texts()", count == 0, "one place without a text");
+  count = str_count_different_texts(texts, 0);
+  failure_count += unit_test_report("str_count_different_texts()", count == 0, "an array without places");
+  count = str_count_different_texts(NULL, 9);
+  return failure_count + unit_test_report("str_count_different_texts()", count == 0, "no array");
 }
 
 /** {@inheritdoc} */

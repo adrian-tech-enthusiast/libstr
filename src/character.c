@@ -176,7 +176,7 @@ static size_t find_length(const char *text, size_t most_bytes) {
 }
 
 /** {@inheritdoc} */
-size_t st_write_utf8(uint32_t character, char *bytes) {
+size_t str_write_utf8(uint32_t character, char *bytes) {
   if (bytes == NULL || !is_character(character)) {
     return 0;
   }
@@ -196,7 +196,7 @@ size_t st_write_utf8(uint32_t character, char *bytes) {
 }
 
 /** {@inheritdoc} */
-const char* st_text_end(const char *text, size_t most_bytes) {
+const char* str_text_end(const char *text, size_t most_bytes) {
   if (text == NULL) {
     return NULL;
   }
@@ -214,7 +214,7 @@ const char* st_text_end(const char *text, size_t most_bytes) {
 }
 
 /** {@inheritdoc} */
-size_t st_text_start(const char *text, size_t most_bytes) {
+size_t str_text_start(const char *text, size_t most_bytes) {
   if (text == NULL) {
     return 0;
   }
@@ -234,7 +234,7 @@ size_t st_text_start(const char *text, size_t most_bytes) {
 }
 
 /** {@inheritdoc} */
-void st_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size) {
+void str_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size) {
   if (copy_out == NULL || size == 0) {
     return;
   }
@@ -247,7 +247,7 @@ void st_copy_characters_into(const char *text, size_t length, char *copy_out, si
   size_t most_bytes = num_smaller_size(length, size);
   size_t copied_length = find_length(text, most_bytes);
   if (copied_length == size) {
-    copied_length = st_text_start(text, size - 1);
+    copied_length = str_text_start(text, size - 1);
   }
 
   // The text can stand in the array itself.
@@ -256,12 +256,12 @@ void st_copy_characters_into(const char *text, size_t length, char *copy_out, si
 }
 
 /** {@inheritdoc} */
-void st_copy_text_into(const char *text, char *copy_out, size_t size) {
-  st_copy_characters_into(text, SIZE_MAX, copy_out, size);
+void str_copy_text_into(const char *text, char *copy_out, size_t size) {
+  str_copy_characters_into(text, SIZE_MAX, copy_out, size);
 }
 
 /** {@inheritdoc} */
-int st_end_cut_text(char *text, size_t size, int length) {
+int str_end_cut_text(char *text, size_t size, int length) {
   if (length >= 0 && (size_t)length < size) {
     return 0;
   }
@@ -270,13 +270,13 @@ int st_end_cut_text(char *text, size_t size, int length) {
   }
 
   // After an error of snprintf(), nothing says that there is a closing zero byte.
-  size_t whole_length = (length < 0) ? 0 : st_text_start(text, size - 1);
+  size_t whole_length = (length < 0) ? 0 : str_text_start(text, size - 1);
   text[whole_length] = '\0';
   return 1;
 }
 
 /** {@inheritdoc} */
-size_t st_count_characters(const char *text) {
+size_t str_count_characters(const char *text) {
   if (text == NULL) {
     return 0;
   }
@@ -288,8 +288,8 @@ size_t st_count_characters(const char *text) {
 }
 
 /** {@inheritdoc} */
-size_t st_control_length(const char *text) {
-  if (st_is_empty(text)) {
+size_t str_control_length(const char *text) {
+  if (str_is_empty(text)) {
     return 0;
   }
   unsigned char first = (unsigned char)text[0];
@@ -306,14 +306,14 @@ size_t st_control_length(const char *text) {
 }
 
 /** {@inheritdoc} */
-void st_replace_controls(char *text) {
+void str_replace_controls(char *text) {
   if (text == NULL) {
     return;
   }
   const char *rest = text;
   char *end = text;
   while (*rest != '\0') {
-    size_t control_length = st_control_length(rest);
+    size_t control_length = str_control_length(rest);
     *end = (control_length > 0) ? ' ' : *rest;
     end++;
     rest += (control_length > 0) ? control_length : 1;
@@ -322,7 +322,7 @@ void st_replace_controls(char *text) {
 }
 
 /** {@inheritdoc} */
-size_t st_byte_order_mark_length(const char *text, size_t most_bytes) {
+size_t str_byte_order_mark_length(const char *text, size_t most_bytes) {
   if (text == NULL || most_bytes < BYTE_ORDER_MARK_LENGTH) {
     return 0;
   }

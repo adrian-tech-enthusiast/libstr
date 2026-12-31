@@ -15,8 +15,8 @@
 
 /**
  * @file number_write_unit_tests.c
- * @brief The tests of st_write_int() and st_write_long_double(). number_language_unit_tests.c
- *   has those of st_write_double() and st_write_short_double(), and runs each in several languages.
+ * @brief The tests of str_write_int() and str_write_long_double(). number_language_unit_tests.c
+ *   has those of str_write_double() and str_write_short_double(), and runs each in several languages.
  */
 
 #include <float.h>
@@ -78,7 +78,7 @@ struct long_double_case {
 };
 
 /**
- * Check the texts of st_write_int().
+ * Check the texts of str_write_int().
  *
  * @return int
  *   The number of failed checks.
@@ -93,10 +93,10 @@ static int check_ints(void) {
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    char text[ST_INT_TEXT_SIZE] = "";
-    st_write_int(cases[i].value, text);
+    char text[STR_INT_TEXT_SIZE] = "";
+    str_write_int(cases[i].value, text);
     char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "st_write_int(): %s is written", cases[i].text);
+    (void)snprintf(name, sizeof(name), "str_write_int(): %s is written", cases[i].text);
     failure_count += unit_test_text(name, text, cases[i].text);
   }
   return failure_count;
@@ -114,17 +114,17 @@ static int check_ints(void) {
  *   The number of failed checks.
  */
 static int check_long_double(long double value, const char *expected_text) {
-  char text[ST_LONG_DOUBLE_TEXT_SIZE] = "";
-  enum st_status status = st_write_long_double(value, text);
+  char text[STR_LONG_DOUBLE_TEXT_SIZE] = "";
+  enum str_status status = str_write_long_double(value, text);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_write_long_double(): %Lg becomes %s", value, expected_text);
+  (void)snprintf(name, sizeof(name), "str_write_long_double(): %Lg becomes %s", value, expected_text);
   int failure_count = unit_test_text(name, text, expected_text);
   (void)snprintf(name, sizeof(name), "it says that %Lg is written", value);
-  return failure_count + unit_test_report("st_write_long_double()", status == ST_OK, name);
+  return failure_count + unit_test_report("str_write_long_double()", status == STR_OK, name);
 }
 
 /**
- * Check the texts of st_write_long_double().
+ * Check the texts of str_write_long_double().
  *
  * @return int
  *   The number of failed checks.
@@ -170,8 +170,8 @@ static int check_small_long_doubles(void) {
  *   The number of failed checks.
  */
 static int check_largest(long double value, const char *beginning, size_t expected_length) {
-  char text[ST_LONG_DOUBLE_TEXT_SIZE] = "";
-  enum st_status status = st_write_long_double(value, text);
+  char text[STR_LONG_DOUBLE_TEXT_SIZE] = "";
+  enum str_status status = str_write_long_double(value, text);
   size_t length = strlen(text);
   size_t beginning_length = strlen(beginning);
   const char *decimals = strchr(text, '.');
@@ -180,7 +180,7 @@ static int check_largest(long double value, const char *beginning, size_t expect
   bool is_right = begins_right && ends_right && length == expected_length;
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "the number that begins with %s has %zu characters (%zu)", beginning, expected_length, length);
-  return unit_test_report("st_write_long_double()", status == ST_OK && is_right, name);
+  return unit_test_report("str_write_long_double()", status == STR_OK && is_right, name);
 }
 
 /**
@@ -203,10 +203,10 @@ static int check_largest_long_doubles(void) {
  *   The number of failed checks.
  */
 static int check_no_place(void) {
-  enum st_status status = st_write_long_double(1.5L, NULL);
-  int failure_count = unit_test_report("st_write_long_double()", status == ST_BAD_ARGUMENT, "no place for the text is refused");
-  status = st_write_long_double((long double)NAN, NULL);
-  return failure_count + unit_test_report("st_write_long_double()", status == ST_BAD_ARGUMENT, "no place for \"not a number\" is refused too");
+  enum str_status status = str_write_long_double(1.5L, NULL);
+  int failure_count = unit_test_report("str_write_long_double()", status == STR_BAD_ARGUMENT, "no place for the text is refused");
+  status = str_write_long_double((long double)NAN, NULL);
+  return failure_count + unit_test_report("str_write_long_double()", status == STR_BAD_ARGUMENT, "no place for \"not a number\" is refused too");
 }
 
 /** {@inheritdoc} */

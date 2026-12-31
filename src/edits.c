@@ -56,7 +56,7 @@ static void count_with_character(size_t *counts, char character, const char *exp
 }
 
 /** {@inheritdoc} */
-size_t st_count_edits(const char *text, size_t length, const char *expected, size_t *counts, size_t count_room) {
+size_t str_count_edits(const char *text, size_t length, const char *expected, size_t *counts, size_t count_room) {
   if (text == NULL || expected == NULL || counts == NULL) {
     return SIZE_MAX;
   }

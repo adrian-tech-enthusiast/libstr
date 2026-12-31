@@ -22,7 +22,7 @@
 #define STATUS_UNIT_TESTS_H
 
 /**
- * Check st_status_text() with each status, and with numbers that are none.
+ * Check str_status_text() with each status, and with numbers that are none.
  *
  * @return int
  *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.

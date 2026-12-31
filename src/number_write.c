@@ -40,12 +40,12 @@
  * here with the message.
  */
 _Static_assert(CHAR_BIT == 8, "libstr needs bytes of 8 bits: it reads and writes UTF-8, and the sizes of its numbers are counted in them");
-_Static_assert(INT_MAX == 2147483647, "libstr needs an int of 32 bits: ST_INT_TEXT_SIZE has room for 10 digits");
-_Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libstr needs the usual double of 64 bits (IEEE 754): ST_DOUBLE_TEXT_SIZE has room for its exponents");
-_Static_assert(DBL_DECIMAL_DIG == 17, "libstr needs a double of 17 digits: ST_DOUBLE_TEXT_SIZE has room for them");
+_Static_assert(INT_MAX == 2147483647, "libstr needs an int of 32 bits: STR_INT_TEXT_SIZE has room for 10 digits");
+_Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libstr needs the usual double of 64 bits (IEEE 754): STR_DOUBLE_TEXT_SIZE has room for its exponents");
+_Static_assert(DBL_DECIMAL_DIG == 17, "libstr needs a double of 17 digits: STR_DOUBLE_TEXT_SIZE has room for them");
 
 /**
- * The number of decimals that st_write_long_double() writes.
+ * The number of decimals that str_write_long_double() writes.
  */
 #define LONG_DOUBLE_DECIMALS 13
 
@@ -53,15 +53,15 @@ _Static_assert(DBL_DECIMAL_DIG == 17, "libstr needs a double of 17 digits: ST_DO
  * Room for a double as printf() writes it: its text, and the decimal sign of every
  * language.
  */
-#define WRITTEN_DOUBLE_SIZE (ST_DOUBLE_TEXT_SIZE + MB_LEN_MAX)
+#define WRITTEN_DOUBLE_SIZE (STR_DOUBLE_TEXT_SIZE + MB_LEN_MAX)
 
 /**
  * Room for a long double as printf() writes it, in the same way.
  */
-#define WRITTEN_LONG_DOUBLE_SIZE (ST_LONG_DOUBLE_TEXT_SIZE + MB_LEN_MAX)
+#define WRITTEN_LONG_DOUBLE_SIZE (STR_LONG_DOUBLE_TEXT_SIZE + MB_LEN_MAX)
 
 /**
- * The largest whole number that st_write_short_double() writes in full: 2^53. A
+ * The largest whole number that str_write_short_double() writes in full: 2^53. A
  * double has every whole number up to here, and only some of the larger ones.
  */
 #define LARGEST_FULL_NUMBER 9007199254740992.0
@@ -124,7 +124,7 @@ static void put_point(char *number) {
  * @param int digit_count
  *   The number of significant digits, from 1 to 17. Zeros at the end of the decimals are left out.
  * @param char *text_out
- *   Receives the text with its closing zero byte. It has room for ST_DOUBLE_TEXT_SIZE bytes.
+ *   Receives the text with its closing zero byte. It has room for STR_DOUBLE_TEXT_SIZE bytes.
  */
 static void write_digits(double value, int digit_count, char *text_out) {
   // printf() writes the sign of a "nan" too, which says nothing.
@@ -212,45 +212,45 @@ static int count_needed_digits(double value) {
 }
 
 /** {@inheritdoc} */
-void st_write_int(int value, char text_out[static ST_INT_TEXT_SIZE]) {
+void str_write_int(int value, char text_out[static STR_INT_TEXT_SIZE]) {
   // The array has room for every int, and a text this short needs no memory. So snprintf() can't
   // fail. A check of its result would do nothing, because gcc counts on that too and leaves the
   // check out.
-  (void)snprintf(text_out, ST_INT_TEXT_SIZE, "%d", value);
+  (void)snprintf(text_out, STR_INT_TEXT_SIZE, "%d", value);
 }
 
 /** {@inheritdoc} */
-enum st_status st_write_long_double(long double value, char text_out[ST_LONG_DOUBLE_TEXT_SIZE]) {
+enum str_status str_write_long_double(long double value, char text_out[STR_LONG_DOUBLE_TEXT_SIZE]) {
   if (text_out == NULL) {
-    return ST_BAD_ARGUMENT;
+    return STR_BAD_ARGUMENT;
   }
 
   // printf() writes the sign of a "nan" too, which says nothing.
   if (isnan(value)) {
     memcpy(text_out, "nan", sizeof("nan"));
-    return ST_OK;
+    return STR_OK;
   }
   char number[WRITTEN_LONG_DOUBLE_SIZE];
   int length = snprintf(number, sizeof(number), "%.*Lf", LONG_DOUBLE_DECIMALS, value);
 
   // printf() itself needs memory for a long number.
   if (length < 0) {
-    return ST_NO_MEMORY;
+    return STR_NO_MEMORY;
   }
   put_point(number);
   size_t number_size = strlen(number) + 1;
   memcpy(text_out, number, number_size);
-  return ST_OK;
+  return STR_OK;
 }
 
 /** {@inheritdoc} */
-void st_write_double(double value, char text_out[static ST_DOUBLE_TEXT_SIZE]) {
+void str_write_double(double value, char text_out[static STR_DOUBLE_TEXT_SIZE]) {
   // So many digits always read back as the same value (C11, section 5.2.4.2.2).
   write_digits(value, DBL_DECIMAL_DIG, text_out);
 }
 
 /** {@inheritdoc} */
-void st_write_short_double(double value, char text_out[static ST_DOUBLE_TEXT_SIZE]) {
+void str_write_short_double(double value, char text_out[static STR_DOUBLE_TEXT_SIZE]) {
   // With all the digits, printf() writes a whole number without an exponent.
   int digit_count = is_full_number(value) ? DBL_DECIMAL_DIG : count_needed_digits(value);
   write_digits(value, digit_count, text_out);

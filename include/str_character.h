@@ -42,14 +42,14 @@
  *   The number of bytes written, 1 to 4. 0 when bytes is NULL or the number is no
  *   character: half of a surrogate pair, 0xD800 to 0xDFFF, or above 0x10FFFF.
  */
-size_t st_write_utf8(uint32_t character, char *bytes);
+size_t str_write_utf8(uint32_t character, char *bytes);
 
 /**
  * Find out how much of a text fits without a character that is cut: for a message with
  * little room, for example, or behind snprintf(), which cuts between any two bytes.
  *
  * The start ends with a whole character of UTF-8. When the last one lost a part of its
- * bytes, what is left of it isn't counted. Like st_text_end(), it looks at the marks of
+ * bytes, what is left of it isn't counted. Like str_text_end(), it looks at the marks of
  * the bytes alone, and doesn't check that the text is UTF-8.
  *
  * @param const char *text
@@ -61,7 +61,7 @@ size_t st_write_utf8(uint32_t character, char *bytes);
  *   The number of bytes of the start. 0 when text is NULL, or not even the first
  *   character fits.
  */
-size_t st_text_start(const char *text, size_t most_bytes);
+size_t str_text_start(const char *text, size_t most_bytes);
 
 /**
  * Give the end of a text, with no more bytes than asked for: of a long path in a
@@ -81,7 +81,7 @@ size_t st_text_start(const char *text, size_t most_bytes);
  *   A place in the text itself: its start when the whole text fits. NULL when text
  *   is NULL.
  */
-const char* st_text_end(const char *text, size_t most_bytes);
+const char* str_text_end(const char *text, size_t most_bytes);
 
 /**
  * End a text that snprintf() may have cut with a whole character.
@@ -101,7 +101,7 @@ const char* st_text_end(const char *text, size_t most_bytes);
  *   empty then, because C doesn't say what stands there. With a size of 0 or a NULL text,
  *   nothing is written.
  */
-int st_end_cut_text(char *text, size_t size, int length);
+int str_end_cut_text(char *text, size_t size, int length);
 
 /**
  * Count the characters of a text in UTF-8.
@@ -116,7 +116,7 @@ int st_end_cut_text(char *text, size_t size, int length);
  * @return size_t
  *   The number of characters; 0 when text is NULL.
  */
-size_t st_count_characters(const char *text);
+size_t str_count_characters(const char *text);
 
 /**
  * Look for a control character at the start of a text. In a terminal, such a character
@@ -132,18 +132,18 @@ size_t st_count_characters(const char *text);
  *   The number of its bytes, 1 or 2. 0 when the text begins with another character, is
  *   empty, or is NULL.
  */
-size_t st_control_length(const char *text);
+size_t str_control_length(const char *text);
 
 /**
  * Replace each control character of a text with one space, in the text itself. The control
- * characters are those of st_control_length(): a line break and a tab are among them.
+ * characters are those of str_control_length(): a line break and a tab are among them.
  *
  * One with two bytes becomes one space too, so the text can get shorter.
  *
  * @param char *text
  *   The text. NULL does nothing.
  */
-void st_replace_controls(char *text);
+void str_replace_controls(char *text);
 
 /**
  * Tell how many bytes the byte-order mark at the start of a text has. Some editors write this
@@ -157,6 +157,6 @@ void st_replace_controls(char *text);
  * @return size_t
  *   3 when the text begins with the mark; otherwise 0, also when text is NULL.
  */
-size_t st_byte_order_mark_length(const char *text, size_t most_bytes);
+size_t str_byte_order_mark_length(const char *text, size_t most_bytes);
 
 #endif // STR_CHARACTER_H

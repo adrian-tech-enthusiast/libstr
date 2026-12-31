@@ -26,12 +26,12 @@
 #include "../include/str_question.h"
 
 /** {@inheritdoc} */
-bool st_is_empty(const char *text) {
+bool str_is_empty(const char *text) {
   return text == NULL || text[0] == '\0';
 }
 
 /** {@inheritdoc} */
-bool st_are_given(const char *const *texts, size_t count) {
+bool str_are_given(const char *const *texts, size_t count) {
   if (texts == NULL) {
     return count == 0;
   }
@@ -44,7 +44,7 @@ bool st_are_given(const char *const *texts, size_t count) {
 }
 
 /** {@inheritdoc} */
-bool st_is_same_text(const char *text, size_t length, const char *expected) {
+bool str_is_same_text(const char *text, size_t length, const char *expected) {
   if (text == NULL || expected == NULL) {
     return false;
   }
@@ -55,7 +55,7 @@ bool st_is_same_text(const char *text, size_t length, const char *expected) {
 }
 
 /** {@inheritdoc} */
-const char* st_text_after(const char *text, const char *beginning) {
+const char* str_text_after(const char *text, const char *beginning) {
   if (text == NULL || beginning == NULL) {
     return NULL;
   }
@@ -64,7 +64,7 @@ const char* st_text_after(const char *text, const char *beginning) {
 }
 
 /** {@inheritdoc} */
-bool st_has_text(const char *text, const char *const *texts, size_t *place_out, size_t count) {
+bool str_has_text(const char *text, const char *const *texts, size_t *place_out, size_t count) {
   if (text == NULL || texts == NULL) {
     return false;
   }
@@ -80,14 +80,14 @@ bool st_has_text(const char *text, const char *const *texts, size_t *place_out, 
 }
 
 /** {@inheritdoc} */
-size_t st_count_different_texts(const char *const *texts, size_t count) {
+size_t str_count_different_texts(const char *const *texts, size_t count) {
   if (texts == NULL) {
     return 0;
   }
   size_t different_count = 0;
   for (size_t i = 0; i < count; i++) {
     // A text counts at its first place. A NULL has none.
-    if (texts[i] != NULL && !st_has_text(texts[i], texts, NULL, i)) {
+    if (texts[i] != NULL && !str_has_text(texts[i], texts, NULL, i)) {
       different_count++;
     }
   }

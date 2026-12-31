@@ -23,10 +23,10 @@
 #define CHARACTER_UNIT_TESTS_H
 
 /**
- * Run the unit tests for st_write_utf8(), st_count_characters(), st_text_end(),
- * st_text_start(), st_copy_text_into(), st_copy_characters_into(), st_end_cut_text(),
- * st_control_length(),
- * st_replace_controls() and st_byte_order_mark_length().
+ * Run the unit tests for str_write_utf8(), str_count_characters(), str_text_end(),
+ * str_text_start(), str_copy_text_into(), str_copy_characters_into(), str_end_cut_text(),
+ * str_control_length(),
+ * str_replace_controls() and str_byte_order_mark_length().
  *
  * They check the bytes on both sides of each limit of UTF-8, the numbers that
  * are no characters, the end and the start of a text for each length, a copy of it with

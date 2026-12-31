@@ -15,7 +15,7 @@
 
 /**
  * @file line_unit_tests.c
- * @brief The tests of st_take_line().
+ * @brief The tests of str_take_line().
  */
 
 #include <stddef.h>
@@ -104,16 +104,16 @@ static int check_lines(const struct line_case *known) {
   int failure_count = 0;
   for (size_t i = 0; i < known->line_count; i++) {
     const char *expected_place = rest;
-    const char *line = st_take_line(&rest);
+    const char *line = str_take_line(&rest);
     char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "st_take_line(): %s, line %zu", known->name, i + 1);
+    (void)snprintf(name, sizeof(name), "str_take_line(): %s, line %zu", known->name, i + 1);
     failure_count += unit_test_text(name, line, known->lines[i]);
     failure_count += unit_test_report(name, line == expected_place, "it stands where it stood in the text");
   }
   const char *place_before = rest;
-  const char *no_line = st_take_line(&rest);
+  const char *no_line = str_take_line(&rest);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_take_line(): %s, behind the lines", known->name);
+  (void)snprintf(name, sizeof(name), "str_take_line(): %s, behind the lines", known->name);
   failure_count += unit_test_report(name, no_line == NULL && rest == place_before, "there is no line, and the rest stays where it is");
   return failure_count + unit_test_text(name, rest, known->rest);
 }
@@ -126,10 +126,10 @@ static int check_lines(const struct line_case *known) {
  */
 static int check_missing_text(void) {
   char *rest = NULL;
-  const char *without_place = st_take_line(NULL);
-  const char *without_text = st_take_line(&rest);
-  int failure_count = unit_test_report("st_take_line()", without_place == NULL, "no place for the rest");
-  return failure_count + unit_test_report("st_take_line()", without_text == NULL && rest == NULL, "no text");
+  const char *without_place = str_take_line(NULL);
+  const char *without_text = str_take_line(&rest);
+  int failure_count = unit_test_report("str_take_line()", without_place == NULL, "no place for the rest");
+  return failure_count + unit_test_report("str_take_line()", without_text == NULL && rest == NULL, "no text");
 }
 
 /** {@inheritdoc} */
