@@ -4,18 +4,14 @@
 |---|---|
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libstr/actions/workflows/unit-tests.yml) |
 
-A C library that reads and builds texts: a reader that takes a text apart piece by piece, a buffer
-that grows as you append to it, conversions between numbers and texts, and the short questions about
-a text. It writes UTF-8 as
+A C library that reads and builds texts: a buffer that grows as you append to it, conversions
+between numbers and texts, and the short questions about a text. It writes UTF-8 as
 [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629) defines it, and reads decimal numbers in the
 form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) gives
 `strtod()`.
 
 ## Features
 
-- **Reading:** `st_reader_start()` puts a reader at the start of a text. The next functions take a
-  number, a word, or the part between two marks, and move it forward. After a refusal, it is where
-  it was. It stands on your stack, so there is nothing to free.
 - **Building:** `st_buffer_create()` gives an empty buffer, which grows when it needs room. It
   remembers a piece that it couldn't take, so you append as often as you like, and look once:
   `st_buffer_finish()` gives the text and frees the buffer. `st_buffer_append_characters()` takes
@@ -26,7 +22,8 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   `st_parse_size()`, `st_parse_double()` and `st_parse_long_double()` read a number, or say why not:
   the text isn't one, it is too large for its type, or there is no memory. `st_status_text()` has a
   sentence for each answer. The decimal sign is always a point, also in a program that is set to a
-  language with a comma.
+  language with a comma. `st_parse_double_characters()` reads a number from the middle of a text:
+  it takes the count of its characters, and needs no closing zero byte behind them.
 - **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8. `st_text_end()` and
   `st_text_start()` give the end or the start of a long text without cutting one, and
   `st_control_length()` finds a control character before it reaches a terminal.
@@ -40,10 +37,10 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   word that a user probably meant.
 - **Lines:** `st_take_line()` takes the next line from a text, and tells the end of the text from a
   last line that was cut off.
-- **Clear ownership:** the text that a reader reads is yours, and nothing changes it. A function
+- **Clear ownership:** a text that a function reads is yours, and nothing changes it. A function
   that makes a new text gives you a block, which you free with `allocator_free()`.
-  `st_reader_rest()`, `st_text_after()` and `st_text_end()` make none: they give a place in your own
-  text. And `st_take_line()` cuts your text in the place where it stands.
+  `st_text_after()` and `st_text_end()` make none: they give a place in your own text. And
+  `st_take_line()` cuts your text in the place where it stands.
 
 ## Standards and papers
 
@@ -144,45 +141,35 @@ It prints `The price is 12.5 EUR (21 characters)`. For JSON, take
 ```c
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <strutils.h>
 
-// What stands in the way, by the status of the last number.
-static const char *const reasons[] = {
-  [ST_OK] = "no comma",
-  [ST_WRONG_FORM] = "no number",
-  [ST_TOO_LARGE] = "a number that is too large",
-  [ST_NO_MEMORY] = "no memory for the number",
-};
-
 int main(void) {
-  struct st_reader reader;
-
-  // Only a text that is NULL is refused.
-  (void)st_reader_start(&reader, "3.5,-20,8");
+  const char *part = "3.5,-20,8";
   double sum = 0.0;
-  enum st_status status = ST_OK;
 
-  // A number comes first, and another one behind each comma.
-  do {
+  // A number stands in front of each comma, and the last one in front of the end of the text.
+  while (part != NULL) {
+    size_t length = strcspn(part, ",");
     double number = 0.0;
-    status = st_reader_take_double(&reader, &number);
+    enum st_status status = st_parse_double_characters(part, length, &number);
+    if (status != ST_OK) {
+      const char *reason = st_status_text(status);
+      fprintf(stderr, "No sum, because of \"%s\". %s\n", part, reason);
+      return EXIT_FAILURE;
+    }
     sum += number;
-  } while (status == ST_OK && st_reader_take_text(&reader, ",") == 0);
-
-  // The last number has to stand at the end of the text.
-  if (status != ST_OK || st_reader_character(&reader) != '\0') {
-    const char *rest = st_reader_rest(&reader);
-    fprintf(stderr, "There is %s at \"%s\".\n", reasons[status], rest);
-    return EXIT_FAILURE;
+    part = (part[length] == ',') ? &part[length + 1] : NULL;
   }
   printf("The sum is %.1f.\n", sum);
   return EXIT_SUCCESS;
 }
 ```
 
-It prints `The sum is -8.5.` With `"3.5,-20,"`, it prints no sum, but `There is no number at "".`:
-nothing stands behind the last comma. With `"3.5,-20,1e999,8"`, it prints
-`There is a number that is too large at "1e999,8".`: a `double` can't hold it.
+It prints `The sum is -8.5.` With `"3.5,-20,"`, it prints no sum, but
+`No sum, because of "". The text doesn't have the right form.`: nothing stands behind the last
+comma. With `"3.5,-20,1e999,8"`, it prints
+`No sum, because of "1e999,8". The number is too large for its type.`: a `double` can't hold it.
 
 ### Example 3: read an argument
 
@@ -236,9 +223,8 @@ Not known: --color=an even long...
 ```
 
 `st_parse_size()` takes a length, because a whole number often stands inside a longer text, such as
-the `12` in `12-34`. `st_parse_double()` takes none: `strtod()`, which reads the number, needs a
-text with its closing zero byte. For a decimal number inside a longer text, take
-`st_reader_take_double()`.
+the `12` in `12-34`. `st_parse_double()` takes none, and reads a whole text. For a decimal number
+inside a longer text, take `st_parse_double_characters()`, as example 2 does.
 
 ### Example 4: go through the lines of a text
 
@@ -339,12 +325,6 @@ that needs one subject can include that header alone.
 
 | Function | What it does |
 |---|---|
-| `st_reader_start()` | puts a reader at the start of a text |
-| `st_reader_character()`, `st_reader_rest()` | give the next character, and all that is left, without taking it |
-| `st_reader_step()`, `st_reader_skip_blanks()` | step over one character, and over all blanks |
-| `st_reader_take_text()` | takes a text such as `true` when it comes next |
-| `st_reader_take_double()` | takes a number, or says why not |
-| `st_reader_take_between()`, `st_reader_take_characters()` | take the part between two marks, or a number of characters |
 | `st_take_line()` | takes the next line from a text, without a copy |
 
 ### Build a text
@@ -441,7 +421,6 @@ Each file of `src/` is one part. The parts call each other only through the func
 | `string_copy.c` | `str_copy.h` | copies a text, or its first characters, to a new block, and frees an array of texts. `st_copy_text_into()`, which copies into an array, is in `character.c`, because it cuts between two characters |
 | `number_read.c` | `str_number.h`, `str_long_double.h` | reads a number from a text |
 | `number_write.c` | `str_number.h`, `str_long_double.h` | writes a number as a text, with all digits or with as few as it needs |
-| `reader.c` | `str_reader.h` | takes a text apart: what comes next, a word, the part between two marks, a number |
 | `buffer.c` | `str_buffer.h` | builds a text that grows at its end |
 | `question.c` | `str_question.h` | answers the short questions: is a text empty, is it the same as another one, what follows its beginning, where does it stand in an array, and how many different ones does an array have |
 | `line.c` | `str_reader.h` | takes a text apart line by line, in the place where it stands |
@@ -450,14 +429,14 @@ Each file of `src/` is one part. The parts call each other only through the func
 | `status_codes.c` | `str_status_codes.h` | has a sentence for each answer |
 
 `string_copy.c`, `number_read.c`, `number_write.c`, `question.c`, `line.c`, `edits.c` and
-`status_codes.c` need none of the others. `reader.c` needs the first two, `buffer.c` needs
-`number_write.c`, and `character.c` needs `question.c`.
+`status_codes.c` need none of the others. `buffer.c` needs `number_write.c`, and `character.c` needs
+`question.c`.
 
-So `st_reader_take_double()` first finds the characters that a number can have, and
-`st_copy_characters()` makes a text of them. Then `st_parse_double()` looks whether that text has
-the form of a number, and lets `strtod()` read it. Where the language of the program has a comma,
-`strtod()` stops at the point, and reads a second copy that has a comma. Only when all of it was a
-number does the reader move behind it.
+`st_parse_double_characters()` first looks whether its characters have the form of a number. Then
+it copies them, because `strtod()`, which reads the number, needs a closing zero byte behind them.
+Where the language of the program has a comma, `strtod()` stops at the point, and reads a second
+copy that has a comma. A copy of up to 127 characters stands in an array of the function, so only a
+longer number needs memory.
 
 ## Upgrading
 

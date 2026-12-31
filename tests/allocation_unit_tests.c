@@ -19,7 +19,6 @@
  *   after it.
  */
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,6 +31,16 @@
 #include "../include/strutils.h"
 #include "allocation_unit_tests.h"
 #include "planned_print.h"
+
+/**
+ * The most characters of a number that is read without memory, as number_read.c has it.
+ */
+#define SHORT_NUMBER_LENGTH 127
+
+/**
+ * Room for a number that is longer, and for a character behind it.
+ */
+#define LONG_NUMBER_SIZE 160
 
 /**
  * One job that allocates.
@@ -187,7 +196,30 @@ static enum allocator_job_result parse_double(void *context) {
 }
 
 /**
- * Take a double from a longer text.
+ * Read a number with a given count of characters, which stands in front of another digit.
+ *
+ * @param size_t length
+ *   The number of characters, at least 3 and less than LONG_NUMBER_SIZE.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result parse_characters(size_t length) {
+  // 1.5 with zeros behind it. The 9 is no part of the number.
+  char text[LONG_NUMBER_SIZE];
+  memset(text, '0', sizeof(text));
+  memcpy(text, "1.5", 3);
+  text[length] = '9';
+  double value = -1.0;
+  enum st_status status = st_parse_double_characters(text, length, &value);
+  if (status == ST_OK) {
+    return (value == 1.5) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+  }
+  return (status == ST_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+}
+
+/**
+ * Read the longest number that needs no memory from a longer text.
  *
  * @param void *context
  *   Not used.
@@ -195,18 +227,46 @@ static enum allocator_job_result parse_double(void *context) {
  * @return enum allocator_job_result
  *   How the job ended.
  */
-static enum allocator_job_result take_double(void *context) {
+static enum allocator_job_result parse_short_characters(void *context) {
   (void)context;
-  struct st_reader reader;
-  (void)st_reader_start(&reader, "1.5,");
+  return parse_characters(SHORT_NUMBER_LENGTH);
+}
+
+/**
+ * Read the shortest number that needs memory from a longer text.
+ *
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result parse_long_characters(void *context) {
+  (void)context;
+  return parse_characters(SHORT_NUMBER_LENGTH + 1);
+}
+
+/**
+ * Read a whole text that is the shortest number which needs memory in a language with a comma.
+ *
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result parse_long_text(void *context) {
+  (void)context;
+  char text[LONG_NUMBER_SIZE];
+  memset(text, '0', sizeof(text));
+  memcpy(text, "1.5", 3);
+  text[SHORT_NUMBER_LENGTH + 1] = '\0';
   double value = -1.0;
-  enum st_status status = st_reader_take_double(&reader, &value);
-  char next = st_reader_character(&reader);
+  enum st_status status = st_parse_double(text, &value);
   if (status == ST_OK) {
-    return (value == 1.5 && next == ',') ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+    return (value == 1.5) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  bool is_untouched = value == -1.0 && next == '1';
-  return (status == ST_NO_MEMORY && is_untouched) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == ST_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -308,18 +368,22 @@ static int check_failed_print(void) {
 
 /** {@inheritdoc} */
 int run_allocation_unit_tests(void) {
-  // The reader and the buffer have these tests in their own files. Only where the
-  // decimal sign is no point, a number is copied before it is read.
+  // The buffer has these tests in its own file. A number is copied before it is read when it
+  // has no closing zero byte, and where the decimal sign is no point. Up to 127 characters, the
+  // copy needs no memory.
   static const struct allocating_job jobs[] = {
     {"st_copy_text()", copy_text, 1, "C", "0.5"},
     {"st_copy_characters()", copy_characters, 1, "C", "0.5"},
     {"st_copy_optional_text()", copy_optional_text, 1, "C", "0.5"},
     {"st_write_long_double()", write_long_double, 0, "C", "0.5"},
     {"st_parse_double()", parse_double, 0, "C", "0.5"},
-    {"st_parse_double() in Spanish", parse_double, 1, "es_ES.utf8", "0,5"},
-    {"st_parse_long_double() in Spanish", parse_long_double, 1, "es_ES.utf8", "0,5"},
-    {"st_reader_take_double()", take_double, 1, "C", "0.5"},
-    {"st_reader_take_double() in Spanish", take_double, 2, "es_ES.utf8", "0,5"},
+    {"st_parse_double() in Spanish", parse_double, 0, "es_ES.utf8", "0,5"},
+    {"st_parse_double() in Spanish, 128 characters", parse_long_text, 1, "es_ES.utf8", "0,5"},
+    {"st_parse_long_double() in Spanish", parse_long_double, 0, "es_ES.utf8", "0,5"},
+    {"st_parse_double_characters(), 127 characters", parse_short_characters, 0, "C", "0.5"},
+    {"st_parse_double_characters() in Spanish, 127 characters", parse_short_characters, 0, "es_ES.utf8", "0,5"},
+    {"st_parse_double_characters(), 128 characters", parse_long_characters, 1, "C", "0.5"},
+    {"st_parse_double_characters() in Spanish, 128 characters", parse_long_characters, 2, "es_ES.utf8", "0,5"},
     {"st_write_short_double() in Spanish", write_short_double, 0, "es_ES.utf8", "0,5"},
   };
   int failure_count = 0;

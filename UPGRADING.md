@@ -37,8 +37,25 @@ The compiler finds nothing here:
 - **`ST_NO_MEMORY` and `ST_TOO_LARGE` have other numbers** than before. The names say what they said.
 - **A yes or no is a `bool`.** `st_is_empty()` and the other questions gave 1 or 0. Compile the
   program again: one that was compiled with the old header reads the answer wrongly.
-- **`st_reader_start()`, `st_reader_take_text()` and `st_copy_optional_text()` give a status.** 0 is
-  still the good answer, and has the name `ST_OK`.
+- **`st_copy_optional_text()` gives a status.** 0 is still the good answer, and has the name
+  `ST_OK`.
+- **A decimal number of up to 127 characters needs no memory,** also in a language with a comma. So
+  `ST_NO_MEMORY` comes for a longer number only.
+
+The reader is gone: `struct st_reader` and its nine functions. It was made for one caller, which
+needs it no more. What it did takes a line or two with a `const char *rest` of the program:
+
+| Version 5 | Version 6 |
+|---|---|
+| `st_reader_start(&reader, text)`, `st_reader_rest(&reader)`, `st_reader_character(&reader)` | `rest = text`, `rest` and `*rest` |
+| `st_reader_step(&reader)` | `rest++`, in front of the closing zero byte only |
+| `st_reader_skip_blanks(&reader)` | a loop over the characters from 1 to 32 |
+| `st_reader_take_text(&reader, text)` | `st_text_after(rest, text)`, which gives the place behind the text, or `NULL` |
+| `st_reader_take_double(&reader, &value)` | `length = strspn(rest, "0123456789+-.eE")` and `st_parse_double_characters(rest, length, &value)`. After `ST_OK`, go on at `&rest[length]` |
+| `st_reader_take_characters(&reader, count)` | `st_copy_characters(rest, count)`, when `memchr(rest, 0, count)` finds no end of the text |
+| `st_reader_take_between(&reader, first, last)` | `strchr()` for the last mark, and `st_copy_characters()` for what stands in front of it |
+
+`st_take_line()` stays in `str_reader.h`.
 
 ## From version 4 to version 5
 

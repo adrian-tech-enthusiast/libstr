@@ -16,12 +16,13 @@
 /**
  * @file number_read.c
  * @brief Read numbers from texts, with a point as their decimal sign in every language.
- *   Programs call it, and reader.c for the number that comes next.
+ *   Only programs call it.
  *
  * A decimal number is read in two steps. First its form is looked at, because strtod() takes
- * more than a decimal number. Then strtod() reads it. It expects the decimal sign of the
- * program's language: where that is a comma, it stops at the point, and reads a copy with a
- * comma.
+ * more than a decimal number. Then strtod() reads it. It expects a closing zero byte, and the
+ * decimal sign of the program's language: where that is a comma, it stops at the point. So it
+ * reads a copy of characters without a zero byte, and a copy with a comma. A copy of up to 127
+ * characters stands in an array, and needs no memory.
  */
 
 #include <errno.h>
@@ -44,88 +45,164 @@
 #define DECIMAL_SIGN_SIZE (MB_LEN_MAX + 4)
 
 /**
+ * The most characters of a number that is read without new memory. A program writes 24 for a double
+ * at most.
+ */
+#define SHORT_NUMBER_LENGTH 127
+
+/**
+ * Room for such a number with its closing zero byte, also with the decimal sign of a language in
+ * the place of its point.
+ */
+#define SHORT_NUMBER_SIZE (SHORT_NUMBER_LENGTH + DECIMAL_SIGN_SIZE)
+
+/**
  * What find_digit_value() assumes about the letters. C promises it only for the digits.
  */
 _Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to f to follow each other: it counts from the first one");
 
 /**
- * Skip the sign of a number.
+ * Count the digits that some characters begin with.
  *
  * @param const char *text
- *   The text.
+ *   The characters.
+ * @param size_t length
+ *   How many of them may be read.
  *
- * @return const char*
- *   The place behind the sign, or text itself when it starts with none.
+ * @return size_t
+ *   The number of digits in front of the first other character, at most the length.
  */
-static const char* skip_sign(const char *text) {
-  if (*text == '-' || *text == '+') {
-    return &text[1];
+static size_t count_digits(const char *text, size_t length) {
+  size_t count = 0;
+  while (count < length && st_is_digit(text[count])) {
+    count++;
   }
-  return text;
+  return count;
 }
 
 /**
- * Skip digits with one point or none. They may stand on one side of the point only.
+ * Count the characters of a sign.
  *
  * @param const char *text
- *   The text.
+ *   The characters.
+ * @param size_t length
+ *   How many of them may be read.
  *
- * @return const char*
- *   The place behind them, or text itself when it starts with no such digits.
+ * @return size_t
+ *   1 when they begin with a sign; otherwise 0.
  */
-static const char* skip_digits_with_point(const char *text) {
-  const char *end = &text[st_digits_length(text)];
-  if (*end != '.') {
-    return end;
+static size_t count_sign(const char *text, size_t length) {
+  if (length == 0) {
+    return 0;
   }
-  const char *decimals = &end[1];
-  const char *decimals_end = &decimals[st_digits_length(decimals)];
+  return (text[0] == '-' || text[0] == '+') ? 1 : 0;
+}
+
+/**
+ * Count digits with one point or none. They may stand on one side of the point only.
+ *
+ * @param const char *text
+ *   The characters.
+ * @param size_t length
+ *   How many of them may be read.
+ *
+ * @return size_t
+ *   The number of characters; 0 when they begin with no such digits.
+ */
+static size_t count_digits_with_point(const char *text, size_t length) {
+  size_t whole_count = count_digits(text, length);
+  if (whole_count == length || text[whole_count] != '.') {
+    return whole_count;
+  }
+  size_t decimals_start = whole_count + 1;
+  size_t decimal_count = count_digits(&text[decimals_start], length - decimals_start);
 
   // A point alone is no number.
-  if (end == text && decimals_end == decimals) {
-    return text;
+  if (whole_count == 0 && decimal_count == 0) {
+    return 0;
   }
-  return decimals_end;
+  return decimals_start + decimal_count;
 }
 
 /**
- * Skip an exponent: an e in either case, a sign or none, and digits.
+ * Count the characters of an exponent: an e in either case, a sign or none, and digits.
  *
  * @param const char *text
- *   The text.
+ *   The characters.
+ * @param size_t length
+ *   How many of them may be read.
  *
- * @return const char*
- *   The place behind it, or text itself when it starts with no whole exponent.
+ * @return size_t
+ *   The number of characters; 0 when they begin with no whole exponent.
  */
-static const char* skip_exponent(const char *text) {
-  if (*text != 'e' && *text != 'E') {
-    return text;
+static size_t count_exponent(const char *text, size_t length) {
+  if (length == 0 || (text[0] != 'e' && text[0] != 'E')) {
+    return 0;
   }
-  const char *digits = skip_sign(&text[1]);
-  size_t digit_count = st_digits_length(digits);
-  return (digit_count == 0) ? text : &digits[digit_count];
+  size_t sign_count = count_sign(&text[1], length - 1);
+  size_t digits_start = 1 + sign_count;
+  size_t digit_count = count_digits(&text[digits_start], length - digits_start);
+  return (digit_count == 0) ? 0 : digits_start + digit_count;
 }
 
 /**
- * Tell whether a whole text has the form of a decimal number.
+ * Find the length of the decimal number that some characters begin with.
  *
- * The form is the first one that strtod() reads (C11, section 7.22.1.3): a sign or
- * none, digits with one point or none, and an exponent or none.
+ * The form is the first one that strtod() reads (C11, section 7.22.1.3): a sign or none, digits
+ * with one point or none, and an exponent or none.
  *
  * @param const char *text
- *   The text.
+ *   The characters. Nothing behind the first one that fits no number is read, so a text with its
+ *   closing zero byte needs no length.
+ * @param size_t length
+ *   How many of them may be read; SIZE_MAX for a text with its closing zero byte.
  *
- * @return bool
- *   True when the whole text is one number.
+ * @return size_t
+ *   The number of characters of the number; 0 when they begin with none.
  */
-static bool is_decimal_number(const char *text) {
-  const char *digits = skip_sign(text);
-  const char *exponent = skip_digits_with_point(digits);
-  if (exponent == digits) {
-    return false;
+static size_t find_number_length(const char *text, size_t length) {
+  size_t sign_count = count_sign(text, length);
+  size_t digit_count = count_digits_with_point(&text[sign_count], length - sign_count);
+  if (digit_count == 0) {
+    return 0;
   }
-  const char *end = skip_exponent(exponent);
-  return *end == '\0';
+  size_t exponent_start = sign_count + digit_count;
+  size_t exponent_count = count_exponent(&text[exponent_start], length - exponent_start);
+  return exponent_start + exponent_count;
+}
+
+/**
+ * Give room for the text of a number: the array for a short one, and a new block for a longer one.
+ *
+ * @param char *short_room
+ *   An array of SHORT_NUMBER_SIZE bytes.
+ * @param size_t length
+ *   The number of characters of the number.
+ * @param size_t size
+ *   The bytes that its text needs.
+ *
+ * @return char*
+ *   The array or the block, which leave_room() frees. NULL when the memory for a block is missing.
+ */
+static char* find_room(char *short_room, size_t length, size_t size) {
+  if (length <= SHORT_NUMBER_LENGTH) {
+    return short_room;
+  }
+  return allocator_allocate(size, sizeof(char));
+}
+
+/**
+ * Free the room of a number when it is a block.
+ *
+ * @param char *room
+ *   What find_room() gave.
+ * @param const char *short_room
+ *   The array that find_room() got.
+ */
+static void leave_room(char *room, const char *short_room) {
+  if (room != short_room) {
+    allocator_free(room);
+  }
 }
 
 /**
@@ -150,31 +227,33 @@ static void find_decimal_sign(char *sign) {
 }
 
 /**
- * Copy the text of a number, with the decimal sign of the program's language in place
- * of its point.
+ * Copy the text of a number, with the decimal sign of the program's language in place of its point.
  *
  * @param const char *text
  *   The text of the number, which has a point.
+ * @param size_t length
+ *   The number of its characters.
+ * @param char *short_room
+ *   An array of SHORT_NUMBER_SIZE bytes, for a short number.
  *
  * @return char*
- *   The copy, or NULL when there is no memory. The caller frees it.
+ *   The copy, which leave_room() frees. NULL when the memory for a long number is missing.
  */
-static char* copy_for_language(const char *text) {
+static char* copy_for_language(const char *text, size_t length, char *short_room) {
   char sign[DECIMAL_SIGN_SIZE];
   find_decimal_sign(sign);
 
   // The part before the point, the sign, and the part behind the point with its zero byte.
   size_t point = strcspn(text, ".");
   size_t sign_length = strlen(sign);
-  const char *decimals = &text[point + 1];
-  size_t decimals_size = strlen(decimals) + 1;
-  char *copy = allocator_allocate(point + sign_length + decimals_size, sizeof(char));
+  size_t decimals_size = length - point;
+  char *copy = find_room(short_room, length, point + sign_length + decimals_size);
   if (copy == NULL) {
     return NULL;
   }
   memcpy(copy, text, point);
   memcpy(&copy[point], sign, sign_length);
-  memcpy(&copy[point + sign_length], decimals, decimals_size);
+  memcpy(&copy[point + sign_length], &text[point + 1], decimals_size);
   return copy;
 }
 
@@ -212,26 +291,29 @@ static enum st_status read_double(const char *text, double *value_out) {
  *
  * @param const char *text
  *   The text, which has the form of a decimal number.
+ * @param size_t length
+ *   The number of its characters.
  * @param double *value_out
  *   Receives the number, on success only.
  *
  * @return enum st_status
  *   What came of it.
  */
-static enum st_status read_double_with_point(const char *text, double *value_out) {
+static enum st_status read_double_with_point(const char *text, size_t length, double *value_out) {
   enum st_status status = read_double(text, value_out);
   if (status != ST_WRONG_FORM) {
     return status;
   }
 
-  // The text is a number, so strtod() can only have stopped at its point: this language
-  // has another decimal sign.
-  char *copy = copy_for_language(text);
+  // The text is a number, so strtod() can only have stopped at its point: this language has
+  // another decimal sign.
+  char short_room[SHORT_NUMBER_SIZE];
+  char *copy = copy_for_language(text, length, short_room);
   if (copy == NULL) {
     return ST_NO_MEMORY;
   }
   status = read_double(copy, value_out);
-  allocator_free(copy);
+  leave_room(copy, short_room);
   return status;
 }
 
@@ -267,26 +349,29 @@ static enum st_status read_long_double(const char *text, long double *value_out)
  *
  * @param const char *text
  *   The text, which has the form of a decimal number.
+ * @param size_t length
+ *   The number of its characters.
  * @param long double *value_out
  *   Receives the number, on success only.
  *
  * @return enum st_status
  *   What came of it.
  */
-static enum st_status read_long_double_with_point(const char *text, long double *value_out) {
+static enum st_status read_long_double_with_point(const char *text, size_t length, long double *value_out) {
   enum st_status status = read_long_double(text, value_out);
   if (status != ST_WRONG_FORM) {
     return status;
   }
 
-  // The text is a number, so strtold() can only have stopped at its point: this language
-  // has another decimal sign.
-  char *copy = copy_for_language(text);
+  // The text is a number, so strtold() can only have stopped at its point: this language has
+  // another decimal sign.
+  char short_room[SHORT_NUMBER_SIZE];
+  char *copy = copy_for_language(text, length, short_room);
   if (copy == NULL) {
     return ST_NO_MEMORY;
   }
   status = read_long_double(copy, value_out);
-  allocator_free(copy);
+  leave_room(copy, short_room);
   return status;
 }
 
@@ -424,6 +509,33 @@ enum st_status st_parse_positive_size(const char *text, size_t length, size_t *v
   return st_parse_size(text, length, value_out);
 }
 
+/**
+ * Read the first characters of a text as a double.
+ *
+ * @param const char *text
+ *   The text.
+ * @param size_t length
+ *   The number of characters, which have the form of a decimal number.
+ * @param double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return enum st_status
+ *   What came of it.
+ */
+static enum st_status read_double_characters(const char *text, size_t length, double *value_out) {
+  // strtod() needs a closing zero byte behind them.
+  char short_room[SHORT_NUMBER_SIZE];
+  char *number = find_room(short_room, length, length + 1);
+  if (number == NULL) {
+    return ST_NO_MEMORY;
+  }
+  memcpy(number, text, length);
+  number[length] = '\0';
+  enum st_status status = read_double_with_point(number, length, value_out);
+  leave_room(number, short_room);
+  return status;
+}
+
 /** {@inheritdoc} */
 enum st_status st_parse_double(const char *text, double *value_out) {
   if (text == NULL || value_out == NULL) {
@@ -431,14 +543,34 @@ enum st_status st_parse_double(const char *text, double *value_out) {
   }
 
   // strtod() takes more than a decimal number, such as spaces and "inf" (C11, section 7.22.1.3).
-  if (!is_decimal_number(text)) {
+  size_t length = find_number_length(text, SIZE_MAX);
+  if (length == 0 || text[length] != '\0') {
     return ST_WRONG_FORM;
   }
 
   // The caller finds errno as it was. strtod() sets it for a number that is too large, which the
   // status says already, and for one that is too small, which is no mistake here.
   int error = errno;
-  enum st_status status = read_double_with_point(text, value_out);
+  enum st_status status = read_double_with_point(text, length, value_out);
+  errno = error;
+  return status;
+}
+
+/** {@inheritdoc} */
+enum st_status st_parse_double_characters(const char *text, size_t length, double *value_out) {
+  if (text == NULL || value_out == NULL) {
+    return ST_BAD_ARGUMENT;
+  }
+
+  // All of the characters must be the number. A zero byte among them is none.
+  size_t number_length = find_number_length(text, length);
+  if (number_length == 0 || number_length != length) {
+    return ST_WRONG_FORM;
+  }
+
+  // As in st_parse_double().
+  int error = errno;
+  enum st_status status = read_double_characters(text, length, value_out);
   errno = error;
   return status;
 }
@@ -450,14 +582,15 @@ enum st_status st_parse_long_double(const char *text, long double *value_out) {
   }
 
   // strtold() takes more than a decimal number, such as spaces and "inf" (C11, section 7.22.1.3).
-  if (!is_decimal_number(text)) {
+  size_t length = find_number_length(text, SIZE_MAX);
+  if (length == 0 || text[length] != '\0') {
     return ST_WRONG_FORM;
   }
 
   // The caller finds errno as it was. strtold() sets it for a number that is too large, which the
   // status says already, and for one that is too small, which is no mistake here.
   int error = errno;
-  enum st_status status = read_long_double_with_point(text, value_out);
+  enum st_status status = read_long_double_with_point(text, length, value_out);
   errno = error;
   return status;
 }

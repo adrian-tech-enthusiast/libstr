@@ -16,7 +16,7 @@
 /**
  * @file string_copy.c
  * @brief Copy a text, or its first characters, to a new block, and free an array of such texts.
- *   Programs call it, and reader.c and number_write.c for the texts that they give.
+ *   Only programs call it.
  */
 
 #include <string.h>
