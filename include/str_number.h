@@ -96,15 +96,11 @@ void st_write_short_double(double value, char text_out[static ST_DOUBLE_TEXT_SIZ
 /**
  * Read a decimal number from a whole text, or refuse the text.
  *
- * The text must be one number and nothing else, in the first of the forms that
- * strtod() reads (C11, section 7.22.1.3): a sign or none, digits with one point or
- * none, and an exponent or none, such as "-12.5e3". "1." and ".5" are numbers too.
- * A space, text around the number, hexadecimal digits, "inf" and "nan" are
- * refused. The decimal sign is a point, whatever language the program has set. A
- * number that is too small for a double gives what strtod() gives: the nearest
- * one, or 0.
- *
- * errno stays as it was.
+ * The text must be one number and nothing else, in the first of the forms that strtod() reads
+ * (C11, section 7.22.1.3): a sign or none, digits with one point or none, and an exponent or none,
+ * such as "-12.5e3". "1." and ".5" are numbers too. A space, text around the number, hexadecimal
+ * digits, "inf" and "nan" are refused. A number that is too small for a double gives what strtod()
+ * gives: the nearest one, or 0.
  *
  * @param const char *text
  *   The text, with its closing zero byte.
@@ -112,10 +108,28 @@ void st_write_short_double(double value, char text_out[static ST_DOUBLE_TEXT_SIZ
  *   Receives the number, on success only.
  *
  * @return enum st_status
- *   ST_OK on success; otherwise the reason why not. Memory is only needed for a text with a point,
- *   in a language with another decimal sign.
+ *   ST_OK, ST_WRONG_FORM or ST_TOO_LARGE. ST_BAD_ARGUMENT for a NULL. ST_NO_MEMORY can only come
+ *   for a number with more characters than any program writes, because a shorter one needs no
+ *   memory.
  */
 enum st_status st_parse_double(const char *text, double *value_out);
+
+/**
+ * Read a decimal number from the first characters of a text, or refuse them: a number in the middle
+ * of a line, for example.
+ *
+ * @param const char *text
+ *   The text. It needs no closing zero byte.
+ * @param size_t length
+ *   The number of characters to read. All of them must be the number, so a zero byte among them is
+ *   refused, and nothing behind the first character that fits no number is read.
+ * @param double *value_out
+ *   Receives the number, on success only.
+ *
+ * @return enum st_status
+ *   As for st_parse_double(). With a length of 0, it is ST_WRONG_FORM.
+ */
+enum st_status st_parse_double_characters(const char *text, size_t length, double *value_out);
 
 /**
  * Read a whole number from the first characters of a text, or refuse them.
