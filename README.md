@@ -18,7 +18,8 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   it was. It stands on your stack, so there is nothing to free.
 - **Building:** `st_buffer_create()` gives an empty buffer, which grows when it needs room. It
   remembers a piece that it couldn't take, so you append as often as you like, and look once:
-  `st_buffer_finish()` gives the text and frees the buffer.
+  `st_buffer_finish()` gives the text and frees the buffer. `st_buffer_append_characters()` takes
+  any bytes with their length, also zero bytes.
 - **Numbers:** `st_write_double()` writes a number that `st_parse_double()` reads back bit for bit,
   and `st_write_short_double()` does it with as few digits as `printf()` needs for that. They write
   into an array of yours whose size is a name, so they need no memory and can't fail.
@@ -120,18 +121,22 @@ int main(void) {
   // The buffer remembers a piece that it couldn't take, so one look at the end is enough.
   st_buffer_append(buffer, "The price is ");
   st_buffer_append_double(buffer, 12.5);
+
+  // The first four characters of a longer text.
+  st_buffer_append_characters(buffer, " EUR, and more", 4);
+  size_t length = st_buffer_length(buffer);
   char *text = st_buffer_finish(buffer);
   if (text == NULL) {
     fprintf(stderr, "There is no memory for the text.\n");
     return EXIT_FAILURE;
   }
-  printf("%s\n", text);
+  printf("%s (%zu characters)\n", text, length);
   allocator_free(text);
   return EXIT_SUCCESS;
 }
 ```
 
-It prints `The price is 12.5`. For JSON, take
+It prints `The price is 12.5 EUR (21 characters)`. For JSON, take
 [libjson](https://github.com/adrian-tech-enthusiast/libjson), which knows what a text needs there.
 
 ### Example 2: read numbers from a text
@@ -349,6 +354,8 @@ that needs one subject can include that header alone.
 |---|---|
 | `st_buffer_create()` | makes an empty buffer |
 | `st_buffer_append()`, `st_buffer_append_double()` | add a text or a number to its end |
+| `st_buffer_append_characters()` | adds a number of characters, which can be any bytes, such as a piece of a file |
+| `st_buffer_length()` | tells how many characters the text has so far |
 | `st_buffer_finish()` | gives you the text, and frees the buffer |
 | `st_buffer_destroy()` | frees a buffer that nobody wants any more, with its text |
 

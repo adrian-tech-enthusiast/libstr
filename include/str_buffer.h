@@ -63,6 +63,19 @@ struct st_buffer* st_buffer_create(size_t capacity);
 void st_buffer_append(struct st_buffer *buffer, const char *text);
 
 /**
+ * Append a number of characters, which can be any bytes: the piece of a file, for example.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer. It gets all of the characters, or remembers that it couldn't.
+ * @param const char *characters
+ *   The characters. They need no closing zero byte, and one among them is copied like any other. A
+ *   NULL is a piece that the buffer couldn't take, also with a length of 0.
+ * @param size_t length
+ *   How many there are.
+ */
+void st_buffer_append_characters(struct st_buffer *buffer, const char *characters, size_t length);
+
+/**
  * Append a number, as st_write_double() writes it.
  *
  * @param struct st_buffer *buffer
@@ -73,6 +86,19 @@ void st_buffer_append(struct st_buffer *buffer, const char *text);
 void st_buffer_append_double(struct st_buffer *buffer, double value);
 
 /**
+ * Give the length of the text so far. With zero bytes among its characters, strlen() of the
+ * finished text would stop at the first one.
+ *
+ * @param const struct st_buffer *buffer
+ *   The buffer.
+ *
+ * @return size_t
+ *   The number of characters, without the closing zero byte. After a piece that the buffer couldn't
+ *   take, it is what stood there before it. 0 when the buffer is NULL.
+ */
+size_t st_buffer_length(const struct st_buffer *buffer);
+
+/**
  * Finish a buffer: give its text, and free the buffer.
  *
  * @param struct st_buffer *buffer
@@ -80,7 +106,8 @@ void st_buffer_append_double(struct st_buffer *buffer, double value);
  *
  * @return char*
  *   The text with a closing zero byte, which the caller frees with allocator_free(). It is an empty
- *   text when nothing was appended. NULL when a piece is missing, or the buffer is NULL.
+ *   text when nothing was appended. NULL when a piece is missing, or the buffer is NULL. With zero
+ *   bytes among the characters, ask st_buffer_length() before this call.
  */
 char* st_buffer_finish(struct st_buffer *buffer);
 
