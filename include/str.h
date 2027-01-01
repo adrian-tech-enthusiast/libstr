@@ -26,7 +26,7 @@
  * 5. str_buffer.h builds a text that grows.
  * 6. str_reader.h reads a text line by line.
  *
- * str_long_double.h is for a program that asks for it.
+ * str_long_double.h and str_rule_exceptions.h are for a program that asks for them.
  *
  * Every block that these functions give comes from liballocator. The caller gives it back with
  * allocator_free(), and never with free().
