@@ -131,8 +131,8 @@ static bool is_start_copied(const struct cut_case *expected, size_t length, size
 
   // Whatever fits is copied whole, also when it ends in the middle of a character.
   size_t start_length = (text_length < size) ? text_length : expected->places[size - 1];
-  char *text = allocator_allocate(length + 1, sizeof(char));
-  char *copy = allocator_allocate(size, sizeof(char));
+  char *text = allocator_allocate(length + 1, sizeof(*text));
+  char *copy = allocator_allocate(size, sizeof(*copy));
   bool is_right = false;
   if (text != NULL && copy != NULL) {
     memcpy(&text[1], expected->text, length);
@@ -258,7 +258,7 @@ static size_t check_question_before_copy(void) {
  *   True when the text is right.
  */
 static bool is_cut_ended(const struct cut_case *expected, size_t size) {
-  char *text = allocator_allocate(size, sizeof(char));
+  char *text = allocator_allocate(size, sizeof(*text));
   if (text == NULL) {
     return false;
   }
@@ -326,7 +326,7 @@ static size_t check_cut_texts(void) {
  *   True when the text and its length are right, and the bytes behind its zero byte as they were.
  */
 static bool is_text_ended(const struct cut_case *expected, size_t size, bool has_zero_byte) {
-  char *text = allocator_allocate(size, sizeof(char));
+  char *text = allocator_allocate(size, sizeof(*text));
   if (text == NULL) {
     return false;
   }
@@ -391,7 +391,7 @@ static size_t check_ended_texts(void) {
  *   The number of failed checks.
  */
 static size_t check_unset_bytes(void) {
-  char *text = allocator_allocate(ROOM_SIZE, sizeof(char));
+  char *text = allocator_allocate(ROOM_SIZE, sizeof(*text));
   if (text == NULL) {
     return unit_test_report("allocator_allocate()", "the room for a text", false);
   }

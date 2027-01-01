@@ -112,9 +112,9 @@ static size_t count_in_blocks(const char *text, size_t length, const char *expec
   size_t expected_size = strlen(expected) + 1;
 
   // A length of 0 needs a block too, so the characters stand behind one byte.
-  char *text_block = allocator_allocate(length + 1, sizeof(char));
-  char *expected_block = allocator_allocate(expected_size, sizeof(char));
-  size_t *counts = allocator_allocate(expected_size, sizeof(size_t));
+  char *text_block = allocator_allocate(length + 1, sizeof(*text_block));
+  char *expected_block = allocator_allocate(expected_size, sizeof(*expected_block));
+  size_t *counts = allocator_allocate(expected_size, sizeof(*counts));
   size_t edit_count = SIZE_MAX;
   if (text_block != NULL && expected_block != NULL && counts != NULL) {
     memcpy(&text_block[1], text, length);

@@ -85,8 +85,8 @@ static bool is_same_in_blocks(const struct same_case *line) {
   size_t expected_size = strlen(line->expected) + 1;
 
   // A length of 0 needs a block too, so the characters stand behind one byte.
-  char *text = allocator_allocate(line->length + 1, sizeof(char));
-  char *expected = allocator_allocate(expected_size, sizeof(char));
+  char *text = allocator_allocate(line->length + 1, sizeof(*text));
+  char *expected = allocator_allocate(expected_size, sizeof(*expected));
   bool is_right = false;
   if (text != NULL && expected != NULL) {
     memcpy(&text[1], line->text, line->length);

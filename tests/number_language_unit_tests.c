@@ -453,7 +453,7 @@ static size_t check_double_in_text(const char *language) {
  *   The text, which the caller frees with allocator_free(); NULL when there is no memory.
  */
 static char* create_long_text(void) {
-  char *text = allocator_allocate(LONG_TEXT_DIGIT_COUNT + 1, sizeof(char));
+  char *text = allocator_allocate(LONG_TEXT_DIGIT_COUNT + 1, sizeof(*text));
   if (text == NULL) {
     return NULL;
   }

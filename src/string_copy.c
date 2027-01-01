@@ -85,7 +85,7 @@ char* str_copy_characters(const char *text, size_t length) {
 
   // One byte more, for the closing zero byte. The largest length has no room for it: the sum
   // wraps around to 0 there, and the allocator refuses a block of 0 bytes.
-  char *copy = allocator_allocate(length + 1, sizeof(char));
+  char *copy = allocator_allocate(length + 1, sizeof(*copy));
   if (copy == NULL) {
     return NULL;
   }

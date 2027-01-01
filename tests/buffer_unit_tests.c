@@ -348,7 +348,7 @@ static size_t check_characters(void) {
  *   The number of failed checks.
  */
 static size_t check_characters_in_block(void) {
-  char *block = allocator_allocate(3, sizeof(char));
+  char *block = allocator_allocate(3, sizeof(*block));
   if (block == NULL) {
     return unit_test_report("str_buffer_append_characters()", "there is memory for a block of three bytes", false);
   }
