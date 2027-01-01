@@ -26,6 +26,7 @@
 #include <string.h>
 #include <allocator.h>
 #include <allocator_counter.h>
+#include <allocator_counter_failures.h>
 #include <prng.h>
 #include <test.h>
 #include "../include/str_number.h"
