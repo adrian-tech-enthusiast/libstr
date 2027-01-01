@@ -411,8 +411,8 @@ static size_t find_digit_value(char digit) {
  *   The digit.
  *
  * @return enum str_status
- *   STR_OK. STR_WRONG_FORM when the character is no digit, and STR_TOO_LARGE when the number doesn't
- *   fit a size_t with it.
+ *   STR_OK. STR_WRONG_FORM when the character is no digit, and STR_TOO_LARGE when the number
+ *   doesn't fit a size_t with it.
  */
 static enum str_status append_hexadecimal_digit(size_t *value, char character) {
   size_t digit = find_digit_value(character);

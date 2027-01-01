@@ -4,6 +4,16 @@ What a program has to change for each new major version of libstr, with the newe
 
 ## From version 5 to version 6
 
+The header and the names have the library's name now: `strutils.h` is `str.h`, and what began with
+`st_` or `ST_` begins with `str_` or `STR_`. First go through the tables below: their left column
+has the names of version 5, as you wrote them. Then this line changes all the others in the sources
+of a program. It leaves a name alone that stands behind a point or an arrow, because the fields of
+`struct stat` begin with `st_` too:
+
+```sh
+sed -i -E 's/(^|[^.>[:alnum:]_])st_/\1str_/g; s/\bST_/STR_/g; s/\bstrutils\.h/str.h/g' src/*.c src/*.h
+```
+
 `str.h` includes a header for each subject now, so most programs change nothing there. Only the
 two functions for `long double` need `#include <str_long_double.h>`. The header files are eight, and
 `str.h` doesn't compile without the others beside it.
