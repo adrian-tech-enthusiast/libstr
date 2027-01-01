@@ -248,6 +248,29 @@ static size_t check_found_texts(void) {
 }
 
 /**
+ * Count the texts of lists that end with NULL. Where the NULL is the last place of the memory,
+ * AddressSanitizer sees a count that goes on.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_counted_texts(void) {
+  static const char *const texts[] = {"red", "", "blue", NULL};
+  static const char *const early_end[] = {"red", NULL, "blue", NULL};
+  static const char *const no_texts[] = {NULL};
+  size_t count = str_count_texts(texts);
+  size_t failure_count = unit_test_report("str_count_texts()", "three texts, one of them empty", count == 3);
+  count = str_count_texts(&texts[2]);
+  failure_count += unit_test_report("str_count_texts()", "one text", count == 1);
+  count = str_count_texts(early_end);
+  failure_count += unit_test_report("str_count_texts()", "a text behind the first NULL doesn't count", count == 1);
+  count = str_count_texts(no_texts);
+  failure_count += unit_test_report("str_count_texts()", "a list without texts", count == 0);
+  count = str_count_texts(NULL);
+  return failure_count + unit_test_report("str_count_texts()", "no list", count == 0);
+}
+
+/**
  * Count the different texts of some arrays.
  *
  * @return size_t
@@ -278,6 +301,7 @@ size_t run_question_unit_tests(void) {
   failure_count += check_given_texts();
   failure_count += check_text_after();
   failure_count += check_found_texts();
+  failure_count += check_counted_texts();
   failure_count += check_different_texts();
   return failure_count;
 }
