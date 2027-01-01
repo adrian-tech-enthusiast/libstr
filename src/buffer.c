@@ -125,7 +125,7 @@ struct st_buffer* st_buffer_create(size_t capacity) {
     return NULL;
   }
   if (make_room(buffer, capacity) != ST_OK) {
-    st_buffer_destroy(buffer);
+    st_buffer_destroy(&buffer);
     return NULL;
   }
   return buffer;
@@ -155,12 +155,16 @@ void st_buffer_append_double(struct st_buffer *buffer, double value) {
   st_buffer_append(buffer, text);
 }
 
-/** {@inheritdoc} */
-char* st_buffer_finish(struct st_buffer *buffer) {
-  if (buffer == NULL) {
-    return NULL;
-  }
-
+/**
+ * Give the text of a buffer, and free the buffer.
+ *
+ * @param struct st_buffer *buffer
+ *   The buffer, which is there.
+ *
+ * @return char*
+ *   The text, which the caller frees. NULL when a piece is missing.
+ */
+static char* take_text(struct st_buffer *buffer) {
   // Without any piece, the block has no closing zero byte yet.
   st_buffer_append(buffer, "");
   char *text = buffer->text;
@@ -175,10 +179,21 @@ char* st_buffer_finish(struct st_buffer *buffer) {
 }
 
 /** {@inheritdoc} */
-void st_buffer_destroy(struct st_buffer *buffer) {
-  if (buffer == NULL) {
+char* st_buffer_finish(struct st_buffer **buffer) {
+  if (buffer == NULL || *buffer == NULL) {
+    return NULL;
+  }
+  struct st_buffer *finished = *buffer;
+  *buffer = NULL;
+  return take_text(finished);
+}
+
+/** {@inheritdoc} */
+void st_buffer_destroy(struct st_buffer **buffer) {
+  if (buffer == NULL || *buffer == NULL) {
     return;
   }
-  allocator_free(buffer->text);
-  allocator_free(buffer);
+  allocator_free((*buffer)->text);
+  allocator_free(*buffer);
+  *buffer = NULL;
 }

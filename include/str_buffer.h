@@ -23,7 +23,7 @@
  *   struct st_buffer *buffer = st_buffer_create(64);
  *   st_buffer_append(buffer, "The price is ");
  *   st_buffer_append_double(buffer, 12.5);
- *   char *text = st_buffer_finish(buffer);
+ *   char *text = st_buffer_finish(&buffer);
  *
  * Then text is NULL when anything went wrong, also when there was no memory for the buffer itself.
  */
@@ -73,23 +73,27 @@ void st_buffer_append(struct st_buffer *buffer, const char *text);
 void st_buffer_append_double(struct st_buffer *buffer, double value);
 
 /**
- * Finish a buffer: give its text, and free the buffer.
+ * Finish a buffer: give its text, free the buffer, and set the caller's pointer to NULL.
  *
- * @param struct st_buffer *buffer
- *   The buffer. Nobody may use it afterwards, also when the result is NULL.
+ * @param struct st_buffer **buffer
+ *   The address of the pointer to the buffer. The buffer is gone after the call, also when the
+ *   result is NULL. What is called with the pointer afterwards finds no buffer, and does nothing.
  *
  * @return char*
  *   The text with a closing zero byte, which the caller frees with allocator_free(). It is an empty
- *   text when nothing was appended. NULL when a piece is missing, or the buffer is NULL.
+ *   text when nothing was appended. NULL when a piece is missing, and for NULL or a pointer that is
+ *   NULL.
  */
-char* st_buffer_finish(struct st_buffer *buffer);
+char* st_buffer_finish(struct st_buffer **buffer);
 
 /**
- * Free a buffer with its text, when nobody wants the text any more.
+ * Free a buffer with its text, when nobody wants the text any more, and set the caller's pointer
+ * to NULL.
  *
- * @param struct st_buffer *buffer
- *   The buffer; nothing happens when it is NULL.
+ * @param struct st_buffer **buffer
+ *   The address of the pointer to the buffer. NULL is allowed, and so is a pointer that is NULL:
+ *   nothing happens then.
  */
-void st_buffer_destroy(struct st_buffer *buffer);
+void st_buffer_destroy(struct st_buffer **buffer);
 
 #endif // STR_BUFFER_H
