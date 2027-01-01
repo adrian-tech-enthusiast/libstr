@@ -17,7 +17,7 @@
  * @file question.c
  * @brief Answer the short questions about a text: is it empty, is it the same as another
  *   one, what does it begin with, where does it stand in a list, and how many different ones
- *   does a list have. Programs call it, and character.c.
+ *   does a list have. Only programs call it.
  */
 
 #include <stdbool.h>

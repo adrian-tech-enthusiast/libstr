@@ -23,7 +23,7 @@
 #include <test.h>
 #include "allocation_unit_tests.h"
 #include "buffer_unit_tests.h"
-#include "character_unit_tests.h"
+#include "copy_into_unit_tests.h"
 #include "edits_unit_tests.h"
 #include "line_unit_tests.h"
 #include "number_language_unit_tests.h"
@@ -46,7 +46,7 @@ int main(void) {
     {"texts as numbers", run_number_read_unit_tests, NULL},
     {"numbers in every language", run_number_language_unit_tests, NULL},
     {"copies", run_string_copy_unit_tests, NULL},
-    {"characters", run_character_unit_tests, NULL},
+    {"copies into an array", run_copy_into_unit_tests, NULL},
     {"questions", run_question_unit_tests, NULL},
     {"lines", run_line_unit_tests, NULL},
     {"edits", run_edits_unit_tests, NULL},
