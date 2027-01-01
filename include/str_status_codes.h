@@ -17,7 +17,7 @@
  * @file str_status_codes.h
  * @brief Everything that a call of this library can answer, and a sentence for each answer.
  *
- * A function that gives a text isn't among them, such as st_copy_text(): it gives NULL when it
+ * A function that gives a text isn't among them, such as str_copy_text(): it gives NULL when it
  * can't.
  */
 
@@ -27,44 +27,44 @@
 /**
  * How a call ended. Only after the first answer it has given a result.
  */
-enum st_status {
+enum str_status {
 
   /**
    * It worked.
    */
-  ST_OK = 0,
+  STR_OK = 0,
 
   /**
    * The call is wrong: a pointer is NULL.
    */
-  ST_BAD_ARGUMENT = 1,
+  STR_BAD_ARGUMENT = 1,
 
   /**
    * There is not enough memory. The same call can work the next time.
    */
-  ST_NO_MEMORY = 2,
+  STR_NO_MEMORY = 2,
 
   /**
    * The text is a number, but its type can't hold one this large, such as "1e999" for a double.
    */
-  ST_TOO_LARGE = 3,
+  STR_TOO_LARGE = 3,
 
   /**
    * The text isn't what it should be: "", "1e" and "5em" are no numbers.
    */
-  ST_WRONG_FORM = 4,
+  STR_WRONG_FORM = 4,
 };
 
 /**
  * Give the sentence for a status, for a message of the program.
  *
- * @param enum st_status status
+ * @param enum str_status status
  *   The status.
  *
  * @return const char*
  *   The sentence, in English and with its point. It stays as long as the program. A number that is
  *   no status has a sentence too, and never gives NULL.
  */
-const char* st_status_text(enum st_status status);
+const char* str_status_text(enum str_status status);
 
 #endif // STR_STATUS_CODES_H

@@ -15,7 +15,7 @@
 
 /**
  * @file edits_unit_tests.h
- * @brief The tests of st_count_edits().
+ * @brief The tests of str_count_edits().
  */
 
 #ifndef EDITS_UNIT_TESTS_H
@@ -24,7 +24,7 @@
 #include <stddef.h>
 
 /**
- * Run the tests of st_count_edits().
+ * Run the tests of str_count_edits().
  *
  * @return size_t
  *   The number of failed checks.

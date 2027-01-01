@@ -144,9 +144,9 @@ struct part_case {
   /**
    * The expected answer.
    *
-   * @var enum st_status status.
+   * @var enum str_status status.
    */
-  enum st_status status;
+  enum str_status status;
 
   /**
    * The expected number. UNTOUCHED_DOUBLE when the characters are refused.
@@ -238,10 +238,10 @@ struct digits_case {
  */
 static size_t check_size(const char *text, size_t length, size_t expected_value) {
   size_t value = UNTOUCHED_SIZE;
-  enum st_status status = st_parse_size(text, length, &value);
+  enum str_status status = str_parse_size(text, length, &value);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%zu characters are the size %zu (%d, %zu)", length, expected_value, (int)status, value);
-  return unit_test_report("st_parse_size()", name, status == ST_OK && value == expected_value);
+  return unit_test_report("str_parse_size()", name, status == STR_OK && value == expected_value);
 }
 
 /**
@@ -252,15 +252,15 @@ static size_t check_size(const char *text, size_t length, size_t expected_value)
  *   The text, or NULL.
  * @param size_t length
  *   How many of its characters are read.
- * @param enum st_status reason
+ * @param enum str_status reason
  *   The reason.
  *
  * @return bool
  *   True when both are true.
  */
-static bool is_size_refused(const char *text, size_t length, enum st_status reason) {
+static bool is_size_refused(const char *text, size_t length, enum str_status reason) {
   size_t value = UNTOUCHED_SIZE;
-  enum st_status status = st_parse_size(text, length, &value);
+  enum str_status status = str_parse_size(text, length, &value);
   return status == reason && value == UNTOUCHED_SIZE;
 }
 
@@ -288,18 +288,18 @@ static size_t check_sizes(void) {
 }
 
 /**
- * Check what st_parse_size() does when something is missing.
+ * Check what str_parse_size() does when something is missing.
  *
  * @return size_t
  *   The number of failed checks.
  */
 static size_t check_missing_size_arguments(void) {
-  bool is_refused = is_size_refused("5", 0, ST_WRONG_FORM);
-  size_t failure_count = unit_test_report("st_parse_size()", "no characters are refused", is_refused);
-  is_refused = is_size_refused(NULL, 1, ST_BAD_ARGUMENT);
-  failure_count += unit_test_report("st_parse_size()", "no text is refused", is_refused);
-  enum st_status status = st_parse_size("5", 1, NULL);
-  failure_count += unit_test_report("st_parse_size()", "no place for the value is refused", status == ST_BAD_ARGUMENT);
+  bool is_refused = is_size_refused("5", 0, STR_WRONG_FORM);
+  size_t failure_count = unit_test_report("str_parse_size()", "no characters are refused", is_refused);
+  is_refused = is_size_refused(NULL, 1, STR_BAD_ARGUMENT);
+  failure_count += unit_test_report("str_parse_size()", "no text is refused", is_refused);
+  enum str_status status = str_parse_size("5", 1, NULL);
+  failure_count += unit_test_report("str_parse_size()", "no place for the value is refused", status == STR_BAD_ARGUMENT);
   return failure_count;
 }
 
@@ -328,19 +328,19 @@ static size_t check_size_limits(void) {
   size_t length = write_largest_size(text);
   size_t failure_count = check_size(text, length, SIZE_MAX);
   text[length] = '0';
-  bool is_refused = is_size_refused(text, length + 1, ST_TOO_LARGE);
-  failure_count += unit_test_report("st_parse_size()", "the largest size with one more digit is too large", is_refused);
+  bool is_refused = is_size_refused(text, length + 1, STR_TOO_LARGE);
+  failure_count += unit_test_report("str_parse_size()", "the largest size with one more digit is too large", is_refused);
 
   // Every SIZE_MAX of 16, 32 or 64 bits ends in a 5.
   text[length - 1]++;
-  is_refused = is_size_refused(text, length, ST_TOO_LARGE);
-  failure_count += unit_test_report("st_parse_size()", "one more than the largest size is too large", is_refused);
+  is_refused = is_size_refused(text, length, STR_TOO_LARGE);
+  failure_count += unit_test_report("str_parse_size()", "one more than the largest size is too large", is_refused);
   memset(text, '9', sizeof(text));
-  is_refused = is_size_refused(text, sizeof(text), ST_TOO_LARGE);
-  failure_count += unit_test_report("st_parse_size()", "a size far beyond the largest one is too large", is_refused);
+  is_refused = is_size_refused(text, sizeof(text), STR_TOO_LARGE);
+  failure_count += unit_test_report("str_parse_size()", "a size far beyond the largest one is too large", is_refused);
   text[sizeof(text) - 1] = 'x';
-  is_refused = is_size_refused(text, sizeof(text), ST_WRONG_FORM);
-  failure_count += unit_test_report("st_parse_size()", "a wrong character behind too many digits is wrong, and not too large", is_refused);
+  is_refused = is_size_refused(text, sizeof(text), STR_WRONG_FORM);
+  failure_count += unit_test_report("str_parse_size()", "a wrong character behind too many digits is wrong, and not too large", is_refused);
   return failure_count;
 }
 
@@ -359,14 +359,14 @@ static int count_taken_texts(char wrong_character) {
   for (size_t place = 0; place < 5; place++) {
     char text[] = "12345";
     text[place] = wrong_character;
-    if (!is_size_refused(text, 5, ST_WRONG_FORM)) {
+    if (!is_size_refused(text, 5, STR_WRONG_FORM)) {
       printf("  The character %d is taken at place %zu of 5.\n", wrong_character, place);
       taken_count++;
     }
   }
 
   // Alone, no other digit can make the text wrong.
-  if (!is_size_refused(&wrong_character, 1, ST_WRONG_FORM)) {
+  if (!is_size_refused(&wrong_character, 1, STR_WRONG_FORM)) {
     printf("  The character %d is taken alone.\n", wrong_character);
     taken_count++;
   }
@@ -386,11 +386,11 @@ static size_t check_wrong_characters(void) {
   for (size_t i = 0; i < sizeof(wrong_characters); i++) {
     taken_count += count_taken_texts(wrong_characters[i]);
   }
-  return unit_test_report("st_parse_size()", "each of 12 wrong characters is refused, at each of 5 places and alone", taken_count == 0);
+  return unit_test_report("str_parse_size()", "each of 12 wrong characters is refused, at each of 5 places and alone", taken_count == 0);
 }
 
 /**
- * Check that st_parse_size() reads no character behind the given length.
+ * Check that str_parse_size() reads no character behind the given length.
  *
  * The digits fill a block of their own, so the memory checks that run the tests see a
  * read behind them.
@@ -421,28 +421,28 @@ static size_t check_plain_sizes(void) {
   for (size_t i = 0; i < sizeof(refused_texts) / sizeof(refused_texts[0]); i++) {
     size_t value = UNTOUCHED_SIZE;
     size_t length = strlen(refused_texts[i]);
-    enum st_status status = st_parse_plain_size(refused_texts[i], length, &value);
-    if (status != ST_WRONG_FORM || value != UNTOUCHED_SIZE) {
+    enum str_status status = str_parse_plain_size(refused_texts[i], length, &value);
+    if (status != STR_WRONG_FORM || value != UNTOUCHED_SIZE) {
       printf("  \"%s\" is taken.\n", refused_texts[i]);
       wrong_count++;
     }
   }
-  size_t failure_count = unit_test_report("st_parse_plain_size()", "a zero in front, a sign, a blank, and nothing", wrong_count == 0);
+  size_t failure_count = unit_test_report("str_parse_plain_size()", "a zero in front, a sign, a blank, and nothing", wrong_count == 0);
   size_t zero = UNTOUCHED_SIZE;
   size_t hundred = UNTOUCHED_SIZE;
   size_t first_digit = UNTOUCHED_SIZE;
-  enum st_status zero_status = st_parse_plain_size("0", 1, &zero);
-  enum st_status hundred_status = st_parse_plain_size("100", 3, &hundred);
-  enum st_status first_status = st_parse_plain_size("07", 1, &first_digit);
-  failure_count += unit_test_report("st_parse_plain_size()", "a zero alone", zero_status == ST_OK && zero == 0);
-  failure_count += unit_test_report("st_parse_plain_size()", "zeros behind another digit", hundred_status == ST_OK && hundred == 100);
-  failure_count += unit_test_report("st_parse_plain_size()", "a digit behind the length isn't read", first_status == ST_OK && first_digit == 0);
-  enum st_status large_status = st_parse_plain_size("99999999999999999999999", 23, &zero);
-  failure_count += unit_test_report("st_parse_plain_size()", "a number that is too large", large_status == ST_TOO_LARGE && zero == 0);
-  enum st_status text_status = st_parse_plain_size(NULL, 2, &zero);
-  enum st_status value_status = st_parse_plain_size("07", 2, NULL);
-  bool are_refused = text_status == ST_BAD_ARGUMENT && value_status == ST_BAD_ARGUMENT;
-  return failure_count + unit_test_report("st_parse_plain_size()", "no text, and no place for the value", are_refused);
+  enum str_status zero_status = str_parse_plain_size("0", 1, &zero);
+  enum str_status hundred_status = str_parse_plain_size("100", 3, &hundred);
+  enum str_status first_status = str_parse_plain_size("07", 1, &first_digit);
+  failure_count += unit_test_report("str_parse_plain_size()", "a zero alone", zero_status == STR_OK && zero == 0);
+  failure_count += unit_test_report("str_parse_plain_size()", "zeros behind another digit", hundred_status == STR_OK && hundred == 100);
+  failure_count += unit_test_report("str_parse_plain_size()", "a digit behind the length isn't read", first_status == STR_OK && first_digit == 0);
+  enum str_status large_status = str_parse_plain_size("99999999999999999999999", 23, &zero);
+  failure_count += unit_test_report("str_parse_plain_size()", "a number that is too large", large_status == STR_TOO_LARGE && zero == 0);
+  enum str_status text_status = str_parse_plain_size(NULL, 2, &zero);
+  enum str_status value_status = str_parse_plain_size("07", 2, NULL);
+  bool are_refused = text_status == STR_BAD_ARGUMENT && value_status == STR_BAD_ARGUMENT;
+  return failure_count + unit_test_report("str_parse_plain_size()", "no text, and no place for the value", are_refused);
 }
 
 /**
@@ -458,18 +458,18 @@ static size_t check_refused_positive_sizes(void) {
   // Every SIZE_MAX of 16, 32 or 64 bits ends in a 5.
   text[length - 1]++;
   size_t value = UNTOUCHED_SIZE;
-  enum st_status large_status = st_parse_positive_size(text, length, &value);
-  enum st_status text_status = st_parse_positive_size(NULL, 2, &value);
-  enum st_status place_status = st_parse_positive_size("0", 1, NULL);
-  bool is_too_large = large_status == ST_TOO_LARGE && value == UNTOUCHED_SIZE;
-  bool are_refused = text_status == ST_BAD_ARGUMENT && place_status == ST_BAD_ARGUMENT;
-  size_t failure_count = unit_test_report("st_parse_positive_size()", "one more than the largest one", is_too_large);
+  enum str_status large_status = str_parse_positive_size(text, length, &value);
+  enum str_status text_status = str_parse_positive_size(NULL, 2, &value);
+  enum str_status place_status = str_parse_positive_size("0", 1, NULL);
+  bool is_too_large = large_status == STR_TOO_LARGE && value == UNTOUCHED_SIZE;
+  bool are_refused = text_status == STR_BAD_ARGUMENT && place_status == STR_BAD_ARGUMENT;
+  size_t failure_count = unit_test_report("str_parse_positive_size()", "one more than the largest one", is_too_large);
 
   // The memory checks that run the tests see a look at the place behind the only character.
   static const char only_digit[1] = {'0'};
-  enum st_status end_status = st_parse_positive_size(&only_digit[1], 0, &value);
-  failure_count += unit_test_report("st_parse_positive_size()", "no character is left in the array", end_status == ST_WRONG_FORM);
-  return failure_count + unit_test_report("st_parse_positive_size()", "no text, and no place for the value", are_refused);
+  enum str_status end_status = str_parse_positive_size(&only_digit[1], 0, &value);
+  failure_count += unit_test_report("str_parse_positive_size()", "no character is left in the array", end_status == STR_WRONG_FORM);
+  return failure_count + unit_test_report("str_parse_positive_size()", "no text, and no place for the value", are_refused);
 }
 
 /**
@@ -484,24 +484,24 @@ static size_t check_positive_sizes(void) {
   for (size_t i = 0; i < sizeof(refused_texts) / sizeof(refused_texts[0]); i++) {
     size_t value = UNTOUCHED_SIZE;
     size_t length = strlen(refused_texts[i]);
-    enum st_status status = st_parse_positive_size(refused_texts[i], length, &value);
-    if (status != ST_WRONG_FORM || value != UNTOUCHED_SIZE) {
+    enum str_status status = str_parse_positive_size(refused_texts[i], length, &value);
+    if (status != STR_WRONG_FORM || value != UNTOUCHED_SIZE) {
       printf("  \"%s\" is taken.\n", refused_texts[i]);
       wrong_count++;
     }
   }
-  size_t failure_count = unit_test_report("st_parse_positive_size()", "0, a zero in front, a sign, another character, and nothing", wrong_count == 0);
+  size_t failure_count = unit_test_report("str_parse_positive_size()", "0, a zero in front, a sign, another character, and nothing", wrong_count == 0);
   size_t one = UNTOUCHED_SIZE;
   size_t largest = UNTOUCHED_SIZE;
   size_t ten = UNTOUCHED_SIZE;
-  enum st_status one_status = st_parse_positive_size("1", 1, &one);
-  enum st_status ten_status = st_parse_positive_size("10-", 2, &ten);
+  enum str_status one_status = str_parse_positive_size("1", 1, &one);
+  enum str_status ten_status = str_parse_positive_size("10-", 2, &ten);
   char largest_text[NUMBER_TEXT_SIZE];
   size_t largest_length = write_largest_size(largest_text);
-  enum st_status largest_status = st_parse_positive_size(largest_text, largest_length, &largest);
-  failure_count += unit_test_report("st_parse_positive_size()", "the smallest one", one_status == ST_OK && one == 1);
-  failure_count += unit_test_report("st_parse_positive_size()", "a zero behind another digit, and nothing behind the length", ten_status == ST_OK && ten == 10);
-  failure_count += unit_test_report("st_parse_positive_size()", "the largest one", largest_status == ST_OK && largest == SIZE_MAX);
+  enum str_status largest_status = str_parse_positive_size(largest_text, largest_length, &largest);
+  failure_count += unit_test_report("str_parse_positive_size()", "the smallest one", one_status == STR_OK && one == 1);
+  failure_count += unit_test_report("str_parse_positive_size()", "a zero behind another digit, and nothing behind the length", ten_status == STR_OK && ten == 10);
+  failure_count += unit_test_report("str_parse_positive_size()", "the largest one", largest_status == STR_OK && largest == SIZE_MAX);
   return failure_count + check_refused_positive_sizes();
 }
 
@@ -516,11 +516,11 @@ static size_t check_positive_sizes(void) {
  */
 static size_t check_double(const struct double_case *expected) {
   double value = UNTOUCHED_DOUBLE;
-  enum st_status status = st_parse_double(expected->text, &value);
+  enum str_status status = str_parse_double(expected->text, &value);
   bool is_same = unit_test_is_same_number(value, expected->value);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "\"%s\" is %.17g (%d, %.17g)", expected->text, expected->value, (int)status, value);
-  return unit_test_report("st_parse_double()", name, status == ST_OK && is_same);
+  return unit_test_report("str_parse_double()", name, status == STR_OK && is_same);
 }
 
 /**
@@ -534,17 +534,17 @@ static size_t check_double(const struct double_case *expected) {
  * @param double *value_out
  *   Receives the number.
  *
- * @return enum st_status
- *   What st_parse_double_characters() said. ST_NO_MEMORY also without a block for the test.
+ * @return enum str_status
+ *   What str_parse_double_characters() said. STR_NO_MEMORY also without a block for the test.
  */
-static enum st_status read_from_block(const char *text, size_t length, double *value_out) {
+static enum str_status read_from_block(const char *text, size_t length, double *value_out) {
   // One byte in front of them, because no block has 0 bytes.
   char *block = allocator_allocate(length + 1, sizeof(char));
   if (block == NULL) {
-    return ST_NO_MEMORY;
+    return STR_NO_MEMORY;
   }
   memcpy(&block[1], text, length);
-  enum st_status status = st_parse_double_characters(&block[1], length, value_out);
+  enum str_status status = str_parse_double_characters(&block[1], length, value_out);
   allocator_free(block);
   return status;
 }
@@ -561,11 +561,11 @@ static enum st_status read_from_block(const char *text, size_t length, double *v
 static size_t check_double_characters(const struct double_case *expected) {
   double value = UNTOUCHED_DOUBLE;
   size_t length = strlen(expected->text);
-  enum st_status status = read_from_block(expected->text, length, &value);
+  enum str_status status = read_from_block(expected->text, length, &value);
   bool is_same = unit_test_is_same_number(value, expected->value);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "the %zu characters of \"%s\" are %.17g (%d, %.17g)", length, expected->text, expected->value, (int)status, value);
-  return unit_test_report("st_parse_double_characters()", name, status == ST_OK && is_same);
+  return unit_test_report("str_parse_double_characters()", name, status == STR_OK && is_same);
 }
 
 /**
@@ -601,20 +601,20 @@ static size_t check_doubles(void) {
  *
  * @param const char *text
  *   The text.
- * @param enum st_status reason
+ * @param enum str_status reason
  *   The reason.
  *
  * @return size_t
  *   The number of failed checks.
  */
-static size_t check_refused_double(const char *text, enum st_status reason) {
+static size_t check_refused_double(const char *text, enum str_status reason) {
   double value = UNTOUCHED_DOUBLE;
-  enum st_status status = st_parse_double(text, &value);
+  enum str_status status = str_parse_double(text, &value);
   bool is_untouched = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
-  const char *reason_name = (reason == ST_TOO_LARGE) ? "too large" : "no number";
+  const char *reason_name = (reason == STR_TOO_LARGE) ? "too large" : "no number";
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "\"%s\" is %s (%d, %.17g)", text, reason_name, (int)status, value);
-  return unit_test_report("st_parse_double()", name, status == reason && is_untouched);
+  return unit_test_report("str_parse_double()", name, status == reason && is_untouched);
 }
 
 /**
@@ -623,21 +623,21 @@ static size_t check_refused_double(const char *text, enum st_status reason) {
  *
  * @param const char *text
  *   The text.
- * @param enum st_status reason
+ * @param enum str_status reason
  *   Why they are refused.
  *
  * @return size_t
  *   The number of failed checks.
  */
-static size_t check_refused_characters(const char *text, enum st_status reason) {
+static size_t check_refused_characters(const char *text, enum str_status reason) {
   double value = UNTOUCHED_DOUBLE;
   size_t length = strlen(text);
-  enum st_status status = read_from_block(text, length, &value);
+  enum str_status status = read_from_block(text, length, &value);
   bool is_untouched = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
-  const char *reason_name = (reason == ST_TOO_LARGE) ? "too large" : "no number";
+  const char *reason_name = (reason == STR_TOO_LARGE) ? "too large" : "no number";
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "the %zu characters of \"%s\" are %s (%d, %.17g)", length, text, reason_name, (int)status, value);
-  return unit_test_report("st_parse_double_characters()", name, status == reason && is_untouched);
+  return unit_test_report("str_parse_double_characters()", name, status == reason && is_untouched);
 }
 
 /**
@@ -660,8 +660,8 @@ static size_t check_wrong_doubles(void) {
   };
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
-    failure_count += check_refused_double(texts[i], ST_WRONG_FORM);
-    failure_count += check_refused_characters(texts[i], ST_WRONG_FORM);
+    failure_count += check_refused_double(texts[i], STR_WRONG_FORM);
+    failure_count += check_refused_characters(texts[i], STR_WRONG_FORM);
   }
   return failure_count;
 }
@@ -676,14 +676,14 @@ static size_t check_large_doubles(void) {
   static const char *const texts[] = {"1e999", "-1e999", "1.8e308", "+.1E400"};
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
-    failure_count += check_refused_double(texts[i], ST_TOO_LARGE);
-    failure_count += check_refused_characters(texts[i], ST_TOO_LARGE);
+    failure_count += check_refused_double(texts[i], STR_TOO_LARGE);
+    failure_count += check_refused_characters(texts[i], STR_TOO_LARGE);
   }
   return failure_count;
 }
 
 /**
- * Check texts that are one long double. The other tests of st_parse_long_double() run in several
+ * Check texts that are one long double. The other tests of str_parse_long_double() run in several
  * languages, in number_language_unit_tests.c.
  *
  * @return size_t
@@ -700,27 +700,27 @@ static size_t check_long_doubles(void) {
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     long double value = -1.0L;
-    enum st_status status = st_parse_long_double(cases[i].text, &value);
+    enum str_status status = str_parse_long_double(cases[i].text, &value);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "%s is read (%d)", cases[i].text, (int)status);
-    failure_count += unit_test_report("st_parse_long_double()", name, status == ST_OK && value == cases[i].value);
+    failure_count += unit_test_report("str_parse_long_double()", name, status == STR_OK && value == cases[i].value);
   }
   return failure_count;
 }
 
 /**
- * Check what st_parse_double() does when something is missing.
+ * Check what str_parse_double() does when something is missing.
  *
  * @return size_t
  *   The number of failed checks.
  */
 static size_t check_missing_double_arguments(void) {
   double value = UNTOUCHED_DOUBLE;
-  enum st_status status = st_parse_double(NULL, &value);
+  enum str_status status = str_parse_double(NULL, &value);
   bool is_untouched = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
-  size_t failure_count = unit_test_report("st_parse_double()", "no text is refused", status == ST_BAD_ARGUMENT && is_untouched);
-  status = st_parse_double("x", NULL);
-  failure_count += unit_test_report("st_parse_double()", "no place for the value is refused", status == ST_BAD_ARGUMENT);
+  size_t failure_count = unit_test_report("str_parse_double()", "no text is refused", status == STR_BAD_ARGUMENT && is_untouched);
+  status = str_parse_double("x", NULL);
+  failure_count += unit_test_report("str_parse_double()", "no place for the value is refused", status == STR_BAD_ARGUMENT);
   return failure_count;
 }
 
@@ -827,24 +827,24 @@ static void draw_text(struct prng *prng, char text[RANDOM_TEXT_MAX_LENGTH + 1]) 
 }
 
 /**
- * Find what st_parse_double() has to say about a text, with the table and strtod().
+ * Find what str_parse_double() has to say about a text, with the table and strtod().
  *
  * @param const char *text
  *   The text.
  *
- * @return enum st_status
+ * @return enum str_status
  *   What the text is.
  */
-static enum st_status find_status(const char *text) {
+static enum str_status find_status(const char *text) {
   if (!is_number_by_table(text)) {
-    return ST_WRONG_FORM;
+    return STR_WRONG_FORM;
   }
   double number = strtod(text, NULL);
-  return isfinite(number) ? ST_OK : ST_TOO_LARGE;
+  return isfinite(number) ? STR_OK : STR_TOO_LARGE;
 }
 
 /**
- * Tell whether st_parse_double() does the right thing with a text: it says what the text
+ * Tell whether str_parse_double() does the right thing with a text: it says what the text
  * is, and gives the value of strtod() for a number.
  *
  * @param const char *text
@@ -854,10 +854,10 @@ static enum st_status find_status(const char *text) {
  *   True when it does.
  */
 static bool is_double_right(const char *text) {
-  enum st_status expected_status = find_status(text);
-  double expected_value = (expected_status == ST_OK) ? strtod(text, NULL) : UNTOUCHED_DOUBLE;
+  enum str_status expected_status = find_status(text);
+  double expected_value = (expected_status == STR_OK) ? strtod(text, NULL) : UNTOUCHED_DOUBLE;
   double value = UNTOUCHED_DOUBLE;
-  enum st_status status = st_parse_double(text, &value);
+  enum str_status status = str_parse_double(text, &value);
   return status == expected_status && unit_test_is_same_number(value, expected_value);
 }
 
@@ -884,11 +884,11 @@ static size_t check_texts_of(struct prng *prng) {
   }
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%d random texts give what the second check says (%d don't)", RANDOM_TEXT_COUNT, wrong_count);
-  size_t failure_count = unit_test_report("st_parse_double()", name, wrong_count == 0);
+  size_t failure_count = unit_test_report("str_parse_double()", name, wrong_count == 0);
 
   // Without texts of both kinds, the line above says nothing.
   (void)snprintf(name, sizeof(name), "some of them are numbers, and some aren't (%d are)", number_count);
-  failure_count += unit_test_report("st_parse_double()", name, number_count > 0 && number_count < RANDOM_TEXT_COUNT);
+  failure_count += unit_test_report("str_parse_double()", name, number_count > 0 && number_count < RANDOM_TEXT_COUNT);
   return failure_count;
 }
 
@@ -919,12 +919,12 @@ static size_t check_wrong_texts_without_memory(void) {
     double value = UNTOUCHED_DOUBLE;
     long double long_value = UNTOUCHED_DOUBLE;
     allocator_counter_fail_from(counter, 1);
-    enum st_status status = st_parse_double(texts[i], &value);
-    enum st_status long_status = st_parse_long_double(texts[i], &long_value);
+    enum str_status status = str_parse_double(texts[i], &value);
+    enum str_status long_status = str_parse_long_double(texts[i], &long_value);
     allocator_counter_fail_none(counter);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "\"%s\" is no number without memory either (%d, %d)", texts[i], (int)status, (int)long_status);
-    failure_count += unit_test_report("st_parse_double(), st_parse_long_double()", name, status == ST_WRONG_FORM && long_status == ST_WRONG_FORM);
+    failure_count += unit_test_report("str_parse_double(), str_parse_long_double()", name, status == STR_WRONG_FORM && long_status == STR_WRONG_FORM);
   }
   return failure_count;
 }
@@ -949,14 +949,14 @@ static size_t check_long_wrong_texts_without_memory(void) {
     double value = UNTOUCHED_DOUBLE;
     long double long_value = UNTOUCHED_DOUBLE;
     allocator_counter_fail_from(counter, 1);
-    enum st_status status = st_parse_double(text, &value);
-    enum st_status long_status = st_parse_long_double(text, &long_value);
-    enum st_status part_status = st_parse_double_characters(text, LONG_WRONG_LENGTH + end_size - 1, &value);
+    enum str_status status = str_parse_double(text, &value);
+    enum str_status long_status = str_parse_long_double(text, &long_value);
+    enum str_status part_status = str_parse_double_characters(text, LONG_WRONG_LENGTH + end_size - 1, &value);
     allocator_counter_fail_none(counter);
-    bool is_refused = status == ST_WRONG_FORM && long_status == ST_WRONG_FORM && part_status == ST_WRONG_FORM;
+    bool is_refused = status == STR_WRONG_FORM && long_status == STR_WRONG_FORM && part_status == STR_WRONG_FORM;
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "200 characters of a number with \"%s\" behind them are no number without memory either (%d, %d, %d)", ends[i], (int)status, (int)long_status, (int)part_status);
-    failure_count += unit_test_report("st_parse_double(), st_parse_long_double(), st_parse_double_characters()", name, is_refused);
+    failure_count += unit_test_report("str_parse_double(), str_parse_long_double(), str_parse_double_characters()", name, is_refused);
   }
   return failure_count;
 }
@@ -991,10 +991,10 @@ static size_t check_hexadecimal_digits(void) {
   for (int i = 0; i < CHAR_VALUE_COUNT; i++) {
     char character = (char)i;
     int digit = find_digit_value(character);
-    enum st_status expected_status = (digit >= 0) ? ST_OK : ST_WRONG_FORM;
+    enum str_status expected_status = (digit >= 0) ? STR_OK : STR_WRONG_FORM;
     size_t expected = (digit >= 0) ? (size_t)digit : UNTOUCHED_SIZE;
     size_t value = UNTOUCHED_SIZE;
-    enum st_status status = st_parse_hexadecimal_size(&character, 1, &value);
+    enum str_status status = str_parse_hexadecimal_size(&character, 1, &value);
     digit_count += (digit >= 0) ? 1 : 0;
     if (status != expected_status || value != expected) {
       printf("  The character %d gave the status %d and the value %zu.\n", i, (int)status, value);
@@ -1003,7 +1003,7 @@ static size_t check_hexadecimal_digits(void) {
   }
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "each of the %d characters has its value, and %d are digits", CHAR_VALUE_COUNT, digit_count);
-  return unit_test_report("st_parse_hexadecimal_size()", name, wrong_count == 0 && digit_count == HEXADECIMAL_DIGIT_COUNT);
+  return unit_test_report("str_parse_hexadecimal_size()", name, wrong_count == 0 && digit_count == HEXADECIMAL_DIGIT_COUNT);
 }
 
 /**
@@ -1035,9 +1035,9 @@ struct hexadecimal_case {
   /**
    * What it should answer.
    *
-   * @var enum st_status status.
+   * @var enum str_status status.
    */
-  enum st_status status;
+  enum str_status status;
 
   /**
    * The number that it should give.
@@ -1055,27 +1055,27 @@ struct hexadecimal_case {
  */
 static size_t check_hexadecimal_sizes(void) {
   static const struct hexadecimal_case cases[] = {
-    {"four digits, as in \\u00e9", "00e9", 4, ST_OK, 233},
-    {"capitals and small letters", "aBcDeF", 6, ST_OK, 11259375},
-    {"a digit behind the length isn't read", "1f", 1, ST_OK, 1},
-    {"the largest number", "ffffffffffffffff", 16, ST_OK, SIZE_MAX},
-    {"zeros in front of the largest number", "0ffffffffffffffff", 17, ST_OK, SIZE_MAX},
-    {"one digit too many", "10000000000000000", 17, ST_TOO_LARGE, UNTOUCHED_SIZE},
-    {"a wrong character behind too many digits", "10000000000000000g", 18, ST_WRONG_FORM, UNTOUCHED_SIZE},
-    {"a wrong character in front of right ones", "g1", 2, ST_WRONG_FORM, UNTOUCHED_SIZE},
-    {"a 0x in front", "0x1f", 4, ST_WRONG_FORM, UNTOUCHED_SIZE},
-    {"a sign", "-1", 2, ST_WRONG_FORM, UNTOUCHED_SIZE},
-    {"a length of 0", "1", 0, ST_WRONG_FORM, UNTOUCHED_SIZE},
-    {"no text", NULL, 1, ST_BAD_ARGUMENT, UNTOUCHED_SIZE},
+    {"four digits, as in \\u00e9", "00e9", 4, STR_OK, 233},
+    {"capitals and small letters", "aBcDeF", 6, STR_OK, 11259375},
+    {"a digit behind the length isn't read", "1f", 1, STR_OK, 1},
+    {"the largest number", "ffffffffffffffff", 16, STR_OK, SIZE_MAX},
+    {"zeros in front of the largest number", "0ffffffffffffffff", 17, STR_OK, SIZE_MAX},
+    {"one digit too many", "10000000000000000", 17, STR_TOO_LARGE, UNTOUCHED_SIZE},
+    {"a wrong character behind too many digits", "10000000000000000g", 18, STR_WRONG_FORM, UNTOUCHED_SIZE},
+    {"a wrong character in front of right ones", "g1", 2, STR_WRONG_FORM, UNTOUCHED_SIZE},
+    {"a 0x in front", "0x1f", 4, STR_WRONG_FORM, UNTOUCHED_SIZE},
+    {"a sign", "-1", 2, STR_WRONG_FORM, UNTOUCHED_SIZE},
+    {"a length of 0", "1", 0, STR_WRONG_FORM, UNTOUCHED_SIZE},
+    {"no text", NULL, 1, STR_BAD_ARGUMENT, UNTOUCHED_SIZE},
   };
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     size_t value = UNTOUCHED_SIZE;
-    enum st_status status = st_parse_hexadecimal_size(cases[i].text, cases[i].length, &value);
-    failure_count += unit_test_report("st_parse_hexadecimal_size()", cases[i].name, status == cases[i].status && value == cases[i].value);
+    enum str_status status = str_parse_hexadecimal_size(cases[i].text, cases[i].length, &value);
+    failure_count += unit_test_report("str_parse_hexadecimal_size()", cases[i].name, status == cases[i].status && value == cases[i].value);
   }
-  enum st_status status = st_parse_hexadecimal_size("1", 1, NULL);
-  return failure_count + unit_test_report("st_parse_hexadecimal_size()", "no place for the value", status == ST_BAD_ARGUMENT);
+  enum str_status status = str_parse_hexadecimal_size("1", 1, NULL);
+  return failure_count + unit_test_report("str_parse_hexadecimal_size()", "no place for the value", status == STR_BAD_ARGUMENT);
 }
 
 /**
@@ -1090,13 +1090,13 @@ static size_t check_digits(void) {
     char character = (char)i;
     int value = find_digit_value(character);
     bool is_expected = value >= 0 && value < 10;
-    bool is_digit = st_is_digit(character);
+    bool is_digit = str_is_digit(character);
     if (is_digit != is_expected) {
       printf("  The character %d gave %d.\n", i, is_digit);
       wrong_count++;
     }
   }
-  return unit_test_report("st_is_digit()", "it knows the ten digits among all characters", wrong_count == 0);
+  return unit_test_report("str_is_digit()", "it knows the ten digits among all characters", wrong_count == 0);
 }
 
 /**
@@ -1118,11 +1118,11 @@ static size_t check_digit_counts(void) {
   };
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    size_t digit_count = st_digits_length(cases[i].text);
-    failure_count += unit_test_report("st_digits_length()", cases[i].name, digit_count == cases[i].digit_count);
+    size_t digit_count = str_digits_length(cases[i].text);
+    failure_count += unit_test_report("str_digits_length()", cases[i].name, digit_count == cases[i].digit_count);
   }
-  size_t missing_count = st_digits_length(NULL);
-  return failure_count + unit_test_report("st_digits_length()", "a missing text", missing_count == 0);
+  size_t missing_count = str_digits_length(NULL);
+  return failure_count + unit_test_report("str_digits_length()", "a missing text", missing_count == 0);
 }
 
 /**
@@ -1135,15 +1135,15 @@ static size_t check_digit_counts(void) {
 static size_t check_end_at_wrong_character(void) {
   char *block = allocator_allocate(2, sizeof(char));
   if (block == NULL) {
-    return unit_test_report("st_parse_size()", "there is memory for a block of two bytes", false);
+    return unit_test_report("str_parse_size()", "there is memory for a block of two bytes", false);
   }
   block[0] = '1';
   block[1] = '"';
   size_t value = UNTOUCHED_SIZE;
-  enum st_status status = st_parse_size(block, 4, &value);
-  size_t failure_count = unit_test_report("st_parse_size()", "nothing behind a wrong character is read", status == ST_WRONG_FORM && value == UNTOUCHED_SIZE);
-  status = st_parse_hexadecimal_size(block, 4, &value);
-  failure_count += unit_test_report("st_parse_hexadecimal_size()", "nothing behind a wrong character is read", status == ST_WRONG_FORM && value == UNTOUCHED_SIZE);
+  enum str_status status = str_parse_size(block, 4, &value);
+  size_t failure_count = unit_test_report("str_parse_size()", "nothing behind a wrong character is read", status == STR_WRONG_FORM && value == UNTOUCHED_SIZE);
+  status = str_parse_hexadecimal_size(block, 4, &value);
+  failure_count += unit_test_report("str_parse_hexadecimal_size()", "nothing behind a wrong character is read", status == STR_WRONG_FORM && value == UNTOUCHED_SIZE);
   allocator_free(block);
   return failure_count;
 }
@@ -1158,37 +1158,37 @@ static size_t check_end_at_wrong_character(void) {
 static size_t check_double_in_middle(void) {
   static const char text[] = "x=2.25e12,-73";
   static const struct part_case cases[] = {
-    {"the number between other characters is read", 2, 7, ST_OK, 2.25e12},
-    {"the digits of the exponent end with the length", 2, 6, ST_OK, 22.5},
-    {"its first characters are a number of their own", 2, 4, ST_OK, 2.25},
-    {"the digits behind the point end with the length", 2, 3, ST_OK, 2.2},
-    {"a number may end with its point", 2, 2, ST_OK, 2.0},
-    {"a number may begin with its point", 3, 3, ST_OK, 0.25},
-    {"the digits behind a sign end with the length", 10, 2, ST_OK, -7.0},
-    {"the last character of a text is read", 12, 1, ST_OK, 3.0},
-    {"an exponent without digits is refused", 2, 5, ST_WRONG_FORM, UNTOUCHED_DOUBLE},
-    {"a character behind the number is refused", 2, 8, ST_WRONG_FORM, UNTOUCHED_DOUBLE},
-    {"a character in front of the number is refused", 1, 8, ST_WRONG_FORM, UNTOUCHED_DOUBLE},
-    {"a point alone is refused", 3, 1, ST_WRONG_FORM, UNTOUCHED_DOUBLE},
-    {"a sign alone is refused", 10, 1, ST_WRONG_FORM, UNTOUCHED_DOUBLE},
-    {"no character is refused", 2, 0, ST_WRONG_FORM, UNTOUCHED_DOUBLE},
-    {"the closing zero byte among the characters is refused", 12, 2, ST_WRONG_FORM, UNTOUCHED_DOUBLE},
+    {"the number between other characters is read", 2, 7, STR_OK, 2.25e12},
+    {"the digits of the exponent end with the length", 2, 6, STR_OK, 22.5},
+    {"its first characters are a number of their own", 2, 4, STR_OK, 2.25},
+    {"the digits behind the point end with the length", 2, 3, STR_OK, 2.2},
+    {"a number may end with its point", 2, 2, STR_OK, 2.0},
+    {"a number may begin with its point", 3, 3, STR_OK, 0.25},
+    {"the digits behind a sign end with the length", 10, 2, STR_OK, -7.0},
+    {"the last character of a text is read", 12, 1, STR_OK, 3.0},
+    {"an exponent without digits is refused", 2, 5, STR_WRONG_FORM, UNTOUCHED_DOUBLE},
+    {"a character behind the number is refused", 2, 8, STR_WRONG_FORM, UNTOUCHED_DOUBLE},
+    {"a character in front of the number is refused", 1, 8, STR_WRONG_FORM, UNTOUCHED_DOUBLE},
+    {"a point alone is refused", 3, 1, STR_WRONG_FORM, UNTOUCHED_DOUBLE},
+    {"a sign alone is refused", 10, 1, STR_WRONG_FORM, UNTOUCHED_DOUBLE},
+    {"no character is refused", 2, 0, STR_WRONG_FORM, UNTOUCHED_DOUBLE},
+    {"the closing zero byte among the characters is refused", 12, 2, STR_WRONG_FORM, UNTOUCHED_DOUBLE},
   };
   size_t failure_count = 0;
   int wrong_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     double value = UNTOUCHED_DOUBLE;
-    enum st_status status = read_from_block(&text[cases[i].start], cases[i].length, &value);
+    enum str_status status = read_from_block(&text[cases[i].start], cases[i].length, &value);
     bool is_same = unit_test_is_same_number(value, cases[i].value);
-    failure_count += unit_test_report("st_parse_double_characters()", cases[i].name, status == cases[i].status && is_same);
+    failure_count += unit_test_report("str_parse_double_characters()", cases[i].name, status == cases[i].status && is_same);
 
     // In the text itself, the characters behind the part could be taken for a part of it.
     value = UNTOUCHED_DOUBLE;
-    status = st_parse_double_characters(&text[cases[i].start], cases[i].length, &value);
+    status = str_parse_double_characters(&text[cases[i].start], cases[i].length, &value);
     is_same = unit_test_is_same_number(value, cases[i].value);
     wrong_count += (status == cases[i].status && is_same) ? 0 : 1;
   }
-  return failure_count + unit_test_report("st_parse_double_characters()", "each part is read in the same way inside its text", wrong_count == 0);
+  return failure_count + unit_test_report("str_parse_double_characters()", "each part is read in the same way inside its text", wrong_count == 0);
 }
 
 /**
@@ -1200,16 +1200,16 @@ static size_t check_double_in_middle(void) {
  */
 static size_t check_double_characters_limits(void) {
   double value = UNTOUCHED_DOUBLE;
-  enum st_status text_status = st_parse_double_characters(NULL, 1, &value);
-  enum st_status empty_status = st_parse_double_characters(NULL, 0, &value);
-  enum st_status place_status = st_parse_double_characters("1", 1, NULL);
-  bool is_refused = text_status == ST_BAD_ARGUMENT && empty_status == ST_BAD_ARGUMENT && place_status == ST_BAD_ARGUMENT;
+  enum str_status text_status = str_parse_double_characters(NULL, 1, &value);
+  enum str_status empty_status = str_parse_double_characters(NULL, 0, &value);
+  enum str_status place_status = str_parse_double_characters("1", 1, NULL);
+  bool is_refused = text_status == STR_BAD_ARGUMENT && empty_status == STR_BAD_ARGUMENT && place_status == STR_BAD_ARGUMENT;
   bool is_untouched = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
-  size_t failure_count = unit_test_report("st_parse_double_characters()", "no text and no place are a bad argument, and nothing is written", is_refused && is_untouched);
+  size_t failure_count = unit_test_report("str_parse_double_characters()", "no text and no place are a bad argument, and nothing is written", is_refused && is_untouched);
   static const char with_zero_byte[] = {'1', '\0', '5'};
-  enum st_status status = read_from_block(with_zero_byte, sizeof(with_zero_byte), &value);
+  enum str_status status = read_from_block(with_zero_byte, sizeof(with_zero_byte), &value);
   is_untouched = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
-  failure_count += unit_test_report("st_parse_double_characters()", "a zero byte between two digits is refused", status == ST_WRONG_FORM && is_untouched);
+  failure_count += unit_test_report("str_parse_double_characters()", "a zero byte between two digits is refused", status == STR_WRONG_FORM && is_untouched);
 
   // The block ends behind the x, so the memory checks see a read behind it.
   static const char *const starts[] = {"x", "1x", "-x", "1.x", "1.5ex", "1e-x", "1e5x"};
@@ -1219,12 +1219,12 @@ static size_t check_double_characters_limits(void) {
     char *block = allocator_allocate(length, sizeof(char));
     if (block != NULL) {
       memcpy(block, starts[i], length);
-      status = st_parse_double_characters(block, SIZE_MAX, &value);
+      status = str_parse_double_characters(block, SIZE_MAX, &value);
     }
-    wrong_count += (block != NULL && status == ST_WRONG_FORM) ? 0 : 1;
+    wrong_count += (block != NULL && status == STR_WRONG_FORM) ? 0 : 1;
     allocator_free(block);
   }
-  return failure_count + unit_test_report("st_parse_double_characters()", "nothing behind the first character that fits no number is read", wrong_count == 0);
+  return failure_count + unit_test_report("str_parse_double_characters()", "nothing behind the first character that fits no number is read", wrong_count == 0);
 }
 
 /**
@@ -1243,11 +1243,11 @@ static size_t check_long_double_characters(void) {
     memcpy(text, "12.5", 4);
     text[lengths[i]] = '9';
     double value = UNTOUCHED_DOUBLE;
-    enum st_status status = read_from_block(text, lengths[i], &value);
+    enum str_status status = read_from_block(text, lengths[i], &value);
     bool is_same = unit_test_is_same_number(value, 12.5);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "a number with %zu characters is read (%d, %.17g)", lengths[i], (int)status, value);
-    failure_count += unit_test_report("st_parse_double_characters()", name, status == ST_OK && is_same);
+    failure_count += unit_test_report("str_parse_double_characters()", name, status == STR_OK && is_same);
   }
   return failure_count;
 }

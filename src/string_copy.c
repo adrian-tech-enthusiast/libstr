@@ -49,25 +49,25 @@ static size_t find_length(const char *text, size_t most_bytes) {
 }
 
 /** {@inheritdoc} */
-char* st_copy_text(const char *text) {
+char* str_copy_text(const char *text) {
   if (text == NULL) {
     return NULL;
   }
   size_t length = strlen(text);
-  return st_copy_characters(text, length);
+  return str_copy_characters(text, length);
 }
 
 /** {@inheritdoc} */
-enum st_status st_copy_optional_text(const char *text, char **copy_out) {
+enum str_status str_copy_optional_text(const char *text, char **copy_out) {
   if (copy_out == NULL) {
-    return ST_BAD_ARGUMENT;
+    return STR_BAD_ARGUMENT;
   }
-  *copy_out = st_copy_text(text);
-  return (text != NULL && *copy_out == NULL) ? ST_NO_MEMORY : ST_OK;
+  *copy_out = str_copy_text(text);
+  return (text != NULL && *copy_out == NULL) ? STR_NO_MEMORY : STR_OK;
 }
 
 /** {@inheritdoc} */
-void st_free_texts(char **texts, size_t count) {
+void str_free_texts(char **texts, size_t count) {
   if (texts == NULL) {
     return;
   }
@@ -78,7 +78,7 @@ void st_free_texts(char **texts, size_t count) {
 }
 
 /** {@inheritdoc} */
-char* st_copy_characters(const char *text, size_t length) {
+char* str_copy_characters(const char *text, size_t length) {
   if (text == NULL) {
     return NULL;
   }
@@ -95,7 +95,7 @@ char* st_copy_characters(const char *text, size_t length) {
 }
 
 /** {@inheritdoc} */
-void st_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size) {
+void str_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size) {
   if (copy_out == NULL || size == 0) {
     return;
   }
@@ -117,12 +117,12 @@ void st_copy_characters_into(const char *text, size_t length, char *copy_out, si
 }
 
 /** {@inheritdoc} */
-void st_copy_text_into(const char *text, char *copy_out, size_t size) {
-  st_copy_characters_into(text, SIZE_MAX, copy_out, size);
+void str_copy_text_into(const char *text, char *copy_out, size_t size) {
+  str_copy_characters_into(text, SIZE_MAX, copy_out, size);
 }
 
 /** {@inheritdoc} */
-void st_end_cut_text(char *text, size_t size, int length) {
+void str_end_cut_text(char *text, size_t size, int length) {
   bool is_whole = (length >= 0 && (size_t)length < size);
   if (is_whole || text == NULL || size == 0) {
     return;

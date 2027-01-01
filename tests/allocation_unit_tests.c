@@ -27,8 +27,8 @@
 #include <allocator_counter_failures.h>
 #include <test.h>
 #include <test_surroundings.h>
+#include "../include/str.h"
 #include "../include/str_long_double.h"
-#include "../include/strutils.h"
 #include "allocation_unit_tests.h"
 #include "planned_print.h"
 
@@ -116,7 +116,7 @@ static enum allocator_job_result check_text(char *text, const char *expected) {
  */
 static enum allocator_job_result copy_text(void *context) {
   (void)context;
-  char *copy = st_copy_text("copy me");
+  char *copy = str_copy_text("copy me");
   return check_text(copy, "copy me");
 }
 
@@ -131,7 +131,7 @@ static enum allocator_job_result copy_text(void *context) {
  */
 static enum allocator_job_result copy_characters(void *context) {
   (void)context;
-  char *copy = st_copy_characters("copy me", 4);
+  char *copy = str_copy_characters("copy me", 4);
   return check_text(copy, "copy");
 }
 
@@ -148,10 +148,10 @@ static enum allocator_job_result copy_optional_text(void *context) {
   (void)context;
   char place = '#';
   char *copy = &place;
-  enum st_status status = st_copy_optional_text("copy me", &copy);
-  if (status != ST_OK) {
+  enum str_status status = str_copy_optional_text("copy me", &copy);
+  if (status != STR_OK) {
     // Missing memory is the only thing that may stop this call, and it leaves no copy.
-    return (status == ST_NO_MEMORY && copy == NULL) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+    return (status == STR_NO_MEMORY && copy == NULL) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
   }
 
   // A 0 without a copy would say that there was no text.
@@ -169,12 +169,12 @@ static enum allocator_job_result copy_optional_text(void *context) {
  */
 static enum allocator_job_result write_long_double(void *context) {
   (void)context;
-  char text[ST_LONG_DOUBLE_TEXT_SIZE] = "#";
-  enum st_status status = st_write_long_double(1.5L, text);
-  if (status == ST_OK) {
+  char text[STR_LONG_DOUBLE_TEXT_SIZE] = "#";
+  enum str_status status = str_write_long_double(1.5L, text);
+  if (status == STR_OK) {
     return (strcmp(text, "1.5000000000000") == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (status == ST_NO_MEMORY && text[0] == '#') ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == STR_NO_MEMORY && text[0] == '#') ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -189,11 +189,11 @@ static enum allocator_job_result write_long_double(void *context) {
 static enum allocator_job_result parse_double(void *context) {
   (void)context;
   double value = -1.0;
-  enum st_status status = st_parse_double("1.5", &value);
-  if (status == ST_OK) {
+  enum str_status status = str_parse_double("1.5", &value);
+  if (status == STR_OK) {
     return (value == 1.5) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (status == ST_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == STR_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -212,11 +212,11 @@ static enum allocator_job_result parse_characters(size_t length) {
   memcpy(text, "1.5", 3);
   text[length] = '9';
   double value = -1.0;
-  enum st_status status = st_parse_double_characters(text, length, &value);
-  if (status == ST_OK) {
+  enum str_status status = str_parse_double_characters(text, length, &value);
+  if (status == STR_OK) {
     return (value == 1.5) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (status == ST_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == STR_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -263,11 +263,11 @@ static enum allocator_job_result parse_long_text(void *context) {
   memcpy(text, "1.5", 3);
   text[SHORT_NUMBER_LENGTH + 1] = '\0';
   double value = -1.0;
-  enum st_status status = st_parse_double(text, &value);
-  if (status == ST_OK) {
+  enum str_status status = str_parse_double(text, &value);
+  if (status == STR_OK) {
     return (value == 1.5) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (status == ST_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == STR_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -282,11 +282,11 @@ static enum allocator_job_result parse_long_text(void *context) {
 static enum allocator_job_result parse_long_double(void *context) {
   (void)context;
   long double value = -1.0L;
-  enum st_status status = st_parse_long_double("1.5", &value);
-  if (status == ST_OK) {
+  enum str_status status = str_parse_long_double("1.5", &value);
+  if (status == STR_OK) {
     return (value == 1.5L) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (status == ST_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == STR_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -306,11 +306,11 @@ static enum allocator_job_result parse_long_double_text(void *context) {
   memcpy(text, "1.5", 3);
   text[SHORT_NUMBER_LENGTH + 1] = '\0';
   long double value = -1.0L;
-  enum st_status status = st_parse_long_double(text, &value);
-  if (status == ST_OK) {
+  enum str_status status = str_parse_long_double(text, &value);
+  if (status == STR_OK) {
     return (value == 1.5L) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (status == ST_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == STR_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -324,8 +324,8 @@ static enum allocator_job_result parse_long_double_text(void *context) {
  */
 static enum allocator_job_result write_short_double(void *context) {
   (void)context;
-  char text[ST_DOUBLE_TEXT_SIZE] = "";
-  st_write_short_double(0.1, text);
+  char text[STR_DOUBLE_TEXT_SIZE] = "";
+  str_write_short_double(0.1, text);
   return (strcmp(text, "0.1") == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
 }
 
@@ -383,7 +383,7 @@ static size_t check_job(const struct allocating_job *job) {
 }
 
 /**
- * Check that st_write_long_double() says it when printf() fails, as it does without memory for a
+ * Check that str_write_long_double() says it when printf() fails, as it does without memory for a
  * long number.
  *
  * @return size_t
@@ -391,14 +391,14 @@ static size_t check_job(const struct allocating_job *job) {
  */
 static size_t check_failed_print(void) {
   if (fail_prints() != 0) {
-    printf("[Skipped] st_write_long_double(): with this C library, no test can let printf() fail.\n");
+    printf("[Skipped] str_write_long_double(): with this C library, no test can let printf() fail.\n");
     return 0;
   }
   enum allocator_job_result result = write_long_double(NULL);
   allow_prints();
-  size_t failure_count = unit_test_report("st_write_long_double()", "it says that there is no memory when printf() fails, and writes nothing", result == ALLOCATOR_JOB_FAILED);
+  size_t failure_count = unit_test_report("str_write_long_double()", "it says that there is no memory when printf() fails, and writes nothing", result == ALLOCATOR_JOB_FAILED);
   result = write_long_double(NULL);
-  failure_count += unit_test_report("st_write_long_double()", "it writes the next text when printf() writes again", result == ALLOCATOR_JOB_DONE);
+  failure_count += unit_test_report("str_write_long_double()", "it writes the next text when printf() writes again", result == ALLOCATOR_JOB_DONE);
   return failure_count;
 }
 
@@ -408,20 +408,20 @@ size_t run_allocation_unit_tests(void) {
   // has no closing zero byte, and where the decimal sign is no point. Up to 127 characters, the
   // copy needs no memory.
   static const struct allocating_job jobs[] = {
-    {"st_copy_text()", copy_text, 1, "C", "0.5"},
-    {"st_copy_characters()", copy_characters, 1, "C", "0.5"},
-    {"st_copy_optional_text()", copy_optional_text, 1, "C", "0.5"},
-    {"st_write_long_double()", write_long_double, 0, "C", "0.5"},
-    {"st_parse_double()", parse_double, 0, "C", "0.5"},
-    {"st_parse_double() in Spanish", parse_double, 0, "es_ES.utf8", "0,5"},
-    {"st_parse_double() in Spanish, 128 characters", parse_long_text, 1, "es_ES.utf8", "0,5"},
-    {"st_parse_long_double() in Spanish", parse_long_double, 0, "es_ES.utf8", "0,5"},
-    {"st_parse_long_double() in Spanish, 128 characters", parse_long_double_text, 1, "es_ES.utf8", "0,5"},
-    {"st_parse_double_characters(), 127 characters", parse_short_characters, 0, "C", "0.5"},
-    {"st_parse_double_characters() in Spanish, 127 characters", parse_short_characters, 0, "es_ES.utf8", "0,5"},
-    {"st_parse_double_characters(), 128 characters", parse_long_characters, 1, "C", "0.5"},
-    {"st_parse_double_characters() in Spanish, 128 characters", parse_long_characters, 2, "es_ES.utf8", "0,5"},
-    {"st_write_short_double() in Spanish", write_short_double, 0, "es_ES.utf8", "0,5"},
+    {"str_copy_text()", copy_text, 1, "C", "0.5"},
+    {"str_copy_characters()", copy_characters, 1, "C", "0.5"},
+    {"str_copy_optional_text()", copy_optional_text, 1, "C", "0.5"},
+    {"str_write_long_double()", write_long_double, 0, "C", "0.5"},
+    {"str_parse_double()", parse_double, 0, "C", "0.5"},
+    {"str_parse_double() in Spanish", parse_double, 0, "es_ES.utf8", "0,5"},
+    {"str_parse_double() in Spanish, 128 characters", parse_long_text, 1, "es_ES.utf8", "0,5"},
+    {"str_parse_long_double() in Spanish", parse_long_double, 0, "es_ES.utf8", "0,5"},
+    {"str_parse_long_double() in Spanish, 128 characters", parse_long_double_text, 1, "es_ES.utf8", "0,5"},
+    {"str_parse_double_characters(), 127 characters", parse_short_characters, 0, "C", "0.5"},
+    {"str_parse_double_characters() in Spanish, 127 characters", parse_short_characters, 0, "es_ES.utf8", "0,5"},
+    {"str_parse_double_characters(), 128 characters", parse_long_characters, 1, "C", "0.5"},
+    {"str_parse_double_characters() in Spanish, 128 characters", parse_long_characters, 2, "es_ES.utf8", "0,5"},
+    {"str_write_short_double() in Spanish", write_short_double, 0, "es_ES.utf8", "0,5"},
   };
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {

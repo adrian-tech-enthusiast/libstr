@@ -33,7 +33,7 @@
  * @return bool
  *   True for NULL and for "". A blank is something to read.
  */
-bool st_is_empty(const char *text);
+bool str_is_empty(const char *text);
 
 /**
  * Tell whether some characters are the same as a whole other text: the name in "--name=value", for
@@ -49,7 +49,7 @@ bool st_is_empty(const char *text);
  * @return bool
  *   True when both have the same bytes and the same length; false also when one of them is NULL.
  */
-bool st_is_same_text(const char *text, size_t length, const char *expected);
+bool str_is_same_text(const char *text, size_t length, const char *expected);
 
 /**
  * Tell what follows the beginning of a text: "12" for "after-12" and "after-".
@@ -64,7 +64,7 @@ bool st_is_same_text(const char *text, size_t length, const char *expected);
  *   follows. NULL when the text begins with something else, or one of the two is NULL. So the
  *   result can be the text of the next call, and only the last one has to be looked at.
  */
-const char* st_text_after(const char *text, const char *beginning);
+const char* str_text_after(const char *text, const char *beginning);
 
 /**
  * Tell whether an array has a text at each of its places. An empty text is one.
@@ -78,7 +78,7 @@ const char* st_text_after(const char *text, const char *beginning);
  *   True when none of them is NULL, also when it has no places. False also when the array is NULL
  *   and should have some.
  */
-bool st_are_given(const char *const *texts, size_t count);
+bool str_are_given(const char *const *texts, size_t count);
 
 /**
  * Tell whether a text is in an array of texts, and where.
@@ -96,7 +96,7 @@ bool st_are_given(const char *const *texts, size_t count);
  * @return bool
  *   True when it is there; false also when the text or the array is NULL.
  */
-bool st_has_text(const char *text, const char *const *texts, size_t *place_out, size_t count);
+bool str_has_text(const char *text, const char *const *texts, size_t *place_out, size_t count);
 
 /**
  * Count the different texts of an array: 2 for "red", "blue" and "red".
@@ -112,7 +112,7 @@ bool st_has_text(const char *text, const char *const *texts, size_t *place_out, 
  * @return size_t
  *   How many different texts there are; 0 when the array is NULL.
  */
-size_t st_count_different_texts(const char *const *texts, size_t count);
+size_t str_count_different_texts(const char *const *texts, size_t count);
 
 /**
  * Count the edits that turn one text into another. Each edit adds, drops or changes one character.
@@ -140,6 +140,6 @@ size_t st_count_different_texts(const char *const *texts, size_t count);
  *   The smallest number of edits, which is 0 for the same text. SIZE_MAX when there is too little
  *   room, or a pointer is NULL: no text is further away.
  */
-size_t st_count_edits(const char *text, size_t length, const char *expected, size_t *workspace, size_t room);
+size_t str_count_edits(const char *text, size_t length, const char *expected, size_t *workspace, size_t room);
 
 #endif // STR_QUESTION_H

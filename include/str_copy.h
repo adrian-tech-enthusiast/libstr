@@ -38,7 +38,7 @@
  *   The copy, which the caller frees with allocator_free(). NULL when the text is NULL, or the
  *   memory is missing.
  */
-char* st_copy_text(const char *text);
+char* str_copy_text(const char *text);
 
 /**
  * Copy the first characters of a text to a new block, and add a closing zero byte.
@@ -52,12 +52,12 @@ char* st_copy_text(const char *text);
  *   The copy, which the caller frees with allocator_free(). NULL when the text is NULL, the length
  *   is too large for a block, or the memory is missing.
  */
-char* st_copy_characters(const char *text, size_t length);
+char* str_copy_characters(const char *text, size_t length);
 
 /**
  * Copy a text that may be missing: a field of a struct that can stay empty, for example.
  *
- * st_copy_text() gives NULL for no text and for no memory. Here the two are different.
+ * str_copy_text() gives NULL for no text and for no memory. Here the two are different.
  *
  * @param const char *text
  *   The text, or NULL.
@@ -65,10 +65,10 @@ char* st_copy_characters(const char *text, size_t length);
  *   Receives the copy, which the caller frees with allocator_free(). It receives NULL when there is
  *   no text, and when the memory is missing.
  *
- * @return enum st_status
- *   ST_OK, also without a text; ST_NO_MEMORY; ST_BAD_ARGUMENT when copy_out is NULL.
+ * @return enum str_status
+ *   STR_OK, also without a text; STR_NO_MEMORY; STR_BAD_ARGUMENT when copy_out is NULL.
  */
-enum st_status st_copy_optional_text(const char *text, char **copy_out);
+enum str_status str_copy_optional_text(const char *text, char **copy_out);
 
 /**
  * Copy a text into an array, or as much of its start as fits.
@@ -87,11 +87,11 @@ enum st_status st_copy_optional_text(const char *text, char **copy_out);
  *   The number of bytes of the array, with the one for the closing zero byte. With 0, nothing is
  *   written.
  */
-void st_copy_text_into(const char *text, char *copy_out, size_t size);
+void str_copy_text_into(const char *text, char *copy_out, size_t size);
 
 /**
  * Copy the first characters of a text into an array, or as many of them as fit. In everything else
- * it is like st_copy_text_into().
+ * it is like str_copy_text_into().
  *
  * @param const char *text
  *   The text. It needs no closing zero byte when it has as many characters as length says.
@@ -102,7 +102,7 @@ void st_copy_text_into(const char *text, char *copy_out, size_t size);
  * @param size_t size
  *   The number of bytes of the array, with the one for the closing zero byte.
  */
-void st_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size);
+void str_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size);
 
 /**
  * End a text that snprintf() may have cut with a whole character.
@@ -121,17 +121,17 @@ void st_copy_characters_into(const char *text, size_t length, char *copy_out, si
  * @param int length
  *   What snprintf() returned: the length of the whole text, or a number below 0 after an error.
  */
-void st_end_cut_text(char *text, size_t size, int length);
+void str_end_cut_text(char *text, size_t size, int length);
 
 /**
  * Free the texts of an array, and the array itself.
  *
  * @param char **texts
- *   The array. It and each of its texts came from the allocator, as the copies of st_copy_text()
+ *   The array. It and each of its texts came from the allocator, as the copies of str_copy_text()
  *   do. A place without a text holds NULL. An array that is NULL has nothing to free.
  * @param size_t count
  *   How many places it has.
  */
-void st_free_texts(char **texts, size_t count);
+void str_free_texts(char **texts, size_t count);
 
 #endif // STR_COPY_H

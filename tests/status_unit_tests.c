@@ -38,9 +38,9 @@ struct status_case {
   /**
    * The status.
    *
-   * @var enum st_status status.
+   * @var enum str_status status.
    */
-  enum st_status status;
+  enum str_status status;
 
   /**
    * The sentence that it should have.
@@ -54,20 +54,20 @@ struct status_case {
  * Every status, and the numbers on both sides.
  */
 static const struct status_case status_cases[] = {
-  {"the sentence of ST_OK", ST_OK, "It worked."},
-  {"the sentence of ST_BAD_ARGUMENT", ST_BAD_ARGUMENT, "The call is wrong: a pointer is NULL."},
-  {"the sentence of ST_NO_MEMORY", ST_NO_MEMORY, "There is not enough memory."},
-  {"the sentence of ST_TOO_LARGE", ST_TOO_LARGE, "The number is too large for its type."},
-  {"the sentence of ST_WRONG_FORM", ST_WRONG_FORM, "The text doesn't have the right form."},
-  {"the sentence of the number behind the last status", (enum st_status)5, "This number is no status of libstr."},
-  {"the sentence of -1", (enum st_status)-1, "This number is no status of libstr."},
+  {"the sentence of STR_OK", STR_OK, "It worked."},
+  {"the sentence of STR_BAD_ARGUMENT", STR_BAD_ARGUMENT, "The call is wrong: a pointer is NULL."},
+  {"the sentence of STR_NO_MEMORY", STR_NO_MEMORY, "There is not enough memory."},
+  {"the sentence of STR_TOO_LARGE", STR_TOO_LARGE, "The number is too large for its type."},
+  {"the sentence of STR_WRONG_FORM", STR_WRONG_FORM, "The text doesn't have the right form."},
+  {"the sentence of the number behind the last status", (enum str_status)5, "This number is no status of libstr."},
+  {"the sentence of -1", (enum str_status)-1, "This number is no status of libstr."},
 };
 
 /** {@inheritdoc} */
 size_t run_status_unit_tests(void) {
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(status_cases) / sizeof(status_cases[0]); i++) {
-    const char *text = st_status_text(status_cases[i].status);
+    const char *text = str_status_text(status_cases[i].status);
     failure_count += unit_test_text(status_cases[i].name, text, status_cases[i].expected);
   }
   return failure_count;

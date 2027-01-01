@@ -18,7 +18,7 @@
  * @brief Build a text that grows at its end. number_write.c writes the numbers in it.
  *
  * Each piece asks make_room() first. A piece that finds no room is remembered, and every later one
- * is left out too. So the caller can append many pieces, and st_buffer_finish() tells the end.
+ * is left out too. So the caller can append many pieces, and str_buffer_finish() tells the end.
  */
 
 #include <stdbool.h>
@@ -33,7 +33,7 @@
 /**
  * A text that grows, and the room that it has.
  */
-struct st_buffer {
+struct str_buffer {
 
   /**
    * The text. It has its closing zero byte from the first piece on. NULL while there is no block.
@@ -67,18 +67,18 @@ struct st_buffer {
 /**
  * Give the text a larger block.
  *
- * @param struct st_buffer *buffer
+ * @param struct str_buffer *buffer
  *   The buffer. It changes on success only.
  * @param size_t added_length
  *   The number of characters that must fit behind the text.
  *
- * @return enum st_status
- *   ST_OK, or ST_NO_MEMORY, also when the text would be too long for a block.
+ * @return enum str_status
+ *   STR_OK, or STR_NO_MEMORY, also when the text would be too long for a block.
  */
-static enum st_status grow(struct st_buffer *buffer, size_t added_length) {
+static enum str_status grow(struct str_buffer *buffer, size_t added_length) {
   // The new length and its closing zero byte must fit a size_t.
   if (added_length >= SIZE_MAX - buffer->length) {
-    return ST_NO_MEMORY;
+    return STR_NO_MEMORY;
   }
   size_t needed_size = buffer->length + added_length + 1;
 
@@ -88,57 +88,57 @@ static enum st_status grow(struct st_buffer *buffer, size_t added_length) {
   size_t size = num_larger_size(needed_size, doubled_size);
   char *text = allocator_resize(buffer->text, size, sizeof(char));
   if (text == NULL) {
-    return ST_NO_MEMORY;
+    return STR_NO_MEMORY;
   }
   buffer->text = text;
   buffer->size = size;
-  return ST_OK;
+  return STR_OK;
 }
 
 /**
  * Make room for one piece. When there is none, this piece and every later one are left out.
  *
- * @param struct st_buffer *buffer
+ * @param struct str_buffer *buffer
  *   The buffer.
  * @param size_t length
  *   The number of characters of the piece.
  *
- * @return enum st_status
- *   ST_OK when there is room for it and for the closing zero byte, otherwise ST_NO_MEMORY.
+ * @return enum str_status
+ *   STR_OK when there is room for it and for the closing zero byte, otherwise STR_NO_MEMORY.
  */
-static enum st_status make_room(struct st_buffer *buffer, size_t length) {
+static enum str_status make_room(struct str_buffer *buffer, size_t length) {
   if (buffer->is_refused) {
-    return ST_NO_MEMORY;
+    return STR_NO_MEMORY;
   }
   if (length < buffer->size - buffer->length) {
-    return ST_OK;
+    return STR_OK;
   }
-  enum st_status status = grow(buffer, length);
-  buffer->is_refused = (status != ST_OK);
+  enum str_status status = grow(buffer, length);
+  buffer->is_refused = (status != STR_OK);
   return status;
 }
 
 /** {@inheritdoc} */
-struct st_buffer* st_buffer_create(size_t capacity) {
-  struct st_buffer *buffer = allocator_allocate_zeroed(1, sizeof(*buffer));
+struct str_buffer* str_buffer_create(size_t capacity) {
+  struct str_buffer *buffer = allocator_allocate_zeroed(1, sizeof(*buffer));
   if (buffer == NULL) {
     return NULL;
   }
-  if (make_room(buffer, capacity) != ST_OK) {
-    st_buffer_destroy(&buffer);
+  if (make_room(buffer, capacity) != STR_OK) {
+    str_buffer_destroy(&buffer);
     return NULL;
   }
   return buffer;
 }
 
 /** {@inheritdoc} */
-void st_buffer_append(struct st_buffer *buffer, const char *text) {
+void str_buffer_append(struct str_buffer *buffer, const char *text) {
   size_t length = (text != NULL) ? strlen(text) : 0;
-  st_buffer_append_characters(buffer, text, length);
+  str_buffer_append_characters(buffer, text, length);
 }
 
 /** {@inheritdoc} */
-void st_buffer_append_characters(struct st_buffer *buffer, const char *characters, size_t length) {
+void str_buffer_append_characters(struct str_buffer *buffer, const char *characters, size_t length) {
   if (buffer == NULL) {
     return;
   }
@@ -148,7 +148,7 @@ void st_buffer_append_characters(struct st_buffer *buffer, const char *character
   }
 
   // Before anything is read: a length that no block can have is a hole too.
-  if (make_room(buffer, length) != ST_OK) {
+  if (make_room(buffer, length) != STR_OK) {
     return;
   }
   memcpy(&buffer->text[buffer->length], characters, length);
@@ -157,29 +157,29 @@ void st_buffer_append_characters(struct st_buffer *buffer, const char *character
 }
 
 /** {@inheritdoc} */
-size_t st_buffer_length(const struct st_buffer *buffer) {
+size_t str_buffer_length(const struct str_buffer *buffer) {
   return (buffer != NULL) ? buffer->length : 0;
 }
 
 /** {@inheritdoc} */
-void st_buffer_append_double(struct st_buffer *buffer, double value) {
-  char text[ST_DOUBLE_TEXT_SIZE];
-  st_write_double(value, text);
-  st_buffer_append(buffer, text);
+void str_buffer_append_double(struct str_buffer *buffer, double value) {
+  char text[STR_DOUBLE_TEXT_SIZE];
+  str_write_double(value, text);
+  str_buffer_append(buffer, text);
 }
 
 /**
  * Give the text of a buffer, and free the buffer.
  *
- * @param struct st_buffer *buffer
+ * @param struct str_buffer *buffer
  *   The buffer, which is there.
  *
  * @return char*
  *   The text, which the caller frees. NULL when a piece is missing.
  */
-static char* take_text(struct st_buffer *buffer) {
+static char* take_text(struct str_buffer *buffer) {
   // Without any piece, the block has no closing zero byte yet.
-  st_buffer_append(buffer, "");
+  str_buffer_append(buffer, "");
   char *text = buffer->text;
 
   // A text with a hole goes: nobody could see that something is missing.
@@ -192,17 +192,17 @@ static char* take_text(struct st_buffer *buffer) {
 }
 
 /** {@inheritdoc} */
-char* st_buffer_finish(struct st_buffer **buffer) {
+char* str_buffer_finish(struct str_buffer **buffer) {
   if (buffer == NULL || *buffer == NULL) {
     return NULL;
   }
-  struct st_buffer *finished = *buffer;
+  struct str_buffer *finished = *buffer;
   *buffer = NULL;
   return take_text(finished);
 }
 
 /** {@inheritdoc} */
-void st_buffer_destroy(struct st_buffer **buffer) {
+void str_buffer_destroy(struct str_buffer **buffer) {
   if (buffer == NULL || *buffer == NULL) {
     return;
   }

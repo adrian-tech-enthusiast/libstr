@@ -15,7 +15,7 @@
 
 /**
  * @file str_long_double.h
- * @brief Write a long double as a text, and read one from a text. strutils.h doesn't include this
+ * @brief Write a long double as a text, and read one from a text. str.h doesn't include this
  *   header.
  */
 
@@ -26,43 +26,43 @@
 #include "str_status_codes.h"
 
 /**
- * Room for the text of any long double that st_write_long_double() writes: the sign, all digits of
+ * Room for the text of any long double that str_write_long_double() writes: the sign, all digits of
  * the largest one before the point, the point, 13 decimals and the closing zero byte.
  */
-#define ST_LONG_DOUBLE_TEXT_SIZE (LDBL_MAX_10_EXP + 17)
+#define STR_LONG_DOUBLE_TEXT_SIZE (LDBL_MAX_10_EXP + 17)
 
 /**
  * Write a long double as a text for a person to read.
  *
  * It has 13 decimals, and no exponent. So a number loses its later digits, and a small one becomes
  * 0, with its sign: -1e-20 is "-0.0000000000000". For a text that a program reads back, take
- * st_write_double(). Infinity and "not a number" become "inf" and "nan", the second one always
+ * str_write_double(). Infinity and "not a number" become "inf" and "nan", the second one always
  * without a sign.
  *
  * @param long double value
  *   The number.
- * @param char text_out[ST_LONG_DOUBLE_TEXT_SIZE]
+ * @param char text_out[STR_LONG_DOUBLE_TEXT_SIZE]
  *   Receives the text with its closing zero byte, on success only. The compiler can't see how much
  *   room is behind a plain char *.
  *
- * @return enum st_status
- *   ST_OK. ST_BAD_ARGUMENT without a place. ST_NO_MEMORY when printf() has none: it needs some for
- *   a number with very many digits.
+ * @return enum str_status
+ *   STR_OK. STR_BAD_ARGUMENT without a place. STR_NO_MEMORY when printf() has none: it needs some
+ *   for a number with very many digits.
  */
-enum st_status st_write_long_double(long double value, char text_out[ST_LONG_DOUBLE_TEXT_SIZE]);
+enum str_status str_write_long_double(long double value, char text_out[STR_LONG_DOUBLE_TEXT_SIZE]);
 
 /**
  * Read a decimal number from a whole text as a long double, or refuse the text. In everything but
- * the type it is like st_parse_double().
+ * the type it is like str_parse_double().
  *
  * @param const char *text
  *   The text, with its closing zero byte.
  * @param long double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_status
- *   As for st_parse_double().
+ * @return enum str_status
+ *   As for str_parse_double().
  */
-enum st_status st_parse_long_double(const char *text, long double *value_out);
+enum str_status str_parse_long_double(const char *text, long double *value_out);
 
 #endif // STR_LONG_DOUBLE_H

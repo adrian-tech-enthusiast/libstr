@@ -100,9 +100,9 @@ static const struct cut_case start_cases[] = {
  */
 static void copy_start(const char *text, size_t length, size_t whole_length, char *copy, size_t size) {
   if (length > whole_length) {
-    st_copy_text_into(text, copy, size);
+    str_copy_text_into(text, copy, size);
   } else {
-    st_copy_characters_into(text, length, copy, size);
+    str_copy_characters_into(text, length, copy, size);
   }
 }
 
@@ -160,7 +160,7 @@ static size_t check_copied_start(const struct cut_case *expected) {
       }
     }
   }
-  return unit_test_report("st_copy_characters_into()", expected->name, wrong_count == 0);
+  return unit_test_report("str_copy_characters_into()", expected->name, wrong_count == 0);
 }
 
 /**
@@ -186,30 +186,30 @@ static size_t check_copied_starts(void) {
  */
 static size_t check_special_starts(void) {
   char copy[] = "########";
-  st_copy_characters_into("caf\xC3\xA9", SIZE_MAX, copy, sizeof(copy));
-  size_t failure_count = unit_test_text("st_copy_characters_into(): the largest length stands for the whole text", copy, "caf\xC3\xA9");
-  st_copy_text_into("caf\xE9", copy, sizeof(copy));
-  failure_count += unit_test_text("st_copy_text_into(): a name of Latin-1 that fits is whole", copy, "caf\xE9");
-  st_copy_characters_into(NULL, 3, copy, sizeof(copy));
-  failure_count += unit_test_text("st_copy_characters_into(): no text gives an empty copy", copy, "");
+  str_copy_characters_into("caf\xC3\xA9", SIZE_MAX, copy, sizeof(copy));
+  size_t failure_count = unit_test_text("str_copy_characters_into(): the largest length stands for the whole text", copy, "caf\xC3\xA9");
+  str_copy_text_into("caf\xE9", copy, sizeof(copy));
+  failure_count += unit_test_text("str_copy_text_into(): a name of Latin-1 that fits is whole", copy, "caf\xE9");
+  str_copy_characters_into(NULL, 3, copy, sizeof(copy));
+  failure_count += unit_test_text("str_copy_characters_into(): no text gives an empty copy", copy, "");
   copy[0] = UNTOUCHED_BYTE;
-  st_copy_text_into(NULL, copy, sizeof(copy));
-  failure_count += unit_test_text("st_copy_text_into(): no text gives an empty copy", copy, "");
+  str_copy_text_into(NULL, copy, sizeof(copy));
+  failure_count += unit_test_text("str_copy_text_into(): no text gives an empty copy", copy, "");
   copy[0] = UNTOUCHED_BYTE;
-  st_copy_characters_into("abc", 3, copy, 0);
-  st_copy_text_into("abc", copy, 0);
-  failure_count += unit_test_report("st_copy_text_into()", "with a size of 0, nothing is written", copy[0] == UNTOUCHED_BYTE);
+  str_copy_characters_into("abc", 3, copy, 0);
+  str_copy_text_into("abc", copy, 0);
+  failure_count += unit_test_report("str_copy_text_into()", "with a size of 0, nothing is written", copy[0] == UNTOUCHED_BYTE);
 
   // It may not crash.
-  st_copy_characters_into("abc", 3, NULL, 4);
-  st_copy_text_into("abc", NULL, 4);
+  str_copy_characters_into("abc", 3, NULL, 4);
+  str_copy_text_into("abc", NULL, 4);
 
   char text[] = "one-two-three";
-  st_copy_text_into(&text[4], text, sizeof(text));
-  failure_count += unit_test_text("st_copy_text_into(): a text that stands in the array, behind its place", text, "two-three");
+  str_copy_text_into(&text[4], text, sizeof(text));
+  failure_count += unit_test_text("str_copy_text_into(): a text that stands in the array, behind its place", text, "two-three");
   size_t room = sizeof(text) - 4;
-  st_copy_text_into(text, &text[4], room);
-  return failure_count + unit_test_text("st_copy_text_into(): a text that stands in the array, in front of its place", text, "two-two-three");
+  str_copy_text_into(text, &text[4], room);
+  return failure_count + unit_test_text("str_copy_text_into(): a text that stands in the array, in front of its place", text, "two-two-three");
 }
 
 /**
@@ -225,24 +225,24 @@ static size_t check_question_before_copy(void) {
   for (size_t size = 1; size <= sizeof(text) + 2; size++) {
     char copy[sizeof(text) + 2];
     bool is_missing = (strlen(text) >= size);
-    st_copy_text_into(text, copy, size);
+    str_copy_text_into(text, copy, size);
     bool is_whole = (strcmp(copy, text) == 0);
     wrong_count += (is_missing == is_whole) ? 1 : 0;
   }
-  size_t failure_count = unit_test_report("st_copy_text_into()", "strlen(text) >= size says for every size whether something is missing", wrong_count == 0);
+  size_t failure_count = unit_test_report("str_copy_text_into()", "strlen(text) >= size says for every size whether something is missing", wrong_count == 0);
   char fitting[sizeof(text)] = "";
-  st_copy_text_into(text, fitting, sizeof(fitting));
-  failure_count += unit_test_text("st_copy_text_into(): a text that just fits is whole", fitting, text);
+  str_copy_text_into(text, fitting, sizeof(fitting));
+  failure_count += unit_test_text("str_copy_text_into(): a text that just fits is whole", fitting, text);
   char shorter[sizeof(text) - 1] = "";
-  st_copy_text_into(text, shorter, sizeof(shorter));
-  failure_count += unit_test_text("st_copy_text_into(): a text that is one byte too long loses its last character", shorter, "caf\xC3\xA9 au lai");
+  str_copy_text_into(text, shorter, sizeof(shorter));
+  failure_count += unit_test_text("str_copy_text_into(): a text that is one byte too long loses its last character", shorter, "caf\xC3\xA9 au lai");
   char small[5] = "";
-  st_copy_text_into(text, small, sizeof(small));
-  return failure_count + unit_test_text("st_copy_text_into(): a character that doesn't fit whole is left away", small, "caf");
+  str_copy_text_into(text, small, sizeof(small));
+  return failure_count + unit_test_text("str_copy_text_into(): a character that doesn't fit whole is left away", small, "caf");
 }
 
 /**
- * Print a text into a block of its size, and let st_end_cut_text() end it.
+ * Print a text into a block of its size, and let str_end_cut_text() end it.
  *
  * @param const struct cut_case *expected
  *   The text, and how long each start is.
@@ -258,7 +258,7 @@ static bool is_cut_ended(const struct cut_case *expected, size_t size) {
     return false;
   }
   int length = snprintf(text, size, "%s", expected->text);
-  st_end_cut_text(text, size, length);
+  str_end_cut_text(text, size, length);
   size_t text_length = strlen(expected->text);
 
   // A whole text stays as it is, also when it ends in the middle of a character.
@@ -286,22 +286,22 @@ static size_t check_cut_texts(void) {
         wrong_count++;
       }
     }
-    failure_count += unit_test_report("st_end_cut_text()", start_cases[i].name, wrong_count == 0);
+    failure_count += unit_test_report("str_end_cut_text()", start_cases[i].name, wrong_count == 0);
   }
 
   // Without a closing zero byte, as C allows it after an error.
   char text[3] = {'a', 'b', 'c'};
-  st_end_cut_text(text, sizeof(text), -1);
-  failure_count += unit_test_report("st_end_cut_text()", "after an error of snprintf(), the text is empty", text[0] == '\0');
+  str_end_cut_text(text, sizeof(text), -1);
+  failure_count += unit_test_report("str_end_cut_text()", "after an error of snprintf(), the text is empty", text[0] == '\0');
   text[0] = '\0';
-  st_end_cut_text(text, 1, 5);
-  failure_count += unit_test_report("st_end_cut_text()", "with a size of 1, there is room for the zero byte only", text[0] == '\0');
+  str_end_cut_text(text, 1, 5);
+  failure_count += unit_test_report("str_end_cut_text()", "with a size of 1, there is room for the zero byte only", text[0] == '\0');
   char first_byte[] = "\xC3";
-  st_end_cut_text(first_byte, 0, 5);
-  failure_count += unit_test_report("st_end_cut_text()", "with a size of 0, nothing is written", first_byte[0] == '\xC3');
+  str_end_cut_text(first_byte, 0, 5);
+  failure_count += unit_test_report("str_end_cut_text()", "with a size of 0, nothing is written", first_byte[0] == '\xC3');
 
   // It may not crash.
-  st_end_cut_text(NULL, 3, 5);
+  str_end_cut_text(NULL, 3, 5);
   return failure_count;
 }
 
