@@ -78,7 +78,7 @@ static enum str_status start_text(struct str_buffer *buffer, size_t capacity) {
 }
 
 /**
- * Make a place for one piece. When there is none, this piece and every later one are left out.
+ * Make the text longer for one piece. Without memory, this piece and every later one are left out.
  *
  * @param struct str_buffer *buffer
  *   The buffer.
@@ -86,21 +86,18 @@ static enum str_status start_text(struct str_buffer *buffer, size_t capacity) {
  *   The number of characters of the piece, at least 1.
  *
  * @return char*
- *   Where the piece goes, with one more character behind it for the closing zero byte; NULL
- *   without memory, and after a piece that was refused.
+ *   The first of the new characters, which stands behind the old closing zero byte; NULL without
+ *   memory, and after a piece that was refused.
  */
-static char* make_place(struct str_buffer *buffer, size_t length) {
+static char* add_characters(struct str_buffer *buffer, size_t length) {
   if (buffer->is_refused) {
     return NULL;
   }
   char *added = allocator_list_add_many(&buffer->characters, length);
   if (added == NULL) {
     buffer->is_refused = true;
-    return NULL;
   }
-
-  // The piece begins where the closing zero byte stands, so that one moves to the new end.
-  return added - 1;
+  return added;
 }
 
 /** {@inheritdoc} */
@@ -136,12 +133,15 @@ void str_buffer_append_characters(struct str_buffer *buffer, const char *charact
   }
 
   // Before anything is read: a length that no block can have is a hole too.
-  char *place = make_place(buffer, length);
-  if (place == NULL) {
+  char *added = add_characters(buffer, length);
+  if (added == NULL) {
     return;
   }
-  memcpy(place, characters, length);
-  place[length] = '\0';
+
+  // The piece begins where the old closing zero byte stands, and the last new character is the
+  // closing zero byte now.
+  memcpy(added - 1, characters, length);
+  added[length - 1] = '\0';
 }
 
 /** {@inheritdoc} */
