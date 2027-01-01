@@ -84,6 +84,10 @@ needs it no more. What it did takes a line or two with a `const char *rest` of t
 
 `str_take_line()` stays in `str_reader.h`.
 
+**New in version 6.5,** and nothing has to change for it: `str_is_same_in_any_case()` compares two
+texts without regard to capitals. It can take the place of `strncasecmp()` and of a loop over
+`tolower()`. Both follow the language of the program, so in Turkish the letters I and i differ.
+
 ## From version 4 to version 5
 
 One struct did two jobs in version 4: it read a text and built one. Now each job has a struct of its

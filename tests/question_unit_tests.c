@@ -18,10 +18,12 @@
  * @brief The tests of the short questions about a text.
  */
 
+#include <limits.h>
 #include <stdbool.h>
 #include <string.h>
 #include <allocator.h>
 #include <test.h>
+#include <test_surroundings.h>
 #include "../include/str_question.h"
 #include "question_unit_tests.h"
 
@@ -29,6 +31,12 @@
  * What a place holds before a call, so that one that isn't written is seen.
  */
 #define UNTOUCHED_PLACE 99
+
+/**
+ * A function that compares characters with another text: str_is_same_text() or
+ * str_is_same_in_any_case().
+ */
+typedef bool (*same_function)(const char *text, size_t length, const char *expected);
 
 /**
  * Some characters, another text, and whether they are the same.
@@ -69,19 +77,30 @@ struct same_case {
    * @var bool is_same.
    */
   bool is_same;
+
+  /**
+   * True when they are the same without regard to capitals.
+   *
+   * @var bool is_same_in_any_case.
+   */
+  bool is_same_in_any_case;
 };
 
 /**
  * Ask whether characters are the same as another text, with both in blocks of exactly their
  * size. So the memory checks that run the tests see a read behind one of them.
  *
+ * @param same_function is_same
+ *   The function that compares them.
  * @param const struct same_case *line
- *   Both texts, and the answer.
+ *   Both texts.
+ * @param bool expected_answer
+ *   The right answer.
  *
  * @return bool
  *   True when the answer is right; false also without memory for the blocks.
  */
-static bool is_same_in_blocks(const struct same_case *line) {
+static bool is_right_in_blocks(same_function is_same, const struct same_case *line, bool expected_answer) {
   size_t expected_size = strlen(line->expected) + 1;
 
   // A length of 0 needs a block too, so the characters stand behind one byte.
@@ -91,8 +110,8 @@ static bool is_same_in_blocks(const struct same_case *line) {
   if (text != NULL && expected != NULL) {
     memcpy(&text[1], line->text, line->length);
     memcpy(expected, line->expected, expected_size);
-    bool is_same = str_is_same_text(&text[1], line->length, expected);
-    is_right = (is_same == line->is_same);
+    bool answer = is_same(&text[1], line->length, expected);
+    is_right = (answer == expected_answer);
   }
   allocator_free(text);
   allocator_free(expected);
@@ -107,28 +126,99 @@ static bool is_same_in_blocks(const struct same_case *line) {
  */
 static size_t check_same_texts(void) {
   static const struct same_case cases[] = {
-    {"a name in front of its value", "name=value", 4, "name", true},
-    {"no characters, and the empty text", "name", 0, "", true},
-    {"the last character differs", "namo", 4, "name", false},
-    {"the other text is longer", "name", 4, "names", false},
-    {"the other text is shorter", "names", 5, "name", false},
-    {"no characters, and a text", "name", 0, "name", false},
-    {"capital letters", "Name", 4, "name", false},
+    {"a name in front of its value", "name=value", 4, "name", true, true},
+    {"no characters, and the empty text", "name", 0, "", true, true},
+    {"the last character differs", "namo", 4, "name", false, false},
+    {"the other text is longer", "name", 4, "names", false, false},
+    {"the other text is shorter", "names", 5, "name", false, false},
+    {"no characters, and a text", "name", 0, "name", false, false},
+    {"a capital letter", "Name", 4, "name", false, true},
+    {"capital letters in the other text", ".csv", 4, ".CSV", false, true},
+    {"capital letters in both, at other places", "NaMe-10", 7, "nAME-10", false, true},
+    {"a capital letter with an accent, and its small one", "\xC3\x89", 2, "\xC3\xA9", false, false},
+    {"the same letter with an accent, behind a capital one", "N\xC3\x89", 3, "n\xC3\x89", false, true},
     // A comparison alone would end at the zero byte, and look behind the other text then.
-    {"a zero byte among the characters, behind the whole other text", "ab\0cdefghi", 10, "ab", false},
-    {"a zero byte as the last character", "ab", 3, "ab", false},
-    {"a zero byte among as many characters as the other text has", "ab\0d", 4, "abcd", false},
-    {"a zero byte alone, and the empty text", "", 1, "", false},
+    {"a zero byte among the characters, behind the whole other text", "ab\0cdefghi", 10, "ab", false, false},
+    {"a zero byte as the last character", "ab", 3, "ab", false, false},
+    {"a zero byte among as many characters as the other text has", "ab\0d", 4, "abcd", false, false},
+    {"a zero byte alone, and the empty text", "", 1, "", false, false},
   };
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    bool is_right = is_same_in_blocks(&cases[i]);
+    bool is_right = is_right_in_blocks(str_is_same_text, &cases[i], cases[i].is_same);
     failure_count += unit_test_report("str_is_same_text()", cases[i].name, is_right);
+    is_right = is_right_in_blocks(str_is_same_in_any_case, &cases[i], cases[i].is_same_in_any_case);
+    failure_count += unit_test_report("str_is_same_in_any_case()", cases[i].name, is_right);
   }
+  return failure_count;
+}
+
+/**
+ * Check both comparisons without characters, and without another text.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_missing_texts(void) {
   bool is_same = str_is_same_text(NULL, 0, "");
-  failure_count += unit_test_report("str_is_same_text()", "no characters at all are not an empty text", !is_same);
+  size_t failure_count = unit_test_report("str_is_same_text()", "no characters at all are not an empty text", !is_same);
   is_same = str_is_same_text("", 0, NULL);
-  return failure_count + unit_test_report("str_is_same_text()", "nothing to compare with", !is_same);
+  failure_count += unit_test_report("str_is_same_text()", "nothing to compare with", !is_same);
+  is_same = str_is_same_in_any_case(NULL, 0, "");
+  failure_count += unit_test_report("str_is_same_in_any_case()", "no characters at all are not an empty text", !is_same);
+  is_same = str_is_same_in_any_case("", 0, NULL);
+  return failure_count + unit_test_report("str_is_same_in_any_case()", "nothing to compare with", !is_same);
+}
+
+/**
+ * Tell whether two bytes are the same letter, by looking both up in the alphabet.
+ *
+ * @param char first
+ *   The first byte.
+ * @param char second
+ *   The second byte.
+ *
+ * @return bool
+ *   True when they are the same byte, or a letter from A to Z and its small one.
+ */
+static bool is_same_letter(char first, char second) {
+  static const char capital_letters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  static const char small_letters[] = "abcdefghijklmnopqrstuvwxyz";
+  if (first == second) {
+    return true;
+  }
+  for (size_t i = 0; i < sizeof(small_letters) - 1; i++) {
+    bool is_small_second = (first == capital_letters[i] && second == small_letters[i]);
+    bool is_small_first = (first == small_letters[i] && second == capital_letters[i]);
+    if (is_small_second || is_small_first) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Compare each byte with each other one without regard to capitals, in the language that is set.
+ * The bytes right before and behind both alphabets are among them, and those above 127.
+ *
+ * @param void *context
+ *   The name of the check, a const char **.
+ *
+ * @return size_t
+ *   0 when each answer is right, otherwise 1.
+ */
+static size_t check_each_pair(void *context) {
+  const char *const *name = context;
+  size_t wrong_count = 0;
+  for (int first = 0; first <= UCHAR_MAX; first++) {
+    for (int second = 1; second <= UCHAR_MAX; second++) {
+      const char text[] = {(char)first};
+      const char expected[] = {(char)second, '\0'};
+      bool is_same = str_is_same_in_any_case(text, sizeof(text), expected);
+      wrong_count += (is_same != is_same_letter(text[0], expected[0]));
+    }
+  }
+  return unit_test_size(*name, wrong_count, 0);
 }
 
 /**
@@ -296,7 +386,12 @@ static size_t check_different_texts(void) {
 
 /** {@inheritdoc} */
 size_t run_question_unit_tests(void) {
+  const char *name = "str_is_same_in_any_case(): wrong answers for two bytes";
+  const char *turkish_name = "str_is_same_in_any_case(): wrong answers in Turkish, where tolower() leaves the I alone";
   size_t failure_count = check_same_texts();
+  failure_count += check_missing_texts();
+  failure_count += check_each_pair(&name);
+  failure_count += unit_test_in_language("tr_TR.utf8", "0,5", check_each_pair, &turkish_name);
   failure_count += check_empty_texts();
   failure_count += check_given_texts();
   failure_count += check_text_after();

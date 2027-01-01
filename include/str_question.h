@@ -52,6 +52,25 @@ bool str_is_empty(const char *text);
 bool str_is_same_text(const char *text, size_t length, const char *expected);
 
 /**
+ * Tell the same without regard to capitals: "NAME" and "Name" are the same as "name".
+ *
+ * Only the letters A to Z are the same as a to z, whatever language the program has set. Every
+ * other byte has to be the same, so a capital letter with an accent differs from its small one.
+ *
+ * @param const char *text
+ *   The characters. They need no closing zero byte, and more may follow.
+ * @param size_t length
+ *   How many there are.
+ * @param const char *expected
+ *   The other text, with its closing zero byte. It may have capitals too.
+ *
+ * @return bool
+ *   True when both have the same length, and differ in the case of these letters at most; false
+ *   also when one of them is NULL.
+ */
+bool str_is_same_in_any_case(const char *text, size_t length, const char *expected);
+
+/**
  * Tell what follows the beginning of a text: "12" for "after-12" and "after-".
  *
  * @param const char *text
