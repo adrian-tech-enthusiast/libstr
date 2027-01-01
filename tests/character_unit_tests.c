@@ -27,7 +27,8 @@
 #include <allocator.h>
 #include <num.h>
 #include <test.h>
-#include "../include/strutils.h"
+#include "../include/str_character.h"
+#include "../include/str_copy.h"
 #include "character_unit_tests.h"
 
 /**

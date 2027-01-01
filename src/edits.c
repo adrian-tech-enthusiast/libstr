@@ -27,7 +27,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <num.h>
-#include "../include/strutils.h"
+#include "../include/str_question.h"
 
 /**
  * Turn the row of the table into the next one, which has one more character of the first text.

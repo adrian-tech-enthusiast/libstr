@@ -27,6 +27,7 @@
 #include <allocator.h>
 #include <allocator_counter.h>
 #include <test.h>
+#include "../include/str_long_double.h"
 #include "../include/strutils.h"
 #include "allocation_unit_tests.h"
 #include "planned_print.h"

@@ -23,7 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
-#include "../include/strutils.h"
+#include "../include/str_reader.h"
 #include "line_unit_tests.h"
 
 /**

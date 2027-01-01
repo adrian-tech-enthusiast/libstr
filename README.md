@@ -282,8 +282,12 @@ gcc -o my_program my_program.c libstr.a liballocator.a
 
 ## API
 
-Each function is described in [`include/strutils.h`](include/strutils.h), and the answers in
-[`include/str_status_codes.h`](include/str_status_codes.h), which it includes:
+`strutils.h` includes a header for each subject, and each function is described there. A program
+that needs one subject can include that header alone.
+
+### Read a text
+
+[`include/str_reader.h`](include/str_reader.h)
 
 | Function | What it does |
 |---|---|
@@ -294,55 +298,105 @@ Each function is described in [`include/strutils.h`](include/strutils.h), and th
 | `st_reader_take_double()` | takes a number, or says why not |
 | `st_reader_take_between()`, `st_reader_take_characters()` | take the part between two marks, or a number of characters |
 | `st_take_line()` | takes the next line from a text, without a copy |
+
+### Build a text
+
+[`include/str_buffer.h`](include/str_buffer.h)
+
+| Function | What it does |
+|---|---|
 | `st_buffer_create()`, `st_buffer_destroy()` | make an empty buffer, and free it |
 | `st_buffer_append()`, `st_buffer_append_quoted()`, `st_buffer_append_double()` | add to the end of the buffer |
 | `st_buffer_take_text()` | gives you the text, and leaves the buffer empty |
-| `st_itos()`, `st_ldtos()` | write a number as a new text, for a person to read |
+
+### Numbers
+
+[`include/str_number.h`](include/str_number.h)
+
+| Function | What it does |
+|---|---|
+| `st_parse_size()`, `st_parse_double()` | read a text that must be one whole number, or one decimal number, or say why it is refused |
 | `st_parse_plain_size()` | reads a whole number in the one form that a program writes, so `07` is refused |
 | `st_parse_positive_size()` | the same for a number above 0, such as an id that counts from 1 |
-| `st_parse_size()`, `st_parse_double()`, `st_parse_long_double()` | read a text that must be one whole number, or one decimal number, or say why it is refused |
+| `st_parse_hexadecimal_size()` | reads a whole number in hexadecimal digits, in capitals or not |
 | `st_write_double()` | writes a decimal number into a place of yours, with up to 17 significant digits |
 | `st_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
-| `st_parse_hexadecimal_size()` | reads a whole number in hexadecimal digits, in capitals or not |
+| `st_itos()` | writes a whole number as a new text |
 | `st_is_digit()` | tells whether a character is one of the digits 0 to 9 |
 | `st_digits_length()` | tells how many digits a text begins with |
+
+### Copies
+
+[`include/str_copy.h`](include/str_copy.h)
+
+| Function | What it does |
+|---|---|
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
 | `st_copy_optional_string()` | copies a text that may be missing, and tells no text from no memory |
-| `st_free_texts()` | frees the texts of an array, and the array itself |
 | `st_copy_start()` | copies as much of a text as fits into an array, without cutting a character |
-| `st_end_cut_text()` | ends a text that `snprintf()` has cut with a whole character |
-| `st_write_utf8()` | writes a character of Unicode as UTF-8 |
-| `st_text_end()` | gives the end of a long text, such as a path in a message, without cutting a character |
-| `st_text_start()` | gives the length of the longest start of a text that fits, without cutting a character |
-| `st_control_length()` | tells whether a text begins with a control character, and how many bytes that has |
-| `st_replace_controls()` | replaces each control character with a space |
-| `st_count_characters()` | counts the characters of a text in UTF-8 |
-| `st_byte_order_mark_length()` | tells whether a text begins with a byte-order mark, and how many bytes that has |
+| `st_free_texts()` | frees the texts of an array, and the array itself |
+
+### Questions
+
+[`include/str_question.h`](include/str_question.h)
+
+| Function | What it does |
+|---|---|
 | `st_is_empty()`, `st_are_given()` | tell whether there is nothing to read, and whether an array has a text at each place |
 | `st_is_same_text()` | tells whether some characters are the same as a whole other text |
 | `st_text_after()` | gives what follows the beginning of a text |
 | `st_has_text()` | tells whether a text is in an array of texts, and where |
 | `st_count_different_texts()` | counts the different texts of an array |
 | `st_count_edits()` | counts the edits that turn one text into another, to find the word that a user probably meant |
+
+### Characters of UTF-8
+
+[`include/str_character.h`](include/str_character.h)
+
+| Function | What it does |
+|---|---|
+| `st_write_utf8()` | writes a character of Unicode as UTF-8 |
+| `st_text_end()` | gives the end of a long text, such as a path in a message, without cutting a character |
+| `st_text_start()` | gives the length of the longest start of a text that fits, without cutting a character |
+| `st_end_cut_text()` | ends a text that `snprintf()` has cut with a whole character |
+| `st_count_characters()` | counts the characters of a text in UTF-8 |
+| `st_control_length()` | tells whether a text begins with a control character, and how many bytes that has |
+| `st_replace_controls()` | replaces each control character with a space |
+| `st_byte_order_mark_length()` | tells whether a text begins with a byte-order mark, and how many bytes that has |
+
+### Answers
+
+[`include/str_status_codes.h`](include/str_status_codes.h)
+
+| Function | What it does |
+|---|---|
 | `enum st_status`, `st_status_text()` | how a call ended, and a sentence for it |
+
+### Numbers of type `long double`
+
+[`include/str_long_double.h`](include/str_long_double.h). `strutils.h` doesn't include this one:
+
+| Function | What it does |
+|---|---|
+| `st_ldtos()`, `st_parse_long_double()` | write a `long double` as a new text, for a person to read, and read one |
 
 ## How it is built
 
 Each file of `src/` is one part. The parts call each other only through the functions of
 `include/`, so there is no other header:
 
-| File | What it does |
-|---|---|
-| `string_copy.c` | copies a text, or its first characters, to a new block, and frees an array of texts. `st_copy_start()`, which copies into an array, is in `character.c`, because it cuts between two characters |
-| `number_read.c` | reads a number from a text |
-| `number_write.c` | writes a number as a text, with all digits or with as few as it needs |
-| `reader.c` | takes a text apart: what comes next, a word, the part between two marks, a number |
-| `buffer.c` | builds a text that grows at its end |
-| `question.c` | answers the short questions: is a text empty, is it the same as another one, what follows its beginning, where does it stand in an array, and how many different ones does an array have |
-| `line.c` | takes a text apart line by line, in the place where it stands |
-| `edits.c` | counts the edits between two texts |
-| `character.c` | writes a character as UTF-8, cuts and copies a text between two characters, counts them, finds a control character and a byte-order mark |
-| `status_codes.c` | has a sentence for each answer |
+| File | Header | What it does |
+|---|---|---|
+| `string_copy.c` | `str_copy.h` | copies a text, or its first characters, to a new block, and frees an array of texts. `st_copy_start()`, which copies into an array, is in `character.c`, because it cuts between two characters |
+| `number_read.c` | `str_number.h`, `str_long_double.h` | reads a number from a text |
+| `number_write.c` | `str_number.h`, `str_long_double.h` | writes a number as a text, with all digits or with as few as it needs |
+| `reader.c` | `str_reader.h` | takes a text apart: what comes next, a word, the part between two marks, a number |
+| `buffer.c` | `str_buffer.h` | builds a text that grows at its end |
+| `question.c` | `str_question.h` | answers the short questions: is a text empty, is it the same as another one, what follows its beginning, where does it stand in an array, and how many different ones does an array have |
+| `line.c` | `str_reader.h` | takes a text apart line by line, in the place where it stands |
+| `edits.c` | `str_question.h` | counts the edits between two texts |
+| `character.c` | `str_character.h`, `str_copy.h` | writes a character as UTF-8, cuts and copies a text between two characters, counts them, finds a control character and a byte-order mark |
+| `status_codes.c` | `str_status_codes.h` | has a sentence for each answer |
 
 `string_copy.c`, `number_read.c`, `question.c`, `line.c`, `edits.c` and `status_codes.c` need none
 of the others. `reader.c` needs the first two, `number_write.c` needs `string_copy.c`, `buffer.c`

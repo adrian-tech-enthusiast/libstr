@@ -26,7 +26,8 @@
 #include <string.h>
 #include <allocator.h>
 #include <test.h>
-#include "../include/strutils.h"
+#include "../include/str_long_double.h"
+#include "../include/str_number.h"
 #include "number_write_unit_tests.h"
 
 /**
