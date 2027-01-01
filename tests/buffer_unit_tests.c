@@ -376,8 +376,10 @@ static int check_refused_characters(void) {
   st_buffer_append_characters(buffer, NULL, 0);
   failure_count += check_finished_text("there is no text when no characters at all are a piece", buffer, NULL);
 
-  // No block has so many bytes, so the piece is a hole before one of them is read.
-  static const size_t lengths[] = {SIZE_MAX, SIZE_MAX - 3, SIZE_MAX - 4, SIZE_MAX / 2};
+  // No block has so many bytes, so the piece is a hole before one of them is read. With the three
+  // characters before it and the closing zero byte, the last one is exactly SIZE_MAX bytes. A
+  // shorter piece would ask the system for its block, and the memory checks end such a program.
+  static const size_t lengths[] = {SIZE_MAX, SIZE_MAX - 3, SIZE_MAX - 4};
   for (size_t i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
     buffer = st_buffer_create(8);
     st_buffer_append(buffer, "old");
