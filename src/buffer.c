@@ -133,19 +133,32 @@ struct st_buffer* st_buffer_create(size_t capacity) {
 
 /** {@inheritdoc} */
 void st_buffer_append(struct st_buffer *buffer, const char *text) {
+  size_t length = (text != NULL) ? strlen(text) : 0;
+  st_buffer_append_characters(buffer, text, length);
+}
+
+/** {@inheritdoc} */
+void st_buffer_append_characters(struct st_buffer *buffer, const char *characters, size_t length) {
   if (buffer == NULL) {
     return;
   }
-  if (text == NULL) {
+  if (characters == NULL) {
     buffer->is_refused = true;
     return;
   }
-  size_t length = strlen(text);
+
+  // Before anything is read: a length that no block can have is a hole too.
   if (make_room(buffer, length) != ST_OK) {
     return;
   }
-  memcpy(&buffer->text[buffer->length], text, length + 1);
+  memcpy(&buffer->text[buffer->length], characters, length);
   buffer->length += length;
+  buffer->text[buffer->length] = '\0';
+}
+
+/** {@inheritdoc} */
+size_t st_buffer_length(const struct st_buffer *buffer) {
+  return (buffer != NULL) ? buffer->length : 0;
 }
 
 /** {@inheritdoc} */

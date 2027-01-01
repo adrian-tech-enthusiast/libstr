@@ -315,6 +315,87 @@ static int check_missing_arguments(void) {
 }
 
 /**
+ * Check characters with zero bytes among them, and the length that the buffer tells.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_characters(void) {
+  static const char expected[] = "ab\0cd\0\0e";
+  struct st_buffer *buffer = st_buffer_create(0);
+  size_t first_length = st_buffer_length(buffer);
+  st_buffer_append_characters(buffer, "ab\0c and more", 4);
+  size_t middle_length = st_buffer_length(buffer);
+  st_buffer_append_characters(buffer, "never read", 0);
+  st_buffer_append_characters(buffer, "d\0", 2);
+  st_buffer_append(buffer, "");
+  st_buffer_append_characters(buffer, "\0e", 2);
+  size_t length = st_buffer_length(buffer);
+  char *text = st_buffer_finish(&buffer);
+  int failure_count = unit_test_report("st_buffer_length()", first_length == 0 && middle_length == 4 && length == 8, "it counts each character, also a zero byte, and none for a length of 0");
+
+  // The closing zero byte is the ninth one of both.
+  bool is_same = text != NULL && memcmp(text, expected, sizeof(expected)) == 0;
+  failure_count += unit_test_report("st_buffer_append_characters()", is_same, "zero bytes among the characters are copied like any other, and one closes the text");
+  allocator_free(text);
+  return failure_count;
+}
+
+/**
+ * Check characters that stand in a block of exactly their size, without a closing zero byte. The
+ * memory checks that run the tests see a read behind it.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_characters_in_block(void) {
+  char *block = allocator_allocate(3, sizeof(char));
+  if (block == NULL) {
+    return unit_test_report("st_buffer_append_characters()", 0, "there is memory for a block of three bytes");
+  }
+  memcpy(block, "xyz", 3);
+  struct st_buffer *buffer = st_buffer_create(1);
+  st_buffer_append_characters(buffer, block, 3);
+  st_buffer_append_characters(buffer, block, 2);
+  allocator_free(block);
+  return check_finished_text("characters without a closing zero byte, twice", buffer, "xyzxy");
+}
+
+/**
+ * Check the characters that a buffer can't take, and what it tells about its length then.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_refused_characters(void) {
+  // It may not crash, and nothing is read.
+  st_buffer_append_characters(NULL, "a", 1);
+  size_t length = st_buffer_length(NULL);
+  int failure_count = unit_test_report("st_buffer_length()", length == 0, "no buffer has no characters");
+  struct st_buffer *buffer = st_buffer_create(8);
+  st_buffer_append_characters(buffer, NULL, 0);
+  failure_count += check_finished_text("there is no text when no characters at all are a piece", buffer, NULL);
+
+  // No block has so many bytes, so the piece is a hole before one of them is read. With the three
+  // characters before it and the closing zero byte, the last one is exactly SIZE_MAX bytes. A
+  // shorter piece would ask the system for its block, and the memory checks end such a program.
+  static const size_t lengths[] = {SIZE_MAX, SIZE_MAX - 3, SIZE_MAX - 4};
+  for (size_t i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+    buffer = st_buffer_create(8);
+    st_buffer_append(buffer, "old");
+    st_buffer_append_characters(buffer, "a", lengths[i]);
+    st_buffer_append(buffer, "new");
+    length = st_buffer_length(buffer);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "behind a piece of %zu characters, the length is still the one before it", lengths[i]);
+    failure_count += unit_test_report("st_buffer_length()", length == 3, name);
+    (void)snprintf(name, sizeof(name), "there is no text with a piece of %zu characters", lengths[i]);
+    failure_count += check_finished_text(name, buffer, NULL);
+  }
+  return failure_count;
+}
+
+/**
  * Check that a buffer with more room than there is memory for is refused.
  *
  * The allocator refuses both sizes too, also the 0 to which the larger one would wrap around. So
@@ -414,11 +495,13 @@ static int check_growth(void) {
  *   The text. It has room for every piece of a round.
  * @param const char *piece
  *   The piece.
+ * @param size_t length
+ *   How many characters it has.
  */
-static void expect(struct expected_text *expected, const char *piece) {
-  size_t length = strlen(piece);
-  memcpy(&expected->text[expected->length], piece, length + 1);
+static void expect(struct expected_text *expected, const char *piece, size_t length) {
+  memcpy(&expected->text[expected->length], piece, length);
   expected->length += length;
+  expected->text[expected->length] = '\0';
 }
 
 /**
@@ -434,13 +517,20 @@ static void expect(struct expected_text *expected, const char *piece) {
 static void append_random_piece(struct prng *prng, struct st_buffer *buffer, struct expected_text *expected) {
   char piece[RANDOM_PIECE_LENGTH + 1];
   size_t length = (size_t)prng_next_below(prng, sizeof(piece));
+  uint64_t choice = prng_next_below(prng, 2);
+
+  // A piece with its length can have every byte, and a text every one but the zero byte.
+  uint64_t first_byte = (choice == 0) ? 0 : 1;
   for (size_t i = 0; i < length; i++) {
-    // Every character but the zero byte.
-    piece[i] = (char)(1 + prng_next_below(prng, UINT8_MAX));
+    piece[i] = (char)(first_byte + prng_next_below(prng, UINT8_MAX + 1 - first_byte));
   }
   piece[length] = '\0';
-  expect(expected, piece);
-  st_buffer_append(buffer, piece);
+  expect(expected, piece, length);
+  if (choice == 0) {
+    st_buffer_append_characters(buffer, piece, length);
+  } else {
+    st_buffer_append(buffer, piece);
+  }
 }
 
 /**
@@ -460,8 +550,9 @@ static bool is_random_text_right(struct prng *prng) {
   for (uint64_t i = 0; i < piece_count; i++) {
     append_random_piece(prng, buffer, &expected);
   }
+  size_t length = st_buffer_length(buffer);
   char *text = st_buffer_finish(&buffer);
-  bool is_right = text != NULL && strcmp(text, expected.text) == 0;
+  bool is_right = text != NULL && length == expected.length && memcmp(text, expected.text, length + 1) == 0;
   allocator_free(text);
   return is_right;
 }
@@ -497,6 +588,9 @@ int run_buffer_unit_tests(void) {
   failure_count += check_empty_buffers();
   failure_count += check_finished_buffers();
   failure_count += check_missing_arguments();
+  failure_count += check_characters();
+  failure_count += check_characters_in_block();
+  failure_count += check_refused_characters();
   failure_count += check_largest_capacities();
   failure_count += check_failed_requests();
   failure_count += check_growth();
