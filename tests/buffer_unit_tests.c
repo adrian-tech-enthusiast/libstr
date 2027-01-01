@@ -20,6 +20,7 @@
 
 #include <float.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -510,12 +511,13 @@ static int append_random_piece(struct prng *prng, struct st_buffer *buffer, stru
     piece[i] = (char)(1 + prng_next_below(prng, UINT8_MAX));
   }
   piece[length] = '\0';
-  int is_quoted = (int)prng_next_below(prng, 2);
-  const char *quote = (is_quoted != 0) ? "\"" : "";
+  uint64_t choice = prng_next_below(prng, 2);
+  bool is_quoted = (choice == 1);
+  const char *quote = is_quoted ? "\"" : "";
   expect(expected, quote);
   expect(expected, piece);
   expect(expected, quote);
-  return (is_quoted != 0) ? st_buffer_append_quoted(buffer, piece) : st_buffer_append(buffer, piece);
+  return is_quoted ? st_buffer_append_quoted(buffer, piece) : st_buffer_append(buffer, piece);
 }
 
 /**
@@ -524,10 +526,10 @@ static int append_random_piece(struct prng *prng, struct st_buffer *buffer, stru
  * @param struct prng *prng
  *   The generator.
  *
- * @return int
- *   1 when it is right; otherwise 0.
+ * @return bool
+ *   True when it is right.
  */
-static int is_random_text_right(struct prng *prng) {
+static bool is_random_text_right(struct prng *prng) {
   struct expected_text expected = {.length = 0};
   size_t capacity = (size_t)prng_next_below(prng, RANDOM_TEXT_SIZE);
   uint64_t piece_count = prng_next_below(prng, RANDOM_PIECE_COUNT + 1);
@@ -538,7 +540,7 @@ static int is_random_text_right(struct prng *prng) {
   }
   char *text = st_buffer_take_text(buffer);
   st_buffer_destroy(buffer);
-  int is_right = refused_count == 0 && text != NULL && strcmp(text, expected.text) == 0;
+  bool is_right = refused_count == 0 && text != NULL && strcmp(text, expected.text) == 0;
   allocator_free(text);
   return is_right;
 }

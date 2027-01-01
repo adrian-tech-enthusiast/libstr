@@ -31,6 +31,7 @@
 #include "number_write_unit_tests.h"
 #include "question_unit_tests.h"
 #include "reader_unit_tests.h"
+#include "status_unit_tests.h"
 #include "string_copy_unit_tests.h"
 
 /**
@@ -56,6 +57,7 @@ int main(void) {
     {"questions", run_question_unit_tests},
     {"lines", run_line_unit_tests},
     {"edits", run_edits_unit_tests},
+    {"the sentences", run_status_unit_tests},
     {"missing memory", run_allocation_unit_tests},
   };
   size_t group_count = sizeof(groups) / sizeof(groups[0]);

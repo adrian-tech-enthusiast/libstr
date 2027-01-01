@@ -27,6 +27,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,8 +42,7 @@
 #define DECIMAL_SIGN_SIZE (MB_LEN_MAX + 4)
 
 /**
- * What st_hexadecimal_value() assumes about the letters. C promises it only for
- * the digits.
+ * What find_digit_value() assumes about the letters. C promises it only for the digits.
  */
 _Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to f to follow each other: it counts from the first one");
 
@@ -113,14 +113,14 @@ static const char* skip_exponent(const char *text) {
  * @param const char *text
  *   The text.
  *
- * @return int
- *   1 when the whole text is one number, otherwise 0.
+ * @return bool
+ *   True when the whole text is one number.
  */
-static int is_decimal_number(const char *text) {
+static bool is_decimal_number(const char *text) {
   const char *digits = skip_sign(text);
   const char *exponent = skip_digits_with_point(digits);
   if (exponent == digits) {
-    return 0;
+    return false;
   }
   const char *end = skip_exponent(exponent);
   return *end == '\0';
@@ -187,22 +187,22 @@ static char* copy_for_language(const char *text) {
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
+ * @return enum st_status
  *   What the text is. It is wrong when strtod() stops before its end.
  */
-static enum st_number_status read_double(const char *text, double *value_out) {
+static enum st_status read_double(const char *text, double *value_out) {
   char *end = NULL;
   double value = strtod(text, &end);
   if (*end != '\0') {
-    return ST_NUMBER_WRONG;
+    return ST_WRONG_FORM;
   }
 
   // A number that is too large gives infinity.
   if (!isfinite(value)) {
-    return ST_NUMBER_TOO_LARGE;
+    return ST_TOO_LARGE;
   }
   *value_out = value;
-  return ST_NUMBER_READ;
+  return ST_OK;
 }
 
 /**
@@ -213,12 +213,12 @@ static enum st_number_status read_double(const char *text, double *value_out) {
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
+ * @return enum st_status
  *   What came of it.
  */
-static enum st_number_status read_double_with_point(const char *text, double *value_out) {
-  enum st_number_status status = read_double(text, value_out);
-  if (status != ST_NUMBER_WRONG) {
+static enum st_status read_double_with_point(const char *text, double *value_out) {
+  enum st_status status = read_double(text, value_out);
+  if (status != ST_WRONG_FORM) {
     return status;
   }
 
@@ -226,7 +226,7 @@ static enum st_number_status read_double_with_point(const char *text, double *va
   // has another decimal sign.
   char *copy = copy_for_language(text);
   if (copy == NULL) {
-    return ST_NUMBER_NO_MEMORY;
+    return ST_NO_MEMORY;
   }
   status = read_double(copy, value_out);
   allocator_free(copy);
@@ -241,23 +241,23 @@ static enum st_number_status read_double_with_point(const char *text, double *va
  * @param long double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
+ * @return enum st_status
  *   What the text is. It is wrong when strtold() stops before its end.
  */
-static enum st_number_status read_long_double(const char *text, long double *value_out) {
+static enum st_status read_long_double(const char *text, long double *value_out) {
   char *end = NULL;
   long double value = strtold(text, &end);
   if (*end != '\0') {
-    return ST_NUMBER_WRONG;
+    return ST_WRONG_FORM;
   }
 
   // A number that is too large gives infinity, which minus itself is no number. isfinite()
   // is wrong for a long double under Valgrind, which calculates it with 64 bits.
   if (value - value != 0.0L) {
-    return ST_NUMBER_TOO_LARGE;
+    return ST_TOO_LARGE;
   }
   *value_out = value;
-  return ST_NUMBER_READ;
+  return ST_OK;
 }
 
 /**
@@ -268,12 +268,12 @@ static enum st_number_status read_long_double(const char *text, long double *val
  * @param long double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_number_status
+ * @return enum st_status
  *   What came of it.
  */
-static enum st_number_status read_long_double_with_point(const char *text, long double *value_out) {
-  enum st_number_status status = read_long_double(text, value_out);
-  if (status != ST_NUMBER_WRONG) {
+static enum st_status read_long_double_with_point(const char *text, long double *value_out) {
+  enum st_status status = read_long_double(text, value_out);
+  if (status != ST_WRONG_FORM) {
     return status;
   }
 
@@ -281,7 +281,7 @@ static enum st_number_status read_long_double_with_point(const char *text, long 
   // has another decimal sign.
   char *copy = copy_for_language(text);
   if (copy == NULL) {
-    return ST_NUMBER_NO_MEMORY;
+    return ST_NO_MEMORY;
   }
   status = read_long_double(copy, value_out);
   allocator_free(copy);
@@ -289,124 +289,173 @@ static enum st_number_status read_long_double_with_point(const char *text, long 
 }
 
 /**
- * Tell whether the first characters of a text are digits.
+ * What find_digit_value() gives for a character that is no digit: every value of one is smaller.
+ */
+#define NO_DIGIT 16
+
+/**
+ * Find the value of a hexadecimal digit.
+ *
+ * @param char digit
+ *   The digit. A letter can be a capital or not.
+ *
+ * @return size_t
+ *   The value from 0 to 15, or NO_DIGIT when the character is no such digit.
+ */
+static size_t find_digit_value(char digit) {
+  if (st_is_digit(digit)) {
+    return (size_t)(digit - '0');
+  }
+  if (digit >= 'a' && digit <= 'f') {
+    return (size_t)(digit - 'a') + 10;
+  }
+  if (digit >= 'A' && digit <= 'F') {
+    return (size_t)(digit - 'A') + 10;
+  }
+  return NO_DIGIT;
+}
+
+/**
+ * Append a hexadecimal digit to a whole number, or refuse it.
+ *
+ * @param size_t *value
+ *   The number. It changes on success only.
+ * @param char character
+ *   The digit.
+ *
+ * @return enum st_status
+ *   ST_OK. ST_WRONG_FORM when the character is no digit, and ST_TOO_LARGE when the number doesn't
+ *   fit a size_t with it.
+ */
+static enum st_status append_hexadecimal_digit(size_t *value, char character) {
+  size_t digit = find_digit_value(character);
+  if (digit == NO_DIGIT) {
+    return ST_WRONG_FORM;
+  }
+  if (*value > SIZE_MAX / 16) {
+    return ST_TOO_LARGE;
+  }
+  *value = *value * 16 + digit;
+  return ST_OK;
+}
+
+/**
+ * Tell whether the first characters of a text are digits from 0 to 9.
  *
  * @param const char *text
  *   The text. It may have no closing zero byte.
  * @param size_t length
  *   How many of its characters are looked at.
  *
- * @return int
- *   1 when all of them are; otherwise 0.
+ * @return bool
+ *   True when all of them are.
  */
-static int are_digits(const char *text, size_t length) {
+static bool are_digits(const char *text, size_t length) {
   for (size_t i = 0; i < length; i++) {
     if (!st_is_digit(text[i])) {
-      return 0;
+      return false;
     }
   }
-  return 1;
-}
-
-/**
- * Append a digit to a whole number, or refuse it.
- *
- * @param size_t *value
- *   The number. It changes on success only.
- * @param char character
- *   The digit, from '0' to '9'.
- *
- * @return int
- *   0 on success. 1 when the number doesn't fit a size_t with it.
- */
-static int append_digit(size_t *value, char character) {
-  size_t digit = (size_t)(character - '0');
-  if (*value > (SIZE_MAX - digit) / 10) {
-    return 1;
-  }
-  *value = *value * 10 + digit;
-  return 0;
+  return true;
 }
 
 /** {@inheritdoc} */
-enum st_number_status st_parse_size(const char *text, size_t length, size_t *value_out) {
-  if (text == NULL || value_out == NULL || length == 0) {
-    return ST_NUMBER_WRONG;
+enum st_status st_parse_size(const char *text, size_t length, size_t *value_out) {
+  if (text == NULL || value_out == NULL) {
+    return ST_BAD_ARGUMENT;
   }
 
   // First of all, because a wrong character can stand behind too many digits.
-  if (!are_digits(text, length)) {
-    return ST_NUMBER_WRONG;
+  if (length == 0 || !are_digits(text, length)) {
+    return ST_WRONG_FORM;
   }
   size_t value = 0;
   for (size_t i = 0; i < length; i++) {
-    if (append_digit(&value, text[i]) != 0) {
-      return ST_NUMBER_TOO_LARGE;
+    size_t digit = (size_t)(text[i] - '0');
+    if (value > (SIZE_MAX - digit) / 10) {
+      return ST_TOO_LARGE;
     }
+    value = value * 10 + digit;
   }
   *value_out = value;
-  return ST_NUMBER_READ;
+  return ST_OK;
 }
 
 /** {@inheritdoc} */
-enum st_number_status st_parse_plain_size(const char *text, size_t length, size_t *value_out) {
-  if (text != NULL && length > 1 && text[0] == '0') {
-    return ST_NUMBER_WRONG;
+enum st_status st_parse_hexadecimal_size(const char *text, size_t length, size_t *value_out) {
+  if (text == NULL || value_out == NULL) {
+    return ST_BAD_ARGUMENT;
+  }
+  enum st_status status = (length == 0) ? ST_WRONG_FORM : ST_OK;
+  size_t value = 0;
+  for (size_t i = 0; i < length && status != ST_WRONG_FORM; i++) {
+    // It goes on behind too many digits, because a wrong character can still come.
+    status = append_hexadecimal_digit(&value, text[i]);
+  }
+  if (status == ST_OK) {
+    *value_out = value;
+  }
+  return status;
+}
+
+/** {@inheritdoc} */
+enum st_status st_parse_plain_size(const char *text, size_t length, size_t *value_out) {
+  if (text == NULL || value_out == NULL) {
+    return ST_BAD_ARGUMENT;
+  }
+  if (length > 1 && text[0] == '0') {
+    return ST_WRONG_FORM;
   }
   return st_parse_size(text, length, value_out);
 }
 
 /** {@inheritdoc} */
-enum st_number_status st_parse_positive_size(const char *text, size_t length, size_t *value_out) {
+enum st_status st_parse_positive_size(const char *text, size_t length, size_t *value_out) {
+  if (text == NULL || value_out == NULL) {
+    return ST_BAD_ARGUMENT;
+  }
+
   // Without a zero in front, only 0 itself begins with one.
-  if (text != NULL && length > 0 && text[0] == '0') {
-    return ST_NUMBER_WRONG;
+  if (length > 0 && text[0] == '0') {
+    return ST_WRONG_FORM;
   }
   return st_parse_size(text, length, value_out);
 }
 
 /** {@inheritdoc} */
-enum st_number_status st_parse_double(const char *text, double *value_out) {
-  // strtod() takes more than a decimal number, such as spaces and "inf" (C11, section
-  // 7.22.1.3).
-  if (text == NULL || value_out == NULL || !is_decimal_number(text)) {
-    return ST_NUMBER_WRONG;
+enum st_status st_parse_double(const char *text, double *value_out) {
+  if (text == NULL || value_out == NULL) {
+    return ST_BAD_ARGUMENT;
+  }
+
+  // strtod() takes more than a decimal number, such as spaces and "inf" (C11, section 7.22.1.3).
+  if (!is_decimal_number(text)) {
+    return ST_WRONG_FORM;
   }
 
   // The caller finds errno as it was. strtod() sets it for a number that is too large, which the
   // status says already, and for one that is too small, which is no mistake here.
   int error = errno;
-  enum st_number_status status = read_double_with_point(text, value_out);
+  enum st_status status = read_double_with_point(text, value_out);
   errno = error;
   return status;
 }
 
 /** {@inheritdoc} */
-enum st_number_status st_parse_long_double(const char *text, long double *value_out) {
-  // strtold() takes more than a decimal number, such as spaces and "inf" (C11, section
-  // 7.22.1.3).
-  if (text == NULL || value_out == NULL || !is_decimal_number(text)) {
-    return ST_NUMBER_WRONG;
+enum st_status st_parse_long_double(const char *text, long double *value_out) {
+  if (text == NULL || value_out == NULL) {
+    return ST_BAD_ARGUMENT;
+  }
+
+  // strtold() takes more than a decimal number, such as spaces and "inf" (C11, section 7.22.1.3).
+  if (!is_decimal_number(text)) {
+    return ST_WRONG_FORM;
   }
 
   // The caller finds errno as it was. strtold() sets it for a number that is too large, which the
   // status says already, and for one that is too small, which is no mistake here.
   int error = errno;
-  enum st_number_status status = read_long_double_with_point(text, value_out);
+  enum st_status status = read_long_double_with_point(text, value_out);
   errno = error;
   return status;
-}
-
-/** {@inheritdoc} */
-int st_hexadecimal_value(char digit) {
-  if (st_is_digit(digit)) {
-    return digit - '0';
-  }
-  if (digit >= 'a' && digit <= 'f') {
-    return digit - 'a' + 10;
-  }
-  if (digit >= 'A' && digit <= 'F') {
-    return digit - 'A' + 10;
-  }
-  return -1;
 }

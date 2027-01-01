@@ -26,6 +26,7 @@
 #include <float.h>
 #include <limits.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -180,13 +181,13 @@ static int write_digits(double value, int digit_count, char *text, size_t size) 
  * @param double value
  *   The number.
  *
- * @return int
- *   1 for a whole number from -2^53 to 2^53, otherwise 0.
+ * @return bool
+ *   True for a whole number from -2^53 to 2^53.
  */
-static int is_full_number(double value) {
+static bool is_full_number(double value) {
   // Infinity and "not a number" stop here, and the rest fits the whole type.
   if (!num_is_between(value, -LARGEST_FULL_NUMBER, LARGEST_FULL_NUMBER)) {
-    return 0;
+    return false;
   }
   int64_t whole = (int64_t)value;
   return (double)whole == value;
@@ -204,10 +205,10 @@ static int is_full_number(double value) {
  * @param int digit_count
  *   The number of significant digits.
  *
- * @return int
- *   1 when it does, otherwise 0.
+ * @return bool
+ *   True when it does.
  */
-static int is_read_back(double value, int digit_count) {
+static bool is_read_back(double value, int digit_count) {
   char number[WRITTEN_DOUBLE_SIZE];
 
   // The array has room for every double, and a text this short needs no memory. So snprintf()

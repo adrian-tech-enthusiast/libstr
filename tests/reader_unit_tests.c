@@ -19,6 +19,7 @@
  */
 
 #include <math.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -166,9 +167,9 @@ struct refused_number {
   /**
    * The reason.
    *
-   * @var enum st_number_status reason.
+   * @var enum st_status reason.
    */
-  enum st_number_status reason;
+  enum st_status reason;
 };
 
 /**
@@ -224,16 +225,37 @@ static const struct take_case take_cases[] = {
  * @param char *copy
  *   Receives it; TEXT_SIZE bytes fit.
  *
- * @return int
- *   0 when there is a piece; otherwise 1.
+ * @return enum st_status
+ *   ST_OK when there is a piece; otherwise ST_WRONG_FORM, whatever the reason is.
  */
-static int keep_piece(char *piece, char *copy) {
+static enum st_status keep_piece(char *piece, char *copy) {
   if (piece == NULL) {
-    return 1;
+    return ST_WRONG_FORM;
   }
   (void)snprintf(copy, TEXT_SIZE, "%s", piece);
   allocator_free(piece);
-  return 0;
+  return ST_OK;
+}
+
+/**
+ * Take a text, and copy it.
+ *
+ * @param struct st_reader *reader
+ *   The reader.
+ * @param const char *wanted
+ *   The text.
+ * @param char *piece
+ *   Receives the text on success; TEXT_SIZE bytes fit.
+ *
+ * @return enum st_status
+ *   What st_reader_take_text() gives.
+ */
+static enum st_status take_text(struct st_reader *reader, const char *wanted, char *piece) {
+  enum st_status status = st_reader_take_text(reader, wanted);
+  if (status == ST_OK) {
+    (void)snprintf(piece, TEXT_SIZE, "%s", wanted);
+  }
+  return status;
 }
 
 /**
@@ -245,15 +267,15 @@ static int keep_piece(char *piece, char *copy) {
  *   Receives the text of the number, or of what stands in the place for it after a
  *   refusal; TEXT_SIZE bytes fit.
  *
- * @return int
+ * @return enum st_status
  *   What st_reader_take_double() gives.
  */
-static int take_double(struct st_reader *reader, char *piece) {
+static enum st_status take_double(struct st_reader *reader, char *piece) {
   double number = UNTOUCHED;
-  int status = st_reader_take_double(reader, &number);
+  enum st_status status = st_reader_take_double(reader, &number);
 
   // After a refusal, the number must be the one that was there.
-  if (status == 0 || number != UNTOUCHED) {
+  if (status == ST_OK || number != UNTOUCHED) {
     (void)st_write_short_double(number, piece, TEXT_SIZE);
   }
   return status;
@@ -269,10 +291,11 @@ static int take_double(struct st_reader *reader, char *piece) {
  * @param char *piece
  *   Receives what was taken; TEXT_SIZE bytes fit. After a refusal it stays as it is.
  *
- * @return int
- *   0 when a piece was taken; otherwise 1.
+ * @return enum st_status
+ *   ST_OK when a piece was taken; otherwise what take_double() or keep_piece() says, or
+ *   st_reader_take_text().
  */
-static int take(const struct take_call *call, struct st_reader *reader, char *piece) {
+static enum st_status take(const struct take_call *call, struct st_reader *reader, char *piece) {
   char *block = NULL;
   switch (call->taker) {
     case TAKE_BETWEEN:
@@ -282,11 +305,7 @@ static int take(const struct take_call *call, struct st_reader *reader, char *pi
       block = st_reader_take_characters(reader, call->count);
       return keep_piece(block, piece);
     case TAKE_TEXT:
-      if (st_reader_take_text(reader, call->wanted) != 0) {
-        return 1;
-      }
-      (void)snprintf(piece, TEXT_SIZE, "%s", call->wanted);
-      return 0;
+      return take_text(reader, call->wanted, piece);
     case TAKE_DOUBLE:
     default:
       return take_double(reader, piece);
@@ -300,17 +319,17 @@ static int take(const struct take_call *call, struct st_reader *reader, char *pi
  *   The case.
  * @param const char *reason
  *   Why it is refused, for the name of the check.
- * @param int expected_status
+ * @param enum st_status expected_status
  *   What the function has to give.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_refusal(const struct take_case *expected, const char *reason, int expected_status) {
+static int check_refusal(const struct take_case *expected, const char *reason, enum st_status expected_status) {
   struct st_reader reader;
   (void)st_reader_start(&reader, expected->text);
   char piece[TEXT_SIZE] = "";
-  int status = take(&expected->call, &reader, piece);
+  enum st_status status = take(&expected->call, &reader, piece);
   const char *rest = st_reader_rest(&reader);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%s is refused%s, and nothing is taken", expected->name, reason);
@@ -332,11 +351,11 @@ static int check_piece(const struct take_case *expected, const char *condition) 
   struct st_reader reader;
   (void)st_reader_start(&reader, expected->text);
   char piece[TEXT_SIZE] = "(nothing)";
-  int status = take(&expected->call, &reader, piece);
+  enum st_status status = take(&expected->call, &reader, piece);
   const char *rest = st_reader_rest(&reader);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%s is taken%s", expected->name, condition);
-  int failure_count = unit_test_report("st_reader_take_...()", status == 0, name);
+  int failure_count = unit_test_report("st_reader_take_...()", status == ST_OK, name);
   (void)snprintf(name, sizeof(name), "%s%s: the piece", expected->name, condition);
   failure_count += unit_test_text(name, piece, expected->piece);
   (void)snprintf(name, sizeof(name), "%s%s: what is left", expected->name, condition);
@@ -366,7 +385,7 @@ static int check_missing_memory(const struct take_case *expected) {
   if (expected->call.taker == TAKE_TEXT) {
     failure_count = check_piece(expected, " without memory");
   } else {
-    int status = (expected->call.taker == TAKE_DOUBLE) ? (int)ST_NUMBER_NO_MEMORY : 1;
+    enum st_status status = (expected->call.taker == TAKE_DOUBLE) ? ST_NO_MEMORY : ST_WRONG_FORM;
     failure_count = check_refusal(expected, " without memory", status);
   }
   allocator_counter_fail_none(counter);
@@ -385,7 +404,7 @@ static int check_take_cases(void) {
   for (size_t i = 0; i < case_count; i++) {
     const struct take_case *expected = &take_cases[i];
     if (expected->piece == NULL) {
-      failure_count += check_refusal(expected, "", 1);
+      failure_count += check_refusal(expected, "", ST_WRONG_FORM);
     } else {
       failure_count += check_piece(expected, "");
       failure_count += check_missing_memory(expected);
@@ -407,12 +426,12 @@ static int check_refused_number(const struct refused_number *expected) {
   struct st_reader reader;
   (void)st_reader_start(&reader, expected->text);
   double number = UNTOUCHED;
-  enum st_number_status status = st_reader_take_double(&reader, &number);
+  enum st_status status = st_reader_take_double(&reader, &number);
   const char *rest = st_reader_rest(&reader);
-  int is_untouched = rest == expected->text && number == UNTOUCHED;
+  bool is_untouched = rest == expected->text && number == UNTOUCHED;
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "it says why it takes nothing from \"%s\" (%d)", expected->text, (int)status);
-  return unit_test_report("st_reader_take_double()", status == expected->reason && is_untouched != 0, name);
+  return unit_test_report("st_reader_take_double()", status == expected->reason && is_untouched, name);
 }
 
 /**
@@ -424,12 +443,12 @@ static int check_refused_number(const struct refused_number *expected) {
  */
 static int check_refused_numbers(void) {
   static const struct refused_number cases[] = {
-    {"", ST_NUMBER_WRONG},
-    {"x1", ST_NUMBER_WRONG},
-    {"1e,", ST_NUMBER_WRONG},
-    {"1e999-1", ST_NUMBER_WRONG},
-    {"1e999", ST_NUMBER_TOO_LARGE},
-    {"-1e999,8", ST_NUMBER_TOO_LARGE},
+    {"", ST_WRONG_FORM},
+    {"x1", ST_WRONG_FORM},
+    {"1e,", ST_WRONG_FORM},
+    {"1e999-1", ST_WRONG_FORM},
+    {"1e999", ST_TOO_LARGE},
+    {"-1e999,8", ST_TOO_LARGE},
   };
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -447,21 +466,21 @@ static int check_refused_numbers(void) {
 static int check_start(void) {
   const char text[] = "abc";
   struct st_reader reader;
-  int status = st_reader_start(&reader, text);
+  enum st_status status = st_reader_start(&reader, text);
   const char *rest = st_reader_rest(&reader);
   char character = st_reader_character(&reader);
-  int failure_count = unit_test_report("st_reader_start()", status == 0 && rest == text && character == 'a', "the reader is at the start of the caller's own text");
+  int failure_count = unit_test_report("st_reader_start()", status == ST_OK && rest == text && character == 'a', "the reader is at the start of the caller's own text");
   status = st_reader_start(&reader, "");
   character = st_reader_character(&reader);
-  failure_count += unit_test_report("st_reader_start()", status == 0 && character == '\0', "an empty text is a text, at its end");
+  failure_count += unit_test_report("st_reader_start()", status == ST_OK && character == '\0', "an empty text is a text, at its end");
 
   // Something is left of an earlier text, and must be gone.
   (void)st_reader_start(&reader, text);
   status = st_reader_start(&reader, NULL);
   rest = st_reader_rest(&reader);
-  failure_count += unit_test_report("st_reader_start()", status == 1 && rest[0] == '\0', "no text is refused, and the reader has an empty one");
+  failure_count += unit_test_report("st_reader_start()", status == ST_BAD_ARGUMENT && rest[0] == '\0', "no text is refused, and the reader has an empty one");
   status = st_reader_start(NULL, text);
-  failure_count += unit_test_report("st_reader_start()", status == 1, "no reader is refused");
+  failure_count += unit_test_report("st_reader_start()", status == ST_BAD_ARGUMENT, "no reader is refused");
   return failure_count;
 }
 
@@ -498,8 +517,12 @@ static int check_takes_without_reader(void) {
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     char piece[TEXT_SIZE] = "";
-    int status = take(&cases[i].call, NULL, piece);
-    failure_count += unit_test_report(cases[i].name, status == 1, "it is refused without a reader");
+    enum st_status status = take(&cases[i].call, NULL, piece);
+
+    // The two that give a block give NULL, and no reason.
+    bool gives_block = cases[i].call.taker == TAKE_BETWEEN || cases[i].call.taker == TAKE_CHARACTERS;
+    enum st_status expected_status = gives_block ? ST_WRONG_FORM : ST_BAD_ARGUMENT;
+    failure_count += unit_test_report(cases[i].name, status == expected_status, "it is refused without a reader");
   }
   return failure_count;
 }
@@ -529,10 +552,10 @@ static int check_reader_without_start(void) {
     }
     reader.rest = NULL;
     char piece[TEXT_SIZE] = "";
-    int status = take(&expected->call, &reader, piece);
+    enum st_status status = take(&expected->call, &reader, piece);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "%s is refused without a start too", expected->name);
-    failure_count += unit_test_report("st_reader_take_...()", status == 1 && piece[0] == '\0', name);
+    failure_count += unit_test_report("st_reader_take_...()", status == ST_WRONG_FORM && piece[0] == '\0', name);
   }
   return failure_count;
 }
@@ -547,12 +570,12 @@ static int check_missing_arguments(void) {
   const char text[] = "1";
   struct st_reader reader;
   (void)st_reader_start(&reader, text);
-  int status = st_reader_take_text(&reader, NULL);
+  enum st_status status = st_reader_take_text(&reader, NULL);
   const char *rest = st_reader_rest(&reader);
-  int failure_count = unit_test_report("st_reader_take_text()", status == 1 && rest == text, "no text is refused, and nothing is taken");
-  enum st_number_status number_status = st_reader_take_double(&reader, NULL);
+  int failure_count = unit_test_report("st_reader_take_text()", status == ST_BAD_ARGUMENT && rest == text, "no text is refused, and nothing is taken");
+  enum st_status number_status = st_reader_take_double(&reader, NULL);
   rest = st_reader_rest(&reader);
-  failure_count += unit_test_report("st_reader_take_double()", number_status == ST_NUMBER_WRONG && rest == text, "no place for the number is refused, and nothing is taken");
+  failure_count += unit_test_report("st_reader_take_double()", number_status == ST_BAD_ARGUMENT && rest == text, "no place for the number is refused, and nothing is taken");
   return failure_count;
 }
 
@@ -568,11 +591,11 @@ static int check_missing_arguments_without_memory(void) {
   struct st_reader reader;
   (void)st_reader_start(&reader, "1");
   allocator_counter_fail_once(counter, 1);
-  enum st_number_status status = st_reader_take_double(&reader, NULL);
-  int failure_count = unit_test_report("st_reader_take_double()", status == ST_NUMBER_WRONG, "no place for the number is refused for the same reason without memory");
+  enum st_status status = st_reader_take_double(&reader, NULL);
+  int failure_count = unit_test_report("st_reader_take_double()", status == ST_BAD_ARGUMENT, "no place for the number is refused for the same reason without memory");
   double number = UNTOUCHED;
   status = st_reader_take_double(NULL, &number);
-  failure_count += unit_test_report("st_reader_take_double()", status == ST_NUMBER_WRONG && number == UNTOUCHED, "no reader is refused for the same reason without memory");
+  failure_count += unit_test_report("st_reader_take_double()", status == ST_BAD_ARGUMENT && number == UNTOUCHED, "no reader is refused for the same reason without memory");
   allocator_counter_fail_none(counter);
   return failure_count;
 }
@@ -593,13 +616,13 @@ static int check_no_number_without_memory(void) {
     (void)st_reader_start(&reader, texts[i]);
     double number = UNTOUCHED;
     allocator_counter_fail_once(counter, 1);
-    enum st_number_status status = st_reader_take_double(&reader, &number);
+    enum st_status status = st_reader_take_double(&reader, &number);
     allocator_counter_fail_none(counter);
     const char *rest = st_reader_rest(&reader);
-    int is_untouched = rest == texts[i] && number == UNTOUCHED;
+    bool is_untouched = rest == texts[i] && number == UNTOUCHED;
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "no number at the start of \"%s\", also without memory (%d)", texts[i], (int)status);
-    failure_count += unit_test_report("st_reader_take_double()", status == ST_NUMBER_WRONG && is_untouched != 0, name);
+    failure_count += unit_test_report("st_reader_take_double()", status == ST_WRONG_FORM && is_untouched, name);
   }
   return failure_count;
 }
@@ -672,7 +695,7 @@ static int check_list(const char *text, double expected_sum, const char *expecte
   (void)st_reader_start(&reader, text);
   double sum = 0.0;
   double number = 0.0;
-  while (st_reader_take_double(&reader, &number) == 0) {
+  while (st_reader_take_double(&reader, &number) == ST_OK) {
     sum += number;
     (void)st_reader_take_text(&reader, ",");
     st_reader_skip_blanks(&reader);
@@ -747,10 +770,10 @@ static size_t find_part_length(const struct take_call *call, const char *text) {
  * @param char character
  *   The character.
  *
- * @return int
- *   1 when it can; otherwise 0.
+ * @return bool
+ *   True when it can.
  */
-static int is_number_character(char character) {
+static bool is_number_character(char character) {
   const char *place = strchr("0123456789.-e", character);
   return character != '\0' && place != NULL;
 }
@@ -828,20 +851,20 @@ static struct take_call draw_call(struct prng *prng) {
  * @param struct st_reader *reader
  *   The reader, which isn't at the end of its text.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   True when it does.
  */
-static int is_piece_right(const struct take_call *call, struct st_reader *reader) {
+static bool is_piece_right(const struct take_call *call, struct st_reader *reader) {
   const char *before = st_reader_rest(reader);
   size_t length = find_taken_length(call, before);
   char piece[TEXT_SIZE] = "";
   (void)take(call, reader, piece);
   const char *after = st_reader_rest(reader);
   if (after == &before[length]) {
-    return 1;
+    return true;
   }
   printf("  The function %d takes another number of characters than %zu from \"%s\".\n", (int)call->taker, length, before);
-  return 0;
+  return false;
 }
 
 /**

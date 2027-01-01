@@ -20,18 +20,19 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   remembers a piece that was refused, so you can append as often as you like, and look once.
 - **Numbers:** `st_itos()` and `st_ldtos()` write a number as a new text. `st_parse_size()`,
   `st_parse_double()` and `st_parse_long_double()` read a number, or say why not: the text isn't
-  one, it is too large for its type, or there is no memory. `st_write_double()` writes one that
+  one, it is too large for its type, or there is no memory. `st_status_text()` has a sentence for
+  each answer. `st_write_double()` writes one that
   `st_parse_double()` reads back bit for bit, and `st_write_short_double()` does it with as few
   digits as `printf()` needs for that. The decimal sign is always a point, also in a program that is
   set to a language with a comma.
 - **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8. `st_text_end()` and
   `st_text_start()` give the end or the start of a long text without cutting one, and
   `st_control_length()` finds a control character before it reaches a terminal.
-  `st_hexadecimal_value()` reads a hexadecimal digit.
+  `st_parse_hexadecimal_size()` reads the digits of an escape such as `\u00e9`.
 - **Cutting:** `st_copy_start()` copies as much of a text as fits into an array of yours, and
   `st_end_cut_text()` repairs a text that `snprintf()` has cut in the middle of a character. Both
   say whether something is missing, and leave a text that fits as it is, also when it isn't UTF-8.
-- **Questions:** `st_is_empty()`, `st_is_same_text()` and `st_find_text()` compare, and
+- **Questions:** `st_is_empty()`, `st_is_same_text()` and `st_has_text()` compare, and
   `st_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
   text that may be missing needs no question of its own before. `st_count_edits()` helps to find the
   word that a user probably meant.
@@ -143,10 +144,10 @@ outside, take [libndjson](https://github.com/adrian-tech-enthusiast/libndjson).
 
 // What stands in the way, by the status of the last number.
 static const char *const reasons[] = {
-  [ST_NUMBER_READ] = "no comma",
-  [ST_NUMBER_WRONG] = "no number",
-  [ST_NUMBER_TOO_LARGE] = "a number that is too large",
-  [ST_NUMBER_NO_MEMORY] = "no memory for the number",
+  [ST_OK] = "no comma",
+  [ST_WRONG_FORM] = "no number",
+  [ST_TOO_LARGE] = "a number that is too large",
+  [ST_NO_MEMORY] = "no memory for the number",
 };
 
 int main(void) {
@@ -155,17 +156,17 @@ int main(void) {
   // Only a text that is NULL is refused.
   (void)st_reader_start(&reader, "3.5,-20,8");
   double sum = 0.0;
-  enum st_number_status status = ST_NUMBER_READ;
+  enum st_status status = ST_OK;
 
   // A number comes first, and another one behind each comma.
   do {
     double number = 0.0;
     status = st_reader_take_double(&reader, &number);
     sum += number;
-  } while (status == ST_NUMBER_READ && st_reader_take_text(&reader, ",") == 0);
+  } while (status == ST_OK && st_reader_take_text(&reader, ",") == 0);
 
   // The last number has to stand at the end of the text.
-  if (status != ST_NUMBER_READ || st_reader_character(&reader) != '\0') {
+  if (status != ST_OK || st_reader_character(&reader) != '\0') {
     const char *rest = st_reader_rest(&reader);
     fprintf(stderr, "There is %s at \"%s\".\n", reasons[status], rest);
     return EXIT_FAILURE;
@@ -194,23 +195,23 @@ nothing stands behind the last comma. With `"3.5,-20,1e999,8"`, it prints
 static void read_argument(const char *argument) {
   static const char *const colors[] = {"red", "green", "blue"};
   const char *name = st_text_after(argument, "--color=");
-  size_t color = st_find_text(name, colors, 3);
-  if (color < 3) {
+  size_t color = 0;
+  if (st_has_text(name, colors, &color, 3)) {
     printf("The color is number %zu.\n", color);
     return;
   }
   const char *digits = st_text_after(argument, "--count=");
   size_t length = (digits != NULL) ? strlen(digits) : 0;
   size_t count = 0;
-  if (st_parse_size(digits, length, &count) == ST_NUMBER_READ) {
+  if (st_parse_size(digits, length, &count) == ST_OK) {
     printf("The count is %zu.\n", count);
     return;
   }
 
   // The array has room for 20 bytes of an argument of any length.
   char start[21];
-  int is_cut = st_copy_start(argument, SIZE_MAX, start, sizeof(start));
-  printf("Not known: %s%s\n", start, (is_cut != 0) ? "..." : "");
+  int missing = st_copy_start(argument, SIZE_MAX, start, sizeof(start));
+  printf("Not known: %s%s\n", start, (missing != 0) ? "..." : "");
 }
 
 int main(void) {
@@ -281,7 +282,8 @@ gcc -o my_program my_program.c libstr.a liballocator.a
 
 ## API
 
-Each function is described in [`include/strutils.h`](include/strutils.h):
+Each function is described in [`include/strutils.h`](include/strutils.h), and the answers in
+[`include/str_status_codes.h`](include/str_status_codes.h), which it includes:
 
 | Function | What it does |
 |---|---|
@@ -301,7 +303,8 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_parse_size()`, `st_parse_double()`, `st_parse_long_double()` | read a text that must be one whole number, or one decimal number, or say why it is refused |
 | `st_write_double()` | writes a decimal number into a place of yours, with up to 17 significant digits |
 | `st_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
-| `st_is_digit()`, `st_hexadecimal_value()` | tell whether a character is one of the digits 0 to 9, and give the value of a hexadecimal digit |
+| `st_parse_hexadecimal_size()` | reads a whole number in hexadecimal digits, in capitals or not |
+| `st_is_digit()` | tells whether a character is one of the digits 0 to 9 |
 | `st_digits_length()` | tells how many digits a text begins with |
 | `st_copy_string()`, `st_copy_characters()` | copy a whole text, or its first characters |
 | `st_copy_optional_string()` | copies a text that may be missing, and tells no text from no memory |
@@ -318,19 +321,20 @@ Each function is described in [`include/strutils.h`](include/strutils.h):
 | `st_is_empty()`, `st_are_given()` | tell whether there is nothing to read, and whether an array has a text at each place |
 | `st_is_same_text()` | tells whether some characters are the same as a whole other text |
 | `st_text_after()` | gives what follows the beginning of a text |
-| `st_find_text()` | finds a text in an array of texts |
+| `st_has_text()` | tells whether a text is in an array of texts, and where |
 | `st_count_different_texts()` | counts the different texts of an array |
 | `st_count_edits()` | counts the edits that turn one text into another, to find the word that a user probably meant |
+| `enum st_status`, `st_status_text()` | how a call ended, and a sentence for it |
 
 ## How it is built
 
 Each file of `src/` is one part. The parts call each other only through the functions of
-`include/strutils.h`, so that is the only header:
+`include/`, so there is no other header:
 
 | File | What it does |
 |---|---|
 | `string_copy.c` | copies a text, or its first characters, to a new block, and frees an array of texts. `st_copy_start()`, which copies into an array, is in `character.c`, because it cuts between two characters |
-| `number_read.c` | reads a number from a text, and a hexadecimal digit |
+| `number_read.c` | reads a number from a text |
 | `number_write.c` | writes a number as a text, with all digits or with as few as it needs |
 | `reader.c` | takes a text apart: what comes next, a word, the part between two marks, a number |
 | `buffer.c` | builds a text that grows at its end |
@@ -338,10 +342,11 @@ Each file of `src/` is one part. The parts call each other only through the func
 | `line.c` | takes a text apart line by line, in the place where it stands |
 | `edits.c` | counts the edits between two texts |
 | `character.c` | writes a character as UTF-8, cuts and copies a text between two characters, counts them, finds a control character and a byte-order mark |
+| `status_codes.c` | has a sentence for each answer |
 
-`string_copy.c`, `number_read.c`, `question.c`, `line.c` and `edits.c` need none of the others.
-`reader.c` needs the first two, `number_write.c` needs `string_copy.c`, `buffer.c` needs
-`number_write.c`, and `character.c` needs `question.c`.
+`string_copy.c`, `number_read.c`, `question.c`, `line.c`, `edits.c` and `status_codes.c` need none
+of the others. `reader.c` needs the first two, `number_write.c` needs `string_copy.c`, `buffer.c`
+needs `number_write.c`, and `character.c` needs `question.c`.
 
 So `st_reader_take_double()` first finds the characters that a number can have, and
 `st_copy_characters()` makes a text of them. Then `st_parse_double()` looks whether that text has

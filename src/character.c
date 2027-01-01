@@ -23,6 +23,7 @@
  * there, or goes on.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -92,12 +93,12 @@ static const uint32_t first_byte_marks[] = {0x00, 0xC0, 0xE0, 0xF0};
  * @param uint32_t number
  *   The number.
  *
- * @return int
- *   1 when it is. 0 for half of a surrogate pair, and above the last character.
+ * @return bool
+ *   True when it is; false for half of a surrogate pair, and above the last character.
  */
-static int is_character(uint32_t number) {
+static bool is_character(uint32_t number) {
   if (number >= FIRST_SURROGATE && number <= LAST_SURROGATE) {
-    return 0;
+    return false;
   }
   return number <= LAST_CHARACTER;
 }
@@ -130,10 +131,10 @@ static size_t count_following_bytes(uint32_t character) {
  * @param char byte
  *   The byte.
  *
- * @return int
- *   1 when it has. 0 for a first byte, a character of one byte, and the closing zero byte.
+ * @return bool
+ *   True when it has; false for a first byte, a character of one byte, and the closing zero byte.
  */
-static int is_following_byte(char byte) {
+static bool is_following_byte(char byte) {
   return ((unsigned char)byte & MARK_MASK) == FOLLOWING_MARK;
 }
 
@@ -243,8 +244,8 @@ int st_copy_start(const char *text, size_t length, char *copy, size_t size) {
   // A text with as many bytes as the array has no room for its closing zero byte.
   size_t most_bytes = num_smaller_size(length, size);
   size_t copied_length = find_length(text, most_bytes);
-  int is_cut = (copied_length == size);
-  if (is_cut != 0) {
+  bool is_cut = (copied_length == size);
+  if (is_cut) {
     copied_length = st_text_start(text, size - 1);
   }
 
@@ -322,6 +323,6 @@ size_t st_byte_order_mark_length(const char *text, size_t most_bytes) {
   }
 
   // The comparison ends at the closing zero byte of a shorter text.
-  int has_mark = (strncmp(text, BYTE_ORDER_MARK, BYTE_ORDER_MARK_LENGTH) == 0);
-  return (has_mark != 0) ? BYTE_ORDER_MARK_LENGTH : 0;
+  bool has_mark = (strncmp(text, BYTE_ORDER_MARK, BYTE_ORDER_MARK_LENGTH) == 0);
+  return has_mark ? BYTE_ORDER_MARK_LENGTH : 0;
 }
