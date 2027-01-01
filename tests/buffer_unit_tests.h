@@ -24,7 +24,7 @@
 #include <stddef.h>
 
 /**
- * Run the tests of all st_buffer_...() functions.
+ * Run the tests of all str_buffer_...() functions.
  *
  * @return size_t
  *   The number of failed checks.

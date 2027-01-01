@@ -75,7 +75,7 @@ _Static_assert('f' - 'a' == 5 && 'F' - 'A' == 5, "libstr needs the letters a to 
  */
 static size_t count_digits(const char *text, size_t length) {
   size_t count = 0;
-  while (count < length && st_is_digit(text[count])) {
+  while (count < length && str_is_digit(text[count])) {
     count++;
   }
   return count;
@@ -269,22 +269,22 @@ static char* copy_for_language(const char *text, size_t length, char *short_room
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_status
+ * @return enum str_status
  *   What the text is. It is wrong when strtod() stops before its end.
  */
-static enum st_status read_double(const char *text, double *value_out) {
+static enum str_status read_double(const char *text, double *value_out) {
   char *end = NULL;
   double value = strtod(text, &end);
   if (*end != '\0') {
-    return ST_WRONG_FORM;
+    return STR_WRONG_FORM;
   }
 
   // A number that is too large gives infinity.
   if (!isfinite(value)) {
-    return ST_TOO_LARGE;
+    return STR_TOO_LARGE;
   }
   *value_out = value;
-  return ST_OK;
+  return STR_OK;
 }
 
 /**
@@ -297,12 +297,12 @@ static enum st_status read_double(const char *text, double *value_out) {
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_status
+ * @return enum str_status
  *   What came of it.
  */
-static enum st_status read_double_with_point(const char *text, size_t length, double *value_out) {
-  enum st_status status = read_double(text, value_out);
-  if (status != ST_WRONG_FORM) {
+static enum str_status read_double_with_point(const char *text, size_t length, double *value_out) {
+  enum str_status status = read_double(text, value_out);
+  if (status != STR_WRONG_FORM) {
     return status;
   }
 
@@ -311,7 +311,7 @@ static enum st_status read_double_with_point(const char *text, size_t length, do
   char short_room[SHORT_NUMBER_SIZE];
   char *copy = copy_for_language(text, length, short_room);
   if (copy == NULL) {
-    return ST_NO_MEMORY;
+    return STR_NO_MEMORY;
   }
   status = read_double(copy, value_out);
   leave_room(copy, short_room);
@@ -326,22 +326,22 @@ static enum st_status read_double_with_point(const char *text, size_t length, do
  * @param long double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_status
+ * @return enum str_status
  *   What the text is. It is wrong when strtold() stops before its end.
  */
-static enum st_status read_long_double(const char *text, long double *value_out) {
+static enum str_status read_long_double(const char *text, long double *value_out) {
   char *end = NULL;
   long double value = strtold(text, &end);
   if (*end != '\0') {
-    return ST_WRONG_FORM;
+    return STR_WRONG_FORM;
   }
 
   // A number that is too large gives infinity. isfinite() is wrong here under Valgrind.
   if (!num_is_finitel(value)) {
-    return ST_TOO_LARGE;
+    return STR_TOO_LARGE;
   }
   *value_out = value;
-  return ST_OK;
+  return STR_OK;
 }
 
 /**
@@ -354,12 +354,12 @@ static enum st_status read_long_double(const char *text, long double *value_out)
  * @param long double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_status
+ * @return enum str_status
  *   What came of it.
  */
-static enum st_status read_long_double_with_point(const char *text, size_t length, long double *value_out) {
-  enum st_status status = read_long_double(text, value_out);
-  if (status != ST_WRONG_FORM) {
+static enum str_status read_long_double_with_point(const char *text, size_t length, long double *value_out) {
+  enum str_status status = read_long_double(text, value_out);
+  if (status != STR_WRONG_FORM) {
     return status;
   }
 
@@ -368,7 +368,7 @@ static enum st_status read_long_double_with_point(const char *text, size_t lengt
   char short_room[SHORT_NUMBER_SIZE];
   char *copy = copy_for_language(text, length, short_room);
   if (copy == NULL) {
-    return ST_NO_MEMORY;
+    return STR_NO_MEMORY;
   }
   status = read_long_double(copy, value_out);
   leave_room(copy, short_room);
@@ -390,7 +390,7 @@ static enum st_status read_long_double_with_point(const char *text, size_t lengt
  *   The value from 0 to 15, or NO_DIGIT when the character is no such digit.
  */
 static size_t find_digit_value(char digit) {
-  if (st_is_digit(digit)) {
+  if (str_is_digit(digit)) {
     return (size_t)(digit - '0');
   }
   if (digit >= 'a' && digit <= 'f') {
@@ -410,20 +410,20 @@ static size_t find_digit_value(char digit) {
  * @param char character
  *   The digit.
  *
- * @return enum st_status
- *   ST_OK. ST_WRONG_FORM when the character is no digit, and ST_TOO_LARGE when the number doesn't
+ * @return enum str_status
+ *   STR_OK. STR_WRONG_FORM when the character is no digit, and STR_TOO_LARGE when the number doesn't
  *   fit a size_t with it.
  */
-static enum st_status append_hexadecimal_digit(size_t *value, char character) {
+static enum str_status append_hexadecimal_digit(size_t *value, char character) {
   size_t digit = find_digit_value(character);
   if (digit == NO_DIGIT) {
-    return ST_WRONG_FORM;
+    return STR_WRONG_FORM;
   }
   if (*value > SIZE_MAX / 16) {
-    return ST_TOO_LARGE;
+    return STR_TOO_LARGE;
   }
   *value = *value * 16 + digit;
-  return ST_OK;
+  return STR_OK;
 }
 
 /**
@@ -439,7 +439,7 @@ static enum st_status append_hexadecimal_digit(size_t *value, char character) {
  */
 static bool are_digits(const char *text, size_t length) {
   for (size_t i = 0; i < length; i++) {
-    if (!st_is_digit(text[i])) {
+    if (!str_is_digit(text[i])) {
       return false;
     }
   }
@@ -447,66 +447,66 @@ static bool are_digits(const char *text, size_t length) {
 }
 
 /** {@inheritdoc} */
-enum st_status st_parse_size(const char *text, size_t length, size_t *value_out) {
+enum str_status str_parse_size(const char *text, size_t length, size_t *value_out) {
   if (text == NULL || value_out == NULL) {
-    return ST_BAD_ARGUMENT;
+    return STR_BAD_ARGUMENT;
   }
 
   // First of all, because a wrong character can stand behind too many digits.
   if (length == 0 || !are_digits(text, length)) {
-    return ST_WRONG_FORM;
+    return STR_WRONG_FORM;
   }
   size_t value = 0;
   for (size_t i = 0; i < length; i++) {
     size_t digit = (size_t)(text[i] - '0');
     if (value > (SIZE_MAX - digit) / 10) {
-      return ST_TOO_LARGE;
+      return STR_TOO_LARGE;
     }
     value = value * 10 + digit;
   }
   *value_out = value;
-  return ST_OK;
+  return STR_OK;
 }
 
 /** {@inheritdoc} */
-enum st_status st_parse_hexadecimal_size(const char *text, size_t length, size_t *value_out) {
+enum str_status str_parse_hexadecimal_size(const char *text, size_t length, size_t *value_out) {
   if (text == NULL || value_out == NULL) {
-    return ST_BAD_ARGUMENT;
+    return STR_BAD_ARGUMENT;
   }
-  enum st_status status = (length == 0) ? ST_WRONG_FORM : ST_OK;
+  enum str_status status = (length == 0) ? STR_WRONG_FORM : STR_OK;
   size_t value = 0;
-  for (size_t i = 0; i < length && status != ST_WRONG_FORM; i++) {
+  for (size_t i = 0; i < length && status != STR_WRONG_FORM; i++) {
     // It goes on behind too many digits, because a wrong character can still come.
     status = append_hexadecimal_digit(&value, text[i]);
   }
-  if (status == ST_OK) {
+  if (status == STR_OK) {
     *value_out = value;
   }
   return status;
 }
 
 /** {@inheritdoc} */
-enum st_status st_parse_plain_size(const char *text, size_t length, size_t *value_out) {
+enum str_status str_parse_plain_size(const char *text, size_t length, size_t *value_out) {
   if (text == NULL || value_out == NULL) {
-    return ST_BAD_ARGUMENT;
+    return STR_BAD_ARGUMENT;
   }
   if (length > 1 && text[0] == '0') {
-    return ST_WRONG_FORM;
+    return STR_WRONG_FORM;
   }
-  return st_parse_size(text, length, value_out);
+  return str_parse_size(text, length, value_out);
 }
 
 /** {@inheritdoc} */
-enum st_status st_parse_positive_size(const char *text, size_t length, size_t *value_out) {
+enum str_status str_parse_positive_size(const char *text, size_t length, size_t *value_out) {
   if (text == NULL || value_out == NULL) {
-    return ST_BAD_ARGUMENT;
+    return STR_BAD_ARGUMENT;
   }
 
   // Without a zero in front, only 0 itself begins with one.
   if (length > 0 && text[0] == '0') {
-    return ST_WRONG_FORM;
+    return STR_WRONG_FORM;
   }
-  return st_parse_size(text, length, value_out);
+  return str_parse_size(text, length, value_out);
 }
 
 /**
@@ -519,78 +519,78 @@ enum st_status st_parse_positive_size(const char *text, size_t length, size_t *v
  * @param double *value_out
  *   Receives the number, on success only.
  *
- * @return enum st_status
+ * @return enum str_status
  *   What came of it.
  */
-static enum st_status read_double_characters(const char *text, size_t length, double *value_out) {
+static enum str_status read_double_characters(const char *text, size_t length, double *value_out) {
   // strtod() needs a closing zero byte behind them.
   char short_room[SHORT_NUMBER_SIZE];
   char *number = find_room(short_room, length, length + 1);
   if (number == NULL) {
-    return ST_NO_MEMORY;
+    return STR_NO_MEMORY;
   }
   memcpy(number, text, length);
   number[length] = '\0';
-  enum st_status status = read_double_with_point(number, length, value_out);
+  enum str_status status = read_double_with_point(number, length, value_out);
   leave_room(number, short_room);
   return status;
 }
 
 /** {@inheritdoc} */
-enum st_status st_parse_double(const char *text, double *value_out) {
+enum str_status str_parse_double(const char *text, double *value_out) {
   if (text == NULL || value_out == NULL) {
-    return ST_BAD_ARGUMENT;
+    return STR_BAD_ARGUMENT;
   }
 
   // strtod() takes more than a decimal number, such as spaces and "inf" (C11, section 7.22.1.3).
   size_t length = find_number_length(text, SIZE_MAX);
   if (length == 0 || text[length] != '\0') {
-    return ST_WRONG_FORM;
+    return STR_WRONG_FORM;
   }
 
   // The caller finds errno as it was. strtod() sets it for a number that is too large, which the
   // status says already, and for one that is too small, which is no mistake here.
   int error = errno;
-  enum st_status status = read_double_with_point(text, length, value_out);
+  enum str_status status = read_double_with_point(text, length, value_out);
   errno = error;
   return status;
 }
 
 /** {@inheritdoc} */
-enum st_status st_parse_double_characters(const char *text, size_t length, double *value_out) {
+enum str_status str_parse_double_characters(const char *text, size_t length, double *value_out) {
   if (text == NULL || value_out == NULL) {
-    return ST_BAD_ARGUMENT;
+    return STR_BAD_ARGUMENT;
   }
 
   // All of the characters must be the number. A zero byte among them is none.
   size_t number_length = find_number_length(text, length);
   if (number_length == 0 || number_length != length) {
-    return ST_WRONG_FORM;
+    return STR_WRONG_FORM;
   }
 
-  // As in st_parse_double().
+  // As in str_parse_double().
   int error = errno;
-  enum st_status status = read_double_characters(text, length, value_out);
+  enum str_status status = read_double_characters(text, length, value_out);
   errno = error;
   return status;
 }
 
 /** {@inheritdoc} */
-enum st_status st_parse_long_double(const char *text, long double *value_out) {
+enum str_status str_parse_long_double(const char *text, long double *value_out) {
   if (text == NULL || value_out == NULL) {
-    return ST_BAD_ARGUMENT;
+    return STR_BAD_ARGUMENT;
   }
 
   // strtold() takes more than a decimal number, such as spaces and "inf" (C11, section 7.22.1.3).
   size_t length = find_number_length(text, SIZE_MAX);
   if (length == 0 || text[length] != '\0') {
-    return ST_WRONG_FORM;
+    return STR_WRONG_FORM;
   }
 
   // The caller finds errno as it was. strtold() sets it for a number that is too large, which the
   // status says already, and for one that is too small, which is no mistake here.
   int error = errno;
-  enum st_status status = read_long_double_with_point(text, length, value_out);
+  enum str_status status = read_long_double_with_point(text, length, value_out);
   errno = error;
   return status;
 }

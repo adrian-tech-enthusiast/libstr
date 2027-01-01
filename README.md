@@ -12,41 +12,41 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
 
 ## Features
 
-- **Building:** `st_buffer_create()` gives an empty buffer, which grows when it needs room. It
+- **Building:** `str_buffer_create()` gives an empty buffer, which grows when it needs room. It
   remembers a piece that it couldn't take, so you append as often as you like, and look once:
-  `st_buffer_finish()` gives the text, frees the buffer and sets the pointer to `NULL`.
-  `st_buffer_append_characters()` takes any bytes with their length, also zero bytes.
-- **Numbers:** `st_write_double()` writes a number that `st_parse_double()` reads back bit for bit,
-  and `st_write_short_double()` does it with as few digits as `printf()` needs for that. They write
+  `str_buffer_finish()` gives the text, frees the buffer and sets the pointer to `NULL`.
+  `str_buffer_append_characters()` takes any bytes with their length, also zero bytes.
+- **Numbers:** `str_write_double()` writes a number that `str_parse_double()` reads back bit for bit,
+  and `str_write_short_double()` does it with as few digits as `printf()` needs for that. They write
   into an array of yours whose size is a name, so they need no memory and can't fail.
-  `st_parse_size()`, `st_parse_double()` and `st_parse_long_double()` read a number, or say why not:
-  the text isn't one, it is too large for its type, or there is no memory. `st_status_text()` has a
+  `str_parse_size()`, `str_parse_double()` and `str_parse_long_double()` read a number, or say why not:
+  the text isn't one, it is too large for its type, or there is no memory. `str_status_text()` has a
   sentence for each answer. The decimal sign is always a point, also in a program that is set to a
-  language with a comma. `st_parse_double_characters()` reads a number from the middle of a text:
+  language with a comma. `str_parse_double_characters()` reads a number from the middle of a text:
   it takes the count of its characters, and needs no closing zero byte behind them.
-  `st_parse_hexadecimal_size()` reads the digits of an escape such as `\u00e9`.
-- **Cutting:** `st_copy_text_into()` copies as much of a text as fits into an array of yours, and
-  `st_end_cut_text()` repairs a text that `snprintf()` has cut in the middle of a character. Both
+  `str_parse_hexadecimal_size()` reads the digits of an escape such as `\u00e9`.
+- **Cutting:** `str_copy_text_into()` copies as much of a text as fits into an array of yours, and
+  `str_end_cut_text()` repairs a text that `snprintf()` has cut in the middle of a character. Both
   leave a text that fits as it is, also when it isn't UTF-8.
-- **Questions:** `st_is_empty()`, `st_is_same_text()` and `st_has_text()` compare, and
-  `st_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
-  text that may be missing needs no question of its own before. `st_count_edits()` helps to find the
+- **Questions:** `str_is_empty()`, `str_is_same_text()` and `str_has_text()` compare, and
+  `str_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
+  text that may be missing needs no question of its own before. `str_count_edits()` helps to find the
   word that a user probably meant.
-- **Lines:** `st_take_line()` takes the next line from a text, and tells the end of the text from a
+- **Lines:** `str_take_line()` takes the next line from a text, and tells the end of the text from a
   last line that was cut off.
 - **Clear ownership:** a text that a function reads is yours, and nothing changes it. A function
   that makes a new text gives you a block, which you free with `allocator_free()`.
-  `st_text_after()` makes none: it gives a place in your own text. And `st_take_line()` cuts your
+  `str_text_after()` makes none: it gives a place in your own text. And `str_take_line()` cuts your
   text in the place where it stands.
 
 ## Standards and papers
 
 | Source | What the library takes from it | Where |
 |---|---|---|
-| [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | the marks of the bytes of a character, through libutf8: a text that is too long ends with a whole character | `st_copy_text_into()`, `st_copy_characters_into()`, `st_end_cut_text()` |
-| [C11, its last public draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) (ISO/IEC 9899, 2011), section 7.22.1.3 | the first of the forms of a number that `strtod()` reads: a sign or none, decimal digits with one point or none, and an exponent or none | `st_parse_double()`, `st_parse_double_characters()`, `st_parse_long_double()` |
-| [Wagner and Fischer, The String-to-String Correction Problem](https://doi.org/10.1145/321796.321811) (Journal of the ACM, 1974) | a table of the edits between all beginnings of two texts; one row of it is kept | `st_count_edits()` |
-| C11, section 5.2.4.2.2 | `DBL_DECIMAL_DIG`: with 17 digits, every `double` reads back without a change | `st_write_double()` |
+| [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | the marks of the bytes of a character, through libutf8: a text that is too long ends with a whole character | `str_copy_text_into()`, `str_copy_characters_into()`, `str_end_cut_text()` |
+| [C11, its last public draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) (ISO/IEC 9899, 2011), section 7.22.1.3 | the first of the forms of a number that `strtod()` reads: a sign or none, decimal digits with one point or none, and an exponent or none | `str_parse_double()`, `str_parse_double_characters()`, `str_parse_long_double()` |
+| [Wagner and Fischer, The String-to-String Correction Problem](https://doi.org/10.1145/321796.321811) (Journal of the ACM, 1974) | a table of the edits between all beginnings of two texts; one row of it is kept | `str_count_edits()` |
+| C11, section 5.2.4.2.2 | `DBL_DECIMAL_DIG`: with 17 digits, every `double` reads back without a change | `str_write_double()` |
 
 Three things are different from `strtod()` and `strtold()`: the whole text has to be one number, the
 decimal sign is a point in every language, and a number that is too large is refused. No function
@@ -83,7 +83,7 @@ version 5.8.0:
    VERSION=v5.8.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so.5 -o /usr/local/lib/libstr.so.5
    sudo ln -sf libstr.so.5 /usr/local/lib/libstr.so
-   for header in strutils str_buffer str_copy str_long_double str_number str_question str_reader str_status_codes; do
+   for header in str str_buffer str_copy str_long_double str_number str_question str_reader str_status_codes; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstr/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
    ```
@@ -108,20 +108,20 @@ the folder in `PREFIX`.
 #include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
-#include <strutils.h>
+#include <str.h>
 
 int main(void) {
   // It has room for 16 characters, and grows when a text needs more.
-  struct st_buffer *buffer = st_buffer_create(16);
+  struct str_buffer *buffer = str_buffer_create(16);
 
   // The buffer remembers a piece that it couldn't take, so one look at the end is enough.
-  st_buffer_append(buffer, "The price is ");
-  st_buffer_append_double(buffer, 12.5);
+  str_buffer_append(buffer, "The price is ");
+  str_buffer_append_double(buffer, 12.5);
 
   // The first four characters of a longer text.
-  st_buffer_append_characters(buffer, " EUR, and more", 4);
-  size_t length = st_buffer_length(buffer);
-  char *text = st_buffer_finish(&buffer);
+  str_buffer_append_characters(buffer, " EUR, and more", 4);
+  size_t length = str_buffer_length(buffer);
+  char *text = str_buffer_finish(&buffer);
   if (text == NULL) {
     fprintf(stderr, "There is no memory for the text.\n");
     return EXIT_FAILURE;
@@ -141,7 +141,7 @@ It prints `The price is 12.5 EUR (21 characters)`. For JSON, take
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strutils.h>
+#include <str.h>
 
 int main(void) {
   const char *part = "3.5,-20,8";
@@ -151,9 +151,9 @@ int main(void) {
   while (part != NULL) {
     size_t length = strcspn(part, ",");
     double number = 0.0;
-    enum st_status status = st_parse_double_characters(part, length, &number);
-    if (status != ST_OK) {
-      const char *reason = st_status_text(status);
+    enum str_status status = str_parse_double_characters(part, length, &number);
+    if (status != STR_OK) {
+      const char *reason = str_status_text(status);
       fprintf(stderr, "No sum, because of \"%s\". %s\n", part, reason);
       return EXIT_FAILURE;
     }
@@ -172,28 +172,28 @@ comma. With `"3.5,-20,1e999,8"`, it prints
 
 ### Example 3: read an argument
 
-`st_text_after()` gives `NULL` when a text begins with something else, and each function takes that
+`str_text_after()` gives `NULL` when a text begins with something else, and each function takes that
 `NULL`. So only the last answer has to be looked at:
 
 ```c
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <strutils.h>
+#include <str.h>
 
 /** Read an argument such as "--count=12". */
 static void read_argument(const char *argument) {
   static const char *const colors[] = {"red", "green", "blue"};
-  const char *name = st_text_after(argument, "--color=");
+  const char *name = str_text_after(argument, "--color=");
   size_t color = 0;
-  if (st_has_text(name, colors, &color, 3)) {
+  if (str_has_text(name, colors, &color, 3)) {
     printf("The color is number %zu.\n", color);
     return;
   }
-  const char *digits = st_text_after(argument, "--count=");
+  const char *digits = str_text_after(argument, "--count=");
   size_t length = (digits != NULL) ? strlen(digits) : 0;
   size_t count = 0;
-  if (st_parse_size(digits, length, &count) == ST_OK) {
+  if (str_parse_size(digits, length, &count) == STR_OK) {
     printf("The count is %zu.\n", count);
     return;
   }
@@ -201,7 +201,7 @@ static void read_argument(const char *argument) {
   // The array has room for 20 bytes of an argument of any length.
   char start[21];
   bool is_cut = (strlen(argument) >= sizeof(start));
-  st_copy_text_into(argument, start, sizeof(start));
+  str_copy_text_into(argument, start, sizeof(start));
   printf("Not known: %s%s\n", start, is_cut ? "..." : "");
 }
 
@@ -221,25 +221,25 @@ The count is 12.
 Not known: --color=an even long...
 ```
 
-`st_parse_size()` takes a length, because a whole number often stands inside a longer text, such as
-the `12` in `12-34`. `st_parse_double()` takes none, and reads a whole text. For a decimal number
-inside a longer text, take `st_parse_double_characters()`, as example 2 does.
+`str_parse_size()` takes a length, because a whole number often stands inside a longer text, such as
+the `12` in `12-34`. `str_parse_double()` takes none, and reads a whole text. For a decimal number
+inside a longer text, take `str_parse_double_characters()`, as example 2 does.
 
 ### Example 4: go through the lines of a text
 
 ```c
 #include <stdio.h>
-#include <strutils.h>
+#include <str.h>
 
 int main(void) {
   char text[] = "first line\n\nthird line\nfour";
   char *rest = text;
-  const char *line = st_take_line(&rest);
+  const char *line = str_take_line(&rest);
   while (line != NULL) {
     printf("A line: \"%s\"\n", line);
-    line = st_take_line(&rest);
+    line = str_take_line(&rest);
   }
-  if (!st_is_empty(rest)) {
+  if (!str_is_empty(rest)) {
     printf("Without a line end: \"%s\"\n", rest);
   }
   return 0;
@@ -262,23 +262,23 @@ Each size has a name, so an array has room for every number of its type:
 ```c
 #include <stdio.h>
 #include <str_long_double.h>
-#include <strutils.h>
+#include <str.h>
 
 int main(void) {
-  char number[ST_DOUBLE_TEXT_SIZE];
-  st_write_short_double(0.1, number);
+  char number[STR_DOUBLE_TEXT_SIZE];
+  str_write_short_double(0.1, number);
   printf("For a person: %s\n", number);
-  st_write_double(0.1, number);
+  str_write_double(0.1, number);
   printf("For a program that reads it back: %s\n", number);
-  char count[ST_INT_TEXT_SIZE];
-  st_write_int(-12, count);
+  char count[STR_INT_TEXT_SIZE];
+  str_write_int(-12, count);
   printf("A whole number: %s\n", count);
 
   // A long double can have thousands of digits, for which printf() needs memory.
-  char wide[ST_LONG_DOUBLE_TEXT_SIZE];
-  enum st_status status = st_write_long_double(0.1L, wide);
-  if (status != ST_OK) {
-    const char *reason = st_status_text(status);
+  char wide[STR_LONG_DOUBLE_TEXT_SIZE];
+  enum str_status status = str_write_long_double(0.1L, wide);
+  if (status != STR_OK) {
+    const char *reason = str_status_text(status);
     printf("%s\n", reason);
     return 1;
   }
@@ -315,7 +315,7 @@ gcc -o my_program my_program.c libstr.a liballocator.a
 
 ## API
 
-`strutils.h` includes a header for each subject, and each function is described there. A program
+`str.h` includes a header for each subject, and each function is described there. A program
 that needs one subject can include that header alone.
 
 ### Read a text
@@ -324,7 +324,7 @@ that needs one subject can include that header alone.
 
 | Function | What it does |
 |---|---|
-| `st_take_line()` | takes the next line from a text, without a copy |
+| `str_take_line()` | takes the next line from a text, without a copy |
 
 ### Build a text
 
@@ -332,12 +332,12 @@ that needs one subject can include that header alone.
 
 | Function | What it does |
 |---|---|
-| `st_buffer_create()` | makes an empty buffer |
-| `st_buffer_append()`, `st_buffer_append_double()` | add a text or a number to its end |
-| `st_buffer_append_characters()` | adds a number of characters, which can be any bytes, such as a piece of a file |
-| `st_buffer_length()` | tells how many characters the text has so far |
-| `st_buffer_finish()` | gives you the text, frees the buffer, and sets the pointer to `NULL` |
-| `st_buffer_destroy()` | frees a buffer that nobody wants any more, with its text, and sets the pointer to `NULL` |
+| `str_buffer_create()` | makes an empty buffer |
+| `str_buffer_append()`, `str_buffer_append_double()` | add a text or a number to its end |
+| `str_buffer_append_characters()` | adds a number of characters, which can be any bytes, such as a piece of a file |
+| `str_buffer_length()` | tells how many characters the text has so far |
+| `str_buffer_finish()` | gives you the text, frees the buffer, and sets the pointer to `NULL` |
+| `str_buffer_destroy()` | frees a buffer that nobody wants any more, with its text, and sets the pointer to `NULL` |
 
 ### Numbers
 
@@ -345,15 +345,15 @@ that needs one subject can include that header alone.
 
 | Function | What it does |
 |---|---|
-| `st_parse_size()`, `st_parse_double()` | read a text that must be one whole number, or one decimal number, or say why it is refused |
-| `st_parse_plain_size()` | reads a whole number in the one form that a program writes, so `07` is refused |
-| `st_parse_positive_size()` | the same for a number above 0, such as an id that counts from 1 |
-| `st_parse_hexadecimal_size()` | reads a whole number in hexadecimal digits, in capitals or not |
-| `st_write_int()` | writes a whole number into an array of yours |
-| `st_write_double()` | writes a decimal number in the same way, with up to 17 significant digits |
-| `st_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
-| `st_is_digit()` | tells whether a character is one of the digits 0 to 9 |
-| `st_digits_length()` | tells how many digits a text begins with |
+| `str_parse_size()`, `str_parse_double()` | read a text that must be one whole number, or one decimal number, or say why it is refused |
+| `str_parse_plain_size()` | reads a whole number in the one form that a program writes, so `07` is refused |
+| `str_parse_positive_size()` | the same for a number above 0, such as an id that counts from 1 |
+| `str_parse_hexadecimal_size()` | reads a whole number in hexadecimal digits, in capitals or not |
+| `str_write_int()` | writes a whole number into an array of yours |
+| `str_write_double()` | writes a decimal number in the same way, with up to 17 significant digits |
+| `str_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
+| `str_is_digit()` | tells whether a character is one of the digits 0 to 9 |
+| `str_digits_length()` | tells how many digits a text begins with |
 
 ### Copies
 
@@ -361,11 +361,11 @@ that needs one subject can include that header alone.
 
 | Function | What it does |
 |---|---|
-| `st_copy_text()`, `st_copy_characters()` | copy a whole text, or its first characters, to new memory |
-| `st_copy_optional_text()` | copies a text that may be missing, and tells no text from no memory |
-| `st_copy_text_into()`, `st_copy_characters_into()` | copy as much of a text, or of its first characters, as fits into an array, without cutting a character |
-| `st_end_cut_text()` | ends a text that `snprintf()` has cut with a whole character |
-| `st_free_texts()` | frees the texts of an array, and the array itself |
+| `str_copy_text()`, `str_copy_characters()` | copy a whole text, or its first characters, to new memory |
+| `str_copy_optional_text()` | copies a text that may be missing, and tells no text from no memory |
+| `str_copy_text_into()`, `str_copy_characters_into()` | copy as much of a text, or of its first characters, as fits into an array, without cutting a character |
+| `str_end_cut_text()` | ends a text that `snprintf()` has cut with a whole character |
+| `str_free_texts()` | frees the texts of an array, and the array itself |
 
 ### Questions
 
@@ -373,12 +373,12 @@ that needs one subject can include that header alone.
 
 | Function | What it does |
 |---|---|
-| `st_is_empty()`, `st_are_given()` | tell whether there is nothing to read, and whether an array has a text at each place |
-| `st_is_same_text()` | tells whether some characters are the same as a whole other text |
-| `st_text_after()` | gives what follows the beginning of a text |
-| `st_has_text()` | tells whether a text is in an array of texts, and where |
-| `st_count_different_texts()` | counts the different texts of an array |
-| `st_count_edits()` | counts the edits that turn one text into another, to find the word that a user probably meant |
+| `str_is_empty()`, `str_are_given()` | tell whether there is nothing to read, and whether an array has a text at each place |
+| `str_is_same_text()` | tells whether some characters are the same as a whole other text |
+| `str_text_after()` | gives what follows the beginning of a text |
+| `str_has_text()` | tells whether a text is in an array of texts, and where |
+| `str_count_different_texts()` | counts the different texts of an array |
+| `str_count_edits()` | counts the edits that turn one text into another, to find the word that a user probably meant |
 
 ### Answers
 
@@ -386,15 +386,15 @@ that needs one subject can include that header alone.
 
 | Function | What it does |
 |---|---|
-| `enum st_status`, `st_status_text()` | how a call ended, and a sentence for it |
+| `enum str_status`, `str_status_text()` | how a call ended, and a sentence for it |
 
 ### Numbers of type `long double`
 
-[`include/str_long_double.h`](include/str_long_double.h). `strutils.h` doesn't include this one:
+[`include/str_long_double.h`](include/str_long_double.h). `str.h` doesn't include this one:
 
 | Function | What it does |
 |---|---|
-| `st_write_long_double()`, `st_parse_long_double()` | write a `long double` into an array of yours, for a person to read, and read one |
+| `str_write_long_double()`, `str_parse_long_double()` | write a `long double` into an array of yours, for a person to read, and read one |
 
 ## How it is built
 
@@ -415,7 +415,7 @@ Each file of `src/` is one part. The parts call each other only through the func
 `string_copy.c`, `number_read.c`, `number_write.c`, `question.c`, `line.c`, `edits.c` and
 `status_codes.c` need none of the others. `buffer.c` needs `number_write.c`.
 
-`st_parse_double_characters()` first looks whether its characters have the form of a number. Then
+`str_parse_double_characters()` first looks whether its characters have the form of a number. Then
 it copies them, because `strtod()`, which reads the number, needs a closing zero byte behind them.
 Where the language of the program has a comma, `strtod()` stops at the point, and reads a second
 copy that has a comma. A copy of up to 127 characters stands in an array of the function, so only a

@@ -38,6 +38,6 @@
  *   The line, in the place where it stood. NULL when no "\n" is left, or when rest or the text is
  *   NULL.
  */
-char* st_take_line(char **rest);
+char* str_take_line(char **rest);
 
 #endif // STR_READER_H

@@ -24,7 +24,7 @@
 #include <stddef.h>
 
 /**
- * Check st_status_text() with each status, and with numbers that are none.
+ * Check str_status_text() with each status, and with numbers that are none.
  *
  * @return size_t
  *   The number of failed checks.

@@ -24,7 +24,7 @@
 #include <stddef.h>
 
 /**
- * Run the unit tests for st_copy_text_into(), st_copy_characters_into() and st_end_cut_text().
+ * Run the unit tests for str_copy_text_into(), str_copy_characters_into() and str_end_cut_text().
  *
  * They copy and cut texts whose characters have one byte to four bytes, and some that are no
  * UTF-8, with each length and each size.

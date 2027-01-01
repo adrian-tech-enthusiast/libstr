@@ -14,7 +14,7 @@
 */
 
 /**
- * @file strutils.h
+ * @file str.h
  * @brief All that this library does with texts.
  *
  * It includes the headers of the library, one for each subject. A program that needs one alone can
@@ -32,8 +32,8 @@
  * allocator_free(), and never with free().
  */
 
-#ifndef STRUTILS_H
-#define STRUTILS_H
+#ifndef STR_H
+#define STR_H
 
 #include "str_buffer.h"
 #include "str_copy.h"
@@ -42,4 +42,4 @@
 #include "str_reader.h"
 #include "str_status_codes.h"
 
-#endif // STRUTILS_H
+#endif // STR_H

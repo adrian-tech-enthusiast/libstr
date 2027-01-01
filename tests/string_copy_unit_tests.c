@@ -35,7 +35,7 @@
 #define NAME_SIZE 128
 
 /**
- * A copy that st_copy_characters() has to refuse.
+ * A copy that str_copy_characters() has to refuse.
  */
 struct refused_copy {
 
@@ -68,14 +68,14 @@ struct refused_copy {
  *   The number of failed checks.
  */
 static size_t check_whole_copies(void) {
-  char *copy = st_copy_text("copy me");
-  size_t failure_count = unit_test_text("st_copy_text(): the copy has the characters of the text", copy, "copy me");
+  char *copy = str_copy_text("copy me");
+  size_t failure_count = unit_test_text("str_copy_text(): the copy has the characters of the text", copy, "copy me");
   allocator_free(copy);
-  copy = st_copy_text("");
-  failure_count += unit_test_text("st_copy_text(): the copy of an empty text is an empty text", copy, "");
+  copy = str_copy_text("");
+  failure_count += unit_test_text("str_copy_text(): the copy of an empty text is an empty text", copy, "");
   allocator_free(copy);
-  copy = st_copy_text(NULL);
-  failure_count += unit_test_text("st_copy_text(): no text gives NULL", copy, NULL);
+  copy = str_copy_text(NULL);
+  failure_count += unit_test_text("str_copy_text(): no text gives NULL", copy, NULL);
   allocator_free(copy);
   return failure_count;
 }
@@ -89,15 +89,15 @@ static size_t check_whole_copies(void) {
 static size_t check_own_block(void) {
   const char *name = "the copy has a block of its own";
   char text[] = "separate";
-  char *copy = st_copy_text(text);
+  char *copy = str_copy_text(text);
 
   // The text itself is no block, so it must not reach allocator_free() below.
   if (copy == NULL || copy == text) {
-    return unit_test_report("st_copy_text()", name, false);
+    return unit_test_report("str_copy_text()", name, false);
   }
   copy[0] = 'X';
   allocator_free(copy);
-  return unit_test_report("st_copy_text()", name, text[0] == 's');
+  return unit_test_report("str_copy_text()", name, text[0] == 's');
 }
 
 /**
@@ -122,7 +122,7 @@ static size_t check_first_characters(const char *characters, size_t size, size_t
     return unit_test_report("allocator_allocate()", "there is memory for the characters", false);
   }
   memcpy(block, characters, size);
-  char *copy = st_copy_characters(block, length);
+  char *copy = str_copy_characters(block, length);
 
   // The copy must stay whole when the characters are gone.
   allocator_free(block);
@@ -130,7 +130,7 @@ static size_t check_first_characters(const char *characters, size_t size, size_t
   allocator_free(copy);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "it copies %zu of %zu characters, and closes them with a zero byte", length, size);
-  return unit_test_report("st_copy_characters()", name, is_right);
+  return unit_test_report("str_copy_characters()", name, is_right);
 }
 
 /**
@@ -150,7 +150,7 @@ static size_t check_copied_characters(void) {
 }
 
 /**
- * Check what st_copy_characters() refuses.
+ * Check what str_copy_characters() refuses.
  *
  * @return size_t
  *   The number of failed checks.
@@ -163,8 +163,8 @@ static size_t check_refused_copies(void) {
   };
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    char *copy = st_copy_characters(cases[i].characters, cases[i].length);
-    failure_count += unit_test_report("st_copy_characters()", cases[i].reason, copy == NULL);
+    char *copy = str_copy_characters(cases[i].characters, cases[i].length);
+    failure_count += unit_test_report("str_copy_characters()", cases[i].reason, copy == NULL);
     allocator_free(copy);
   }
   return failure_count;
@@ -180,20 +180,20 @@ static size_t check_refused_copies(void) {
 static size_t check_optional_copies(void) {
   const char text[] = "copy me";
   char *copy = NULL;
-  enum st_status status = st_copy_optional_text(text, &copy);
-  size_t failure_count = unit_test_text("st_copy_optional_text(): the copy of a text", copy, "copy me");
-  failure_count += unit_test_report("st_copy_optional_text()", "the copy has a block of its own", status == ST_OK && copy != text);
+  enum str_status status = str_copy_optional_text(text, &copy);
+  size_t failure_count = unit_test_text("str_copy_optional_text(): the copy of a text", copy, "copy me");
+  failure_count += unit_test_report("str_copy_optional_text()", "the copy has a block of its own", status == STR_OK && copy != text);
   allocator_free(copy);
   copy = NULL;
-  status = st_copy_optional_text("", &copy);
-  failure_count += unit_test_report("st_copy_optional_text()", "an empty text is one", status == ST_OK && copy != NULL);
+  status = str_copy_optional_text("", &copy);
+  failure_count += unit_test_report("str_copy_optional_text()", "an empty text is one", status == STR_OK && copy != NULL);
   allocator_free(copy);
   char place = '#';
   copy = &place;
-  status = st_copy_optional_text(NULL, &copy);
-  failure_count += unit_test_report("st_copy_optional_text()", "no text is no failure, and gives NULL", status == ST_OK && copy == NULL);
-  status = st_copy_optional_text(text, NULL);
-  return failure_count + unit_test_report("st_copy_optional_text()", "no place for the copy", status == ST_BAD_ARGUMENT);
+  status = str_copy_optional_text(NULL, &copy);
+  failure_count += unit_test_report("str_copy_optional_text()", "no text is no failure, and gives NULL", status == STR_OK && copy == NULL);
+  status = str_copy_optional_text(text, NULL);
+  return failure_count + unit_test_report("str_copy_optional_text()", "no place for the copy", status == STR_BAD_ARGUMENT);
 }
 
 /**
@@ -208,21 +208,21 @@ static size_t check_freed_texts(void) {
   size_t block_count = allocator_counter_blocks(counter);
   char **texts = allocator_allocate_zeroed(3, sizeof(*texts));
   if (texts == NULL) {
-    return unit_test_report("st_free_texts()", "there is memory for the array", false);
+    return unit_test_report("str_free_texts()", "there is memory for the array", false);
   }
-  texts[0] = st_copy_text("first");
-  texts[2] = st_copy_text("last");
+  texts[0] = str_copy_text("first");
+  texts[2] = str_copy_text("last");
   size_t block_count_between = allocator_counter_blocks(counter);
-  st_free_texts(texts, 3);
+  str_free_texts(texts, 3);
   size_t block_count_after = allocator_counter_blocks(counter);
-  size_t failure_count = unit_test_report("st_free_texts()", "an array with two texts, and a place without one", block_count_between == block_count + 3);
-  failure_count += unit_test_report("st_free_texts()", "both texts and the array are freed", block_count_after == block_count);
+  size_t failure_count = unit_test_report("str_free_texts()", "an array with two texts, and a place without one", block_count_between == block_count + 3);
+  failure_count += unit_test_report("str_free_texts()", "both texts and the array are freed", block_count_after == block_count);
 
   char **empty_array = allocator_allocate_zeroed(1, sizeof(*empty_array));
-  st_free_texts(empty_array, 0);
-  st_free_texts(NULL, 3);
+  str_free_texts(empty_array, 0);
+  str_free_texts(NULL, 3);
   size_t last_block_count = allocator_counter_blocks(counter);
-  return failure_count + unit_test_report("st_free_texts()", "an array without a text, and no array", last_block_count == block_count);
+  return failure_count + unit_test_report("str_free_texts()", "an array without a text, and no array", last_block_count == block_count);
 }
 
 /** {@inheritdoc} */
