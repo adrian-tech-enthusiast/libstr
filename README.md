@@ -18,13 +18,13 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   it was. It stands on your stack, so there is nothing to free.
 - **Building:** `st_buffer_create()` gives an empty buffer, which grows when it needs room. It
   remembers a piece that was refused, so you can append as often as you like, and look once.
-- **Numbers:** `st_itos()` and `st_ldtos()` write a number as a new text. `st_parse_size()`,
-  `st_parse_double()` and `st_parse_long_double()` read a number, or say why not: the text isn't
-  one, it is too large for its type, or there is no memory. `st_status_text()` has a sentence for
-  each answer. `st_write_double()` writes one that
-  `st_parse_double()` reads back bit for bit, and `st_write_short_double()` does it with as few
-  digits as `printf()` needs for that. The decimal sign is always a point, also in a program that is
-  set to a language with a comma.
+- **Numbers:** `st_write_double()` writes a number that `st_parse_double()` reads back bit for bit,
+  and `st_write_short_double()` does it with as few digits as `printf()` needs for that. They write
+  into an array of yours whose size is a name, so they need no memory and can't fail.
+  `st_parse_size()`, `st_parse_double()` and `st_parse_long_double()` read a number, or say why not:
+  the text isn't one, it is too large for its type, or there is no memory. `st_status_text()` has a
+  sentence for each answer. The decimal sign is always a point, also in a program that is set to a
+  language with a comma.
 - **Characters:** `st_write_utf8()` writes any character of Unicode as UTF-8. `st_text_end()` and
   `st_text_start()` give the end or the start of a long text without cutting one, and
   `st_control_length()` finds a control character before it reaches a terminal.
@@ -265,6 +265,49 @@ A line: "third line"
 Without a line end: "four"
 ```
 
+### Example 5: write numbers
+
+Each size has a name, so an array has room for every number of its type:
+
+```c
+#include <stdio.h>
+#include <str_long_double.h>
+#include <strutils.h>
+
+int main(void) {
+  char number[ST_DOUBLE_TEXT_SIZE];
+  st_write_short_double(0.1, number);
+  printf("For a person: %s\n", number);
+  st_write_double(0.1, number);
+  printf("For a program that reads it back: %s\n", number);
+  char count[ST_INT_TEXT_SIZE];
+  st_write_int(-12, count);
+  printf("A whole number: %s\n", count);
+
+  // A long double can have thousands of digits, for which printf() needs memory.
+  char wide[ST_LONG_DOUBLE_TEXT_SIZE];
+  enum st_status status = st_write_long_double(0.1L, wide);
+  if (status != ST_OK) {
+    const char *reason = st_status_text(status);
+    printf("%s\n", reason);
+    return 1;
+  }
+  printf("A long double: %s\n", wide);
+  return 0;
+}
+```
+
+It prints:
+
+```text
+For a person: 0.1
+For a program that reads it back: 0.10000000000000001
+A whole number: -12
+A long double: 0.1000000000000
+```
+
+gcc and clang warn about an array that is too small. Behind a plain `char *` they can't see it.
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with both libraries:
@@ -319,9 +362,9 @@ that needs one subject can include that header alone.
 | `st_parse_plain_size()` | reads a whole number in the one form that a program writes, so `07` is refused |
 | `st_parse_positive_size()` | the same for a number above 0, such as an id that counts from 1 |
 | `st_parse_hexadecimal_size()` | reads a whole number in hexadecimal digits, in capitals or not |
-| `st_write_double()` | writes a decimal number into a place of yours, with up to 17 significant digits |
+| `st_write_int()` | writes a whole number into an array of yours |
+| `st_write_double()` | writes a decimal number in the same way, with up to 17 significant digits |
 | `st_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
-| `st_itos()` | writes a whole number as a new text |
 | `st_is_digit()` | tells whether a character is one of the digits 0 to 9 |
 | `st_digits_length()` | tells how many digits a text begins with |
 
@@ -378,7 +421,7 @@ that needs one subject can include that header alone.
 
 | Function | What it does |
 |---|---|
-| `st_ldtos()`, `st_parse_long_double()` | write a `long double` as a new text, for a person to read, and read one |
+| `st_write_long_double()`, `st_parse_long_double()` | write a `long double` into an array of yours, for a person to read, and read one |
 
 ## How it is built
 
@@ -398,9 +441,9 @@ Each file of `src/` is one part. The parts call each other only through the func
 | `character.c` | `str_character.h`, `str_copy.h` | writes a character as UTF-8, cuts and copies a text between two characters, counts them, finds a control character and a byte-order mark |
 | `status_codes.c` | `str_status_codes.h` | has a sentence for each answer |
 
-`string_copy.c`, `number_read.c`, `question.c`, `line.c`, `edits.c` and `status_codes.c` need none
-of the others. `reader.c` needs the first two, `number_write.c` needs `string_copy.c`, `buffer.c`
-needs `number_write.c`, and `character.c` needs `question.c`.
+`string_copy.c`, `number_read.c`, `number_write.c`, `question.c`, `line.c`, `edits.c` and
+`status_codes.c` need none of the others. `reader.c` needs the first two, `buffer.c` needs
+`number_write.c`, and `character.c` needs `question.c`.
 
 So `st_reader_take_double()` first finds the characters that a number can have, and
 `st_copy_characters()` makes a text of them. Then `st_parse_double()` looks whether that text has

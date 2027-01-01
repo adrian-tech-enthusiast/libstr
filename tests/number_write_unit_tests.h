@@ -15,15 +15,15 @@
 
 /**
  * @file number_write_unit_tests.h
- * @brief The tests of st_itos() and st_ldtos(). number_language_unit_tests.h has those of
- *   st_write_double() and st_write_short_double().
+ * @brief The tests of st_write_int() and st_write_long_double(). number_language_unit_tests.h
+ *   has those of st_write_double() and st_write_short_double(), and runs each in several languages.
  */
 
 #ifndef NUMBER_WRITE_UNIT_TESTS_H
 #define NUMBER_WRITE_UNIT_TESTS_H
 
 /**
- * Check the texts of st_itos() and st_ldtos(), up to the largest numbers.
+ * Check the texts of st_write_int() and st_write_long_double(), up to the largest numbers.
  *
  * @return int
  *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
