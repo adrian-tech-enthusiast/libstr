@@ -15,8 +15,8 @@
 
 /**
  * @file str_copy.h
- * @brief Copy a text to new memory, or into an array that is there, and end a text that snprintf()
- *   has cut.
+ * @brief Copy a text to new memory, or into an array that is there, and end a text that somebody
+ *   else wrote into an array.
  *
  * The functions whose names end in _into write into an array of the caller. The others give new
  * memory, which the caller frees with allocator_free().
@@ -122,6 +122,31 @@ void str_copy_characters_into(const char *text, size_t length, char *copy_out, s
  *   What snprintf() returned: the length of the whole text, or a number below 0 after an error.
  */
 void str_end_cut_text(char *text, size_t size, int length);
+
+/**
+ * End a text that somebody else wrote into an array: a function of a caller, for example, that got
+ * some room for a reason.
+ *
+ * Such a text can have no closing zero byte, and it can be cut between any two bytes. Afterwards it
+ * always has its zero byte. A text that fills its room ends behind a whole character of UTF-8: when
+ * the last one lost a part of its bytes, what is left of it is taken away. Nobody can know whether
+ * such a text was cut, so a last byte that begins a character goes in every case. A text that ends
+ * earlier stays as it is, whatever its bytes are.
+ *
+ * str_end_cut_text() is for a program that called snprintf() itself: what snprintf() returned says
+ * whether the text was cut.
+ *
+ * @param char *text
+ *   The array. At least its first byte has to be set; nothing is read behind a zero byte. NULL does
+ *   nothing.
+ * @param size_t size
+ *   The number of bytes of the array. With 0, nothing is read or written.
+ *
+ * @return size_t
+ *   The length of the text now, without its zero byte. It is 0 for an empty one, and for NULL or a
+ *   size of 0.
+ */
+size_t str_end_text(char *text, size_t size);
 
 /**
  * Free the texts of an array, and the array itself.

@@ -15,8 +15,8 @@
 
 /**
  * @file string_copy.c
- * @brief Copy a text, or its first characters, to a new block or into an array, and free an array
- *   of texts. Only programs call it.
+ * @brief Copy a text, or its first characters, to a new block or into an array, end a text that was
+ *   cut, and free an array of texts. Only programs call it.
  *
  * A text that is too long for its array is cut between two characters of UTF-8. libutf8 has the
  * rules for that.
@@ -131,4 +131,20 @@ void str_end_cut_text(char *text, size_t size, int length) {
   // After an error of snprintf(), nothing says that there is a closing zero byte.
   size_t whole_length = (length < 0) ? 0 : utf8_measure_start(text, size - 1);
   text[whole_length] = '\0';
+}
+
+/** {@inheritdoc} */
+size_t str_end_text(char *text, size_t size) {
+  if (text == NULL || size == 0) {
+    return 0;
+  }
+  size_t length = find_length(text, size);
+  if (length < size - 1) {
+    return length;
+  }
+
+  // It fills the room, so it may have been cut between any two bytes.
+  size_t whole_length = utf8_measure_start(text, size - 1);
+  text[whole_length] = '\0';
+  return whole_length;
 }
