@@ -34,8 +34,9 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
   `str_end_cut_text()`.
 - **Questions:** `str_is_empty()`, `str_is_same_text()` and `str_has_text()` compare, and
   `str_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
-  text that may be missing needs no question of its own before. `str_count_edits()` helps to find
-  the word that a user probably meant.
+  text that may be missing needs no question of its own before. `str_is_same_in_any_case()` takes
+  `.CSV` for `.csv`, in every language that a program can set. `str_count_edits()` helps to find the
+  word that a user probably meant.
 - **Lines:** `str_take_line()` takes the next line from a text, and tells the end of the text from a
   last line that was cut off.
 - **Clear ownership:** a text that a function reads is yours, and nothing changes it. A function
@@ -420,6 +421,7 @@ that needs one subject can include that header alone.
 |---|---|
 | `str_is_empty()`, `str_are_given()` | tell whether there is nothing to read, and whether an array has a text at each place |
 | `str_is_same_text()` | tells whether some characters are the same as a whole other text |
+| `str_is_same_in_any_case()` | tells the same without regard to capitals, for the letters A to Z |
 | `str_text_after()` | gives what follows the beginning of a text |
 | `str_has_text()` | tells whether a text is in an array of texts, and where |
 | `str_count_texts()` | counts the texts of a list that ends with `NULL` |
@@ -489,9 +491,9 @@ Bug reports and pull requests are welcome.
 
 1. Fork the repository, and create a branch for your change.
 2. Make the change with a test for it, and run `.github/build.sh`, which builds the library and runs
-   the tests. The tests need three languages: Spanish (`es_ES.utf8`), German (`de_DE.utf8`) and
-   Pashto (`ps_AF.utf8`). The build makes them for itself with `localedef`, which needs the package
-   `locales` on Debian and Ubuntu. A test whose language is missing fails.
+   the tests. The tests need four languages: Spanish (`es_ES.utf8`), German (`de_DE.utf8`), Pashto
+   (`ps_AF.utf8`) and Turkish (`tr_TR.utf8`). The build makes them for itself with `localedef`,
+   which needs the package `locales` on Debian and Ubuntu. A test whose language is missing fails.
 3. Open a pull request that says what you changed and why.
 
 What you send in comes under Apache-2.0 too, as section 5 of the license says.

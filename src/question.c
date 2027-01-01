@@ -54,6 +54,33 @@ bool str_is_same_text(const char *text, size_t length, const char *expected) {
   return strlen(expected) == length && strncmp(text, expected, length) == 0;
 }
 
+/**
+ * Make a capital letter small. tolower() isn't used, because it follows the language of the
+ * program: in Turkish, it leaves the I as it is.
+ *
+ * @param char character
+ *   The character.
+ *
+ * @return char
+ *   The small letter for A to Z, and every other character as it is.
+ */
+static char make_small(char character) {
+  return (character >= 'A' && character <= 'Z') ? (char)(character - 'A' + 'a') : character;
+}
+
+/** {@inheritdoc} */
+bool str_is_same_in_any_case(const char *text, size_t length, const char *expected) {
+  if (text == NULL || expected == NULL || strlen(expected) != length) {
+    return false;
+  }
+  for (size_t i = 0; i < length; i++) {
+    if (make_small(text[i]) != make_small(expected[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** {@inheritdoc} */
 const char* str_text_after(const char *text, const char *beginning) {
   if (text == NULL || beginning == NULL) {
