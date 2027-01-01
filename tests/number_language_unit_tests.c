@@ -591,31 +591,54 @@ static int check_short_doubles(const char *language) {
 }
 
 /**
- * Check that a function which writes a double changes only the bytes of the text.
+ * A function that writes a double, and its name.
+ */
+struct named_writer {
+
+  /**
+   * The function.
+   *
+   * @var write_function write_number.
+   */
+  write_function write_number;
+
+  /**
+   * Its name.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+};
+
+/**
+ * Check that a function which writes a double writes the end of its text, and changes no byte
+ * behind it. The place is full of another byte before the call: a place of zeros has the end
+ * already, and hides a text that was written without it.
  *
  * @param const char *language
  *   The language that the program has now.
- * @param write_function write_number
- *   The function. Both write the same text for -1.5.
- * @param const char *function
- *   Its name.
+ * @param const struct named_writer *writer
+ *   The function.
+ * @param const struct double_case *expected
+ *   The number and its text.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_place_of(const char *language, write_function write_number, const char *function) {
-  char text[ST_DOUBLE_TEXT_SIZE];
-  memset(text, '#', sizeof(text));
-  write_number(-1.5, text);
-
-  // The text needs 5 bytes with its closing zero byte.
+static int check_place_of(const char *language, const struct named_writer *writer, const struct double_case *expected) {
+  // One byte more holds an end for the comparison, whatever the function writes.
+  char text[ST_DOUBLE_TEXT_SIZE + 1];
+  memset(text, '#', ST_DOUBLE_TEXT_SIZE);
+  text[ST_DOUBLE_TEXT_SIZE] = '\0';
+  writer->write_number(expected->value, text);
+  size_t text_size = strlen(expected->text) + 1;
   size_t untouched_count = 0;
-  for (size_t i = 5; i < sizeof(text); i++) {
+  for (size_t i = text_size; i < ST_DOUBLE_TEXT_SIZE; i++) {
     untouched_count += (text[i] == '#') ? 1 : 0;
   }
-  bool is_right = strcmp(text, "-1.5") == 0 && untouched_count == sizeof(text) - 5;
+  bool is_right = strcmp(text, expected->text) == 0 && untouched_count == ST_DOUBLE_TEXT_SIZE - text_size;
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%s: nothing behind the text is written", function);
+  (void)snprintf(name, sizeof(name), "%s: %s has its end, and nothing behind it is written (\"%s\")", writer->name, expected->text, text);
   return unit_test_report(language, is_right, name);
 }
 
@@ -629,8 +652,14 @@ static int check_place_of(const char *language, write_function write_number, con
  *   The number of failed checks.
  */
 static int check_places(const char *language) {
-  int failure_count = check_place_of(language, st_write_double, "st_write_double()");
-  failure_count += check_place_of(language, st_write_short_double, "st_write_short_double()");
+  // "Not a number" and the infinite ones have ways of their own through the functions.
+  static const struct double_case cases[] = {{"-1.5", -1.5}, {"nan", NAN}, {"inf", INFINITY}, {"-inf", -INFINITY}};
+  static const struct named_writer writers[] = {{st_write_double, "st_write_double()"}, {st_write_short_double, "st_write_short_double()"}};
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    failure_count += check_place_of(language, &writers[0], &cases[i]);
+    failure_count += check_place_of(language, &writers[1], &cases[i]);
+  }
   return failure_count;
 }
 
