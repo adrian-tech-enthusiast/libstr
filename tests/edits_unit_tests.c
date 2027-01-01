@@ -20,7 +20,6 @@
 
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <num.h>
@@ -131,10 +130,10 @@ static size_t count_in_blocks(const char *text, size_t length, const char *expec
 /**
  * Check pairs of texts whose number of edits is known.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_known_pairs(void) {
+static size_t check_known_pairs(void) {
   static const struct edit_case cases[] = {
     {"the same text", "resize", 6, "resize", 0},
     {"two empty texts", "", 0, "", 0},
@@ -153,10 +152,10 @@ static int check_known_pairs(void) {
     {"a zero byte among the characters is one too", "re\0size", 7, "resize", 1},
     {"a letter with an accent has two bytes", "caf\xC3\xA9", 5, "cafe", 2},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     size_t edit_count = count_in_blocks(cases[i].text, cases[i].length, cases[i].expected);
-    failure_count += unit_test_report("st_count_edits()", edit_count == cases[i].edit_count, cases[i].name);
+    failure_count += unit_test_report("st_count_edits()", cases[i].name, edit_count == cases[i].edit_count);
   }
   return failure_count;
 }
@@ -261,59 +260,55 @@ static void write_random_text(struct prng *prng, char *text) {
 /**
  * Compare the function with every way to turn one random text into another.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_random_pairs(void) {
-  struct prng *prng = prng_create(RANDOM_SEED);
-  if (prng == NULL) {
-    return unit_test_report("st_count_edits()", 0, "there is a generator for the random texts");
-  }
+static size_t check_random_pairs(void) {
+  struct prng prng = prng_start(RANDOM_SEED);
   size_t wrong_count = 0;
   for (size_t i = 0; i < RANDOM_PAIR_COUNT; i++) {
     char first[RANDOM_LENGTH + 1];
     char second[RANDOM_LENGTH + 1];
-    write_random_text(prng, first);
-    write_random_text(prng, second);
+    write_random_text(&prng, first);
+    write_random_text(&prng, second);
     size_t first_length = strlen(first);
     size_t edit_count = count_in_blocks(first, first_length, second);
     size_t expected_count = count_by_trying(first, second);
     wrong_count += (edit_count != expected_count) ? 1 : 0;
   }
-  prng_destroy(prng);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%d random pairs, against every way there is (%zu are wrong)", RANDOM_PAIR_COUNT, wrong_count);
-  return unit_test_report("st_count_edits()", wrong_count == 0, name);
+  return unit_test_report("st_count_edits()", name, wrong_count == 0);
 }
 
 /**
  * Check the calls that are refused, and the smallest room.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_refused_calls(void) {
+static size_t check_refused_calls(void) {
   size_t counts[LONGEST_LENGTH] = {0};
   counts[4] = 77;
   size_t edit_count = st_count_edits("abd", 3, "abc", counts, 4);
-  int failure_count = unit_test_report("st_count_edits()", edit_count == 1, "room for one number more than the other text has characters");
-  failure_count += unit_test_report("st_count_edits()", counts[4] == 77, "nothing is written behind the room");
+  size_t failure_count = unit_test_report("st_count_edits()", "room for one number more than the other text has characters", edit_count == 1);
+  failure_count += unit_test_report("st_count_edits()", "nothing is written behind the room", counts[4] == 77);
   edit_count = st_count_edits("abd", 3, "abc", counts, 3);
-  failure_count += unit_test_report("st_count_edits()", edit_count == SIZE_MAX, "too little room");
+  failure_count += unit_test_report("st_count_edits()", "too little room", edit_count == SIZE_MAX);
   edit_count = st_count_edits("", 0, "", counts, 0);
-  failure_count += unit_test_report("st_count_edits()", edit_count == SIZE_MAX, "no room at all");
+  failure_count += unit_test_report("st_count_edits()", "no room at all", edit_count == SIZE_MAX);
   edit_count = st_count_edits(NULL, 0, "abc", counts, LONGEST_LENGTH);
-  failure_count += unit_test_report("st_count_edits()", edit_count == SIZE_MAX, "no text");
+  failure_count += unit_test_report("st_count_edits()", "no text", edit_count == SIZE_MAX);
   edit_count = st_count_edits("abc", 3, NULL, counts, LONGEST_LENGTH);
-  failure_count += unit_test_report("st_count_edits()", edit_count == SIZE_MAX, "nothing to compare with");
+  failure_count += unit_test_report("st_count_edits()", "nothing to compare with", edit_count == SIZE_MAX);
   edit_count = st_count_edits("abc", 3, "abc", NULL, LONGEST_LENGTH);
-  return failure_count + unit_test_report("st_count_edits()", edit_count == SIZE_MAX, "no array for the numbers");
+  return failure_count + unit_test_report("st_count_edits()", "no array for the numbers", edit_count == SIZE_MAX);
 }
 
 /** {@inheritdoc} */
-int run_edits_unit_tests(void) {
-  int failure_count = check_known_pairs();
+size_t run_edits_unit_tests(void) {
+  size_t failure_count = check_known_pairs();
   failure_count += check_random_pairs();
   failure_count += check_refused_calls();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

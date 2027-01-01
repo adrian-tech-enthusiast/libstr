@@ -18,6 +18,7 @@
  * @brief The test program: it runs the tests of each file, and counts the memory blocks.
  */
 
+#include <stddef.h>
 #include <allocator_counter_groups.h>
 #include <test.h>
 #include "allocation_unit_tests.h"
@@ -40,17 +41,17 @@
  */
 int main(void) {
   static const struct unit_test_group groups[] = {
-    {"the buffer", run_buffer_unit_tests},
-    {"numbers as texts", run_number_write_unit_tests},
-    {"texts as numbers", run_number_read_unit_tests},
-    {"numbers in every language", run_number_language_unit_tests},
-    {"copies", run_string_copy_unit_tests},
-    {"characters", run_character_unit_tests},
-    {"questions", run_question_unit_tests},
-    {"lines", run_line_unit_tests},
-    {"edits", run_edits_unit_tests},
-    {"the sentences", run_status_unit_tests},
-    {"missing memory", run_allocation_unit_tests},
+    {"the buffer", run_buffer_unit_tests, NULL},
+    {"numbers as texts", run_number_write_unit_tests, NULL},
+    {"texts as numbers", run_number_read_unit_tests, NULL},
+    {"numbers in every language", run_number_language_unit_tests, NULL},
+    {"copies", run_string_copy_unit_tests, NULL},
+    {"characters", run_character_unit_tests, NULL},
+    {"questions", run_question_unit_tests, NULL},
+    {"lines", run_line_unit_tests, NULL},
+    {"edits", run_edits_unit_tests, NULL},
+    {"the sentences", run_status_unit_tests, NULL},
+    {"missing memory", run_allocation_unit_tests, NULL},
   };
   size_t group_count = sizeof(groups) / sizeof(groups[0]);
   return allocator_counter_run_groups(groups, group_count);

@@ -21,12 +21,14 @@
 #ifndef EDITS_UNIT_TESTS_H
 #define EDITS_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the tests of st_count_edits().
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_edits_unit_tests(void);
+size_t run_edits_unit_tests(void);
 
 #endif // EDITS_UNIT_TESTS_H

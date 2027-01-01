@@ -24,7 +24,6 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/str_long_double.h"
@@ -80,10 +79,10 @@ struct long_double_case {
 /**
  * Check the texts of st_write_int().
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_ints(void) {
+static size_t check_ints(void) {
   static const struct int_case cases[] = {
     {"0", 0},
     {"-123", -123},
@@ -91,7 +90,7 @@ static int check_ints(void) {
     {"2147483647", INT_MAX},
     {"-2147483648", INT_MIN},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     char text[ST_INT_TEXT_SIZE] = "";
     st_write_int(cases[i].value, text);
@@ -110,26 +109,26 @@ static int check_ints(void) {
  * @param const char *expected_text
  *   The text that is right.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_long_double(long double value, const char *expected_text) {
+static size_t check_long_double(long double value, const char *expected_text) {
   char text[ST_LONG_DOUBLE_TEXT_SIZE] = "";
   enum st_status status = st_write_long_double(value, text);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "st_write_long_double(): %Lg becomes %s", value, expected_text);
-  int failure_count = unit_test_text(name, text, expected_text);
+  size_t failure_count = unit_test_text(name, text, expected_text);
   (void)snprintf(name, sizeof(name), "it says that %Lg is written", value);
-  return failure_count + unit_test_report("st_write_long_double()", status == ST_OK, name);
+  return failure_count + unit_test_report("st_write_long_double()", name, status == ST_OK);
 }
 
 /**
  * Check the texts of st_write_long_double().
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_long_doubles(void) {
+static size_t check_long_doubles(void) {
   static const struct long_double_case cases[] = {
     {"0.0000000000000", 0.0L},
     {"-123.4561295663786", -123.4561295663786L},
@@ -137,7 +136,7 @@ static int check_long_doubles(void) {
     {"118.0472176809648", 118.0472176809648L},
     {"-118.0472176809648", -118.0472176809648L},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     failure_count += check_long_double(cases[i].value, cases[i].text);
   }
@@ -147,11 +146,11 @@ static int check_long_doubles(void) {
 /**
  * Check that a number too small for 13 decimals becomes 0, with its sign.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_small_long_doubles(void) {
-  int failure_count = check_long_double(1e-20L, "0.0000000000000");
+static size_t check_small_long_doubles(void) {
+  size_t failure_count = check_long_double(1e-20L, "0.0000000000000");
   failure_count += check_long_double(-1e-20L, "-0.0000000000000");
   return failure_count;
 }
@@ -166,10 +165,10 @@ static int check_small_long_doubles(void) {
  * @param size_t expected_length
  *   The number of characters that it has to have.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_largest(long double value, const char *beginning, size_t expected_length) {
+static size_t check_largest(long double value, const char *beginning, size_t expected_length) {
   char text[ST_LONG_DOUBLE_TEXT_SIZE] = "";
   enum st_status status = st_write_long_double(value, text);
   size_t length = strlen(text);
@@ -180,18 +179,18 @@ static int check_largest(long double value, const char *beginning, size_t expect
   bool is_right = begins_right && ends_right && length == expected_length;
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "the number that begins with %s has %zu characters (%zu)", beginning, expected_length, length);
-  return unit_test_report("st_write_long_double()", status == ST_OK && is_right, name);
+  return unit_test_report("st_write_long_double()", name, status == ST_OK && is_right);
 }
 
 /**
  * Check both of the largest long doubles.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_largest_long_doubles(void) {
+static size_t check_largest_long_doubles(void) {
   // The digits before the point, the point, and 13 decimals. The sign is one more.
-  int failure_count = check_largest(LDBL_MAX, "118973149535723", 4933 + 1 + 13);
+  size_t failure_count = check_largest(LDBL_MAX, "118973149535723", 4933 + 1 + 13);
   failure_count += check_largest(-LDBL_MAX, "-118973149535723", 1 + 4933 + 1 + 13);
   return failure_count;
 }
@@ -226,18 +225,18 @@ static size_t count_written_behind(const char *place, size_t size) {
  * of another byte before the call: a place of zeros has the end already, and hides a text that
  * was written without it.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_int_place(void) {
+static size_t check_int_place(void) {
   // One byte more holds an end for the comparison, whatever the function writes.
   char text[ST_INT_TEXT_SIZE + 1];
   memset(text, '#', ST_INT_TEXT_SIZE);
   text[ST_INT_TEXT_SIZE] = '\0';
   st_write_int(-15, text);
   size_t changed_count = count_written_behind(text, ST_INT_TEXT_SIZE);
-  int failure_count = unit_test_text("st_write_int(): -15 in a place that was full of another byte", text, "-15");
-  return failure_count + unit_test_report("st_write_int()", changed_count == 0, "nothing behind the text is written");
+  size_t failure_count = unit_test_text("st_write_int(): -15 in a place that was full of another byte", text, "-15");
+  return failure_count + unit_test_report("st_write_int()", "nothing behind the text is written", changed_count == 0);
 }
 
 /**
@@ -249,10 +248,10 @@ static int check_int_place(void) {
  * @param const char *expected_text
  *   The text that is right.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_long_double_place(long double value, const char *expected_text) {
+static size_t check_long_double_place(long double value, const char *expected_text) {
   // One byte more holds an end for the comparison, whatever the function writes.
   char text[ST_LONG_DOUBLE_TEXT_SIZE + 1];
   memset(text, '#', ST_LONG_DOUBLE_TEXT_SIZE);
@@ -261,20 +260,20 @@ static int check_long_double_place(long double value, const char *expected_text)
   size_t changed_count = count_written_behind(text, ST_LONG_DOUBLE_TEXT_SIZE);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "st_write_long_double(): %s in a place that was full of another byte", expected_text);
-  int failure_count = unit_test_text(name, text, expected_text);
+  size_t failure_count = unit_test_text(name, text, expected_text);
   (void)snprintf(name, sizeof(name), "nothing behind %s is written, and the status says that it is there", expected_text);
-  return failure_count + unit_test_report("st_write_long_double()", status == ST_OK && changed_count == 0, name);
+  return failure_count + unit_test_report("st_write_long_double()", name, status == ST_OK && changed_count == 0);
 }
 
 /**
  * Check the places of st_write_int() and st_write_long_double(). number_language_unit_tests.c
  * does it for the two functions that write a double.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_places(void) {
-  int failure_count = check_int_place();
+static size_t check_places(void) {
+  size_t failure_count = check_int_place();
   failure_count += check_long_double_place(-1.5L, "-1.5000000000000");
 
   // "Not a number" has a way of its own through the function.
@@ -284,23 +283,23 @@ static int check_places(void) {
 /**
  * Check a call without a place for the text.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_no_place(void) {
+static size_t check_no_place(void) {
   enum st_status status = st_write_long_double(1.5L, NULL);
-  int failure_count = unit_test_report("st_write_long_double()", status == ST_BAD_ARGUMENT, "no place for the text is refused");
+  size_t failure_count = unit_test_report("st_write_long_double()", "no place for the text is refused", status == ST_BAD_ARGUMENT);
   status = st_write_long_double((long double)NAN, NULL);
-  return failure_count + unit_test_report("st_write_long_double()", status == ST_BAD_ARGUMENT, "no place for \"not a number\" is refused too");
+  return failure_count + unit_test_report("st_write_long_double()", "no place for \"not a number\" is refused too", status == ST_BAD_ARGUMENT);
 }
 
 /** {@inheritdoc} */
-int run_number_write_unit_tests(void) {
-  int failure_count = check_ints();
+size_t run_number_write_unit_tests(void) {
+  size_t failure_count = check_ints();
   failure_count += check_long_doubles();
   failure_count += check_small_long_doubles();
   failure_count += check_largest_long_doubles();
   failure_count += check_places();
   failure_count += check_no_place();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

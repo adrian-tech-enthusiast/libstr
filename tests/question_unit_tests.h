@@ -21,12 +21,14 @@
 #ifndef QUESTION_UNIT_TESTS_H
 #define QUESTION_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the tests of the questions.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_question_unit_tests(void);
+size_t run_question_unit_tests(void);
 
 #endif // QUESTION_UNIT_TESTS_H

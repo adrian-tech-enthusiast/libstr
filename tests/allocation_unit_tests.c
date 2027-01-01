@@ -21,12 +21,12 @@
 
 #include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <allocator_counter.h>
 #include <allocator_counter_failures.h>
 #include <test.h>
+#include <test_surroundings.h>
 #include "../include/str_long_double.h"
 #include "../include/strutils.h"
 #include "allocation_unit_tests.h"
@@ -335,17 +335,38 @@ static enum allocator_job_result write_short_double(void *context) {
  * @param const struct allocating_job *job
  *   The job.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_without_memory(const struct allocating_job *job) {
+static size_t check_without_memory(const struct allocating_job *job) {
   struct allocator_counter *counter = allocator_counter_of_program();
   size_t earlier_call_count = allocator_counter_calls(counter);
   allocator_counter_fail_from(counter, 1);
   enum allocator_job_result result = job->run(NULL);
   allocator_counter_fail_none(counter);
   size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
-  return unit_test_report(job->name, result == ALLOCATOR_JOB_DONE && call_count == 0, "it asks for no memory, and gives its result without any");
+  return unit_test_report(job->name, "it asks for no memory, and gives its result without any", result == ALLOCATOR_JOB_DONE && call_count == 0);
+}
+
+/**
+ * Do one job with too little memory in every way, in the language that the program has now.
+ *
+ * @param void *context
+ *   The address of the job, a const struct allocating_job *.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_job_in_language(void *context) {
+  const struct allocating_job *const *address = context;
+  const struct allocating_job *job = *address;
+  if (job->call_count == 0) {
+    return check_without_memory(job);
+  }
+  struct allocator_counter *counter = allocator_counter_of_program();
+  const struct allocator_counter_job counted_job = {.run = job->run, .request_count = job->call_count};
+  struct allocator_counter_result result = allocator_counter_fail_both_ways(counter, &counted_job);
+  return unit_test_report(job->name, result.text, result.is_right);
 }
 
 /**
@@ -354,45 +375,35 @@ static int check_without_memory(const struct allocating_job *job) {
  * @param const struct allocating_job *job
  *   The job.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_job(const struct allocating_job *job) {
-  int failure_count = unit_test_enter_language(job->language, job->half);
-  if (job->call_count == 0) {
-    failure_count += check_without_memory(job);
-  } else {
-    struct allocator_counter *counter = allocator_counter_of_program();
-    const struct allocator_counter_job counted_job = {.run = job->run, .request_count = job->call_count};
-    struct allocator_counter_result result = allocator_counter_fail_both_ways(counter, &counted_job);
-    failure_count += unit_test_report(job->name, result.is_right, result.text);
-  }
-  unit_test_leave_language();
-  return failure_count;
+static size_t check_job(const struct allocating_job *job) {
+  return unit_test_in_language(job->language, job->half, check_job_in_language, &job);
 }
 
 /**
  * Check that st_write_long_double() says it when printf() fails, as it does without memory for a
  * long number.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_failed_print(void) {
+static size_t check_failed_print(void) {
   if (fail_prints() != 0) {
     printf("[Skipped] st_write_long_double(): with this C library, no test can let printf() fail.\n");
     return 0;
   }
   enum allocator_job_result result = write_long_double(NULL);
   allow_prints();
-  int failure_count = unit_test_report("st_write_long_double()", result == ALLOCATOR_JOB_FAILED, "it says that there is no memory when printf() fails, and writes nothing");
+  size_t failure_count = unit_test_report("st_write_long_double()", "it says that there is no memory when printf() fails, and writes nothing", result == ALLOCATOR_JOB_FAILED);
   result = write_long_double(NULL);
-  failure_count += unit_test_report("st_write_long_double()", result == ALLOCATOR_JOB_DONE, "it writes the next text when printf() writes again");
+  failure_count += unit_test_report("st_write_long_double()", "it writes the next text when printf() writes again", result == ALLOCATOR_JOB_DONE);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_allocation_unit_tests(void) {
+size_t run_allocation_unit_tests(void) {
   // The buffer has these tests in its own file. A number is copied before it is read when it
   // has no closing zero byte, and where the decimal sign is no point. Up to 127 characters, the
   // copy needs no memory.
@@ -412,10 +423,10 @@ int run_allocation_unit_tests(void) {
     {"st_parse_double_characters() in Spanish, 128 characters", parse_long_characters, 2, "es_ES.utf8", "0,5"},
     {"st_write_short_double() in Spanish", write_short_double, 0, "es_ES.utf8", "0,5"},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
     failure_count += check_job(&jobs[i]);
   }
   failure_count += check_failed_print();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }
