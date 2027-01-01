@@ -14,19 +14,24 @@
 */
 
 /**
- * @file reader_unit_tests.h
- * @brief The tests of the reader, which takes a text piece by piece.
+ * @file copy_into_unit_tests.h
+ * @brief The tests of the copies into an array, and of a text that snprintf() has cut.
  */
 
-#ifndef READER_UNIT_TESTS_H
-#define READER_UNIT_TESTS_H
+#ifndef COPY_INTO_UNIT_TESTS_H
+#define COPY_INTO_UNIT_TESTS_H
+
+#include <stddef.h>
 
 /**
- * Run the tests of all st_reader_...() functions.
+ * Run the unit tests for str_copy_text_into(), str_copy_characters_into() and str_end_cut_text().
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * They copy and cut texts whose characters have one byte to four bytes, and some that are no
+ * UTF-8, with each length and each size.
+ *
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_reader_unit_tests(void);
+size_t run_copy_into_unit_tests(void);
 
-#endif // READER_UNIT_TESTS_H
+#endif // COPY_INTO_UNIT_TESTS_H

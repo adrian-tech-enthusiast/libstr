@@ -21,14 +21,26 @@
 
 #include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <allocator_counter.h>
+#include <allocator_counter_failures.h>
 #include <test.h>
-#include "../include/strutils.h"
+#include <test_surroundings.h>
+#include "../include/str.h"
+#include "../include/str_long_double.h"
 #include "allocation_unit_tests.h"
 #include "planned_print.h"
+
+/**
+ * The most characters of a number that is read without memory, as number_read.c has it.
+ */
+#define SHORT_NUMBER_LENGTH 127
+
+/**
+ * Room for a number that is longer, and for a character behind it.
+ */
+#define LONG_NUMBER_SIZE 160
 
 /**
  * One job that allocates.
@@ -94,7 +106,7 @@ static enum allocator_job_result check_text(char *text, const char *expected) {
 }
 
 /**
- * Copy a string.
+ * Copy a text.
  *
  * @param void *context
  *   Not used.
@@ -102,9 +114,9 @@ static enum allocator_job_result check_text(char *text, const char *expected) {
  * @return enum allocator_job_result
  *   How the job ended.
  */
-static enum allocator_job_result copy_string(void *context) {
+static enum allocator_job_result copy_text(void *context) {
   (void)context;
-  char *copy = st_copy_string("copy me");
+  char *copy = str_copy_text("copy me");
   return check_text(copy, "copy me");
 }
 
@@ -119,12 +131,12 @@ static enum allocator_job_result copy_string(void *context) {
  */
 static enum allocator_job_result copy_characters(void *context) {
   (void)context;
-  char *copy = st_copy_characters("copy me", 4);
+  char *copy = str_copy_characters("copy me", 4);
   return check_text(copy, "copy");
 }
 
 /**
- * Copy a string that may be missing.
+ * Copy a text that may be missing.
  *
  * @param void *context
  *   Not used.
@@ -132,32 +144,18 @@ static enum allocator_job_result copy_characters(void *context) {
  * @return enum allocator_job_result
  *   How the job ended.
  */
-static enum allocator_job_result copy_optional_string(void *context) {
+static enum allocator_job_result copy_optional_text(void *context) {
   (void)context;
   char place = '#';
   char *copy = &place;
-  int status = st_copy_optional_string("copy me", &copy);
-  if (status != 0) {
-    return (copy == NULL) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  enum str_status status = str_copy_optional_text("copy me", &copy);
+  if (status != STR_OK) {
+    // Missing memory is the only thing that may stop this call, and it leaves no copy.
+    return (status == STR_NO_MEMORY && copy == NULL) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
   }
 
   // A 0 without a copy would say that there was no text.
   return (copy == NULL) ? ALLOCATOR_JOB_WRONG : check_text(copy, "copy me");
-}
-
-/**
- * Write an int as a text.
- *
- * @param void *context
- *   Not used.
- *
- * @return enum allocator_job_result
- *   How the job ended.
- */
-static enum allocator_job_result write_int(void *context) {
-  (void)context;
-  char *text = st_itos(-12);
-  return check_text(text, "-12");
 }
 
 /**
@@ -171,8 +169,12 @@ static enum allocator_job_result write_int(void *context) {
  */
 static enum allocator_job_result write_long_double(void *context) {
   (void)context;
-  char *text = st_ldtos(1.5L);
-  return check_text(text, "1.5000000000000");
+  char text[STR_LONG_DOUBLE_TEXT_SIZE] = "#";
+  enum str_status status = str_write_long_double(1.5L, text);
+  if (status == STR_OK) {
+    return (strcmp(text, "1.5000000000000") == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+  }
+  return (status == STR_NO_MEMORY && text[0] == '#') ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -187,15 +189,38 @@ static enum allocator_job_result write_long_double(void *context) {
 static enum allocator_job_result parse_double(void *context) {
   (void)context;
   double value = -1.0;
-  enum st_number_status status = st_parse_double("1.5", &value);
-  if (status == ST_NUMBER_READ) {
+  enum str_status status = str_parse_double("1.5", &value);
+  if (status == STR_OK) {
     return (value == 1.5) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (status == ST_NUMBER_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == STR_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
- * Take a double from a longer text.
+ * Read a number with a given count of characters, which stands in front of another digit.
+ *
+ * @param size_t length
+ *   The number of characters, at least 3 and less than LONG_NUMBER_SIZE.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result parse_characters(size_t length) {
+  // 1.5 with zeros behind it. The 9 is no part of the number.
+  char text[LONG_NUMBER_SIZE];
+  memset(text, '0', sizeof(text));
+  memcpy(text, "1.5", 3);
+  text[length] = '9';
+  double value = -1.0;
+  enum str_status status = str_parse_double_characters(text, length, &value);
+  if (status == STR_OK) {
+    return (value == 1.5) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+  }
+  return (status == STR_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+}
+
+/**
+ * Read the longest number that needs no memory from a longer text.
  *
  * @param void *context
  *   Not used.
@@ -203,18 +228,46 @@ static enum allocator_job_result parse_double(void *context) {
  * @return enum allocator_job_result
  *   How the job ended.
  */
-static enum allocator_job_result take_double(void *context) {
+static enum allocator_job_result parse_short_characters(void *context) {
   (void)context;
-  struct st_reader reader;
-  (void)st_reader_start(&reader, "1.5,");
+  return parse_characters(SHORT_NUMBER_LENGTH);
+}
+
+/**
+ * Read the shortest number that needs memory from a longer text.
+ *
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result parse_long_characters(void *context) {
+  (void)context;
+  return parse_characters(SHORT_NUMBER_LENGTH + 1);
+}
+
+/**
+ * Read a whole text that is the shortest number which needs memory in a language with a comma.
+ *
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result parse_long_text(void *context) {
+  (void)context;
+  char text[LONG_NUMBER_SIZE];
+  memset(text, '0', sizeof(text));
+  memcpy(text, "1.5", 3);
+  text[SHORT_NUMBER_LENGTH + 1] = '\0';
   double value = -1.0;
-  enum st_number_status status = st_reader_take_double(&reader, &value);
-  char next = st_reader_character(&reader);
-  if (status == ST_NUMBER_READ) {
-    return (value == 1.5 && next == ',') ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+  enum str_status status = str_parse_double(text, &value);
+  if (status == STR_OK) {
+    return (value == 1.5) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  int is_untouched = value == -1.0 && next == '1';
-  return (status == ST_NUMBER_NO_MEMORY && is_untouched != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == STR_NO_MEMORY && value == -1.0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -229,11 +282,35 @@ static enum allocator_job_result take_double(void *context) {
 static enum allocator_job_result parse_long_double(void *context) {
   (void)context;
   long double value = -1.0L;
-  enum st_number_status status = st_parse_long_double("1.5", &value);
-  if (status == ST_NUMBER_READ) {
+  enum str_status status = str_parse_long_double("1.5", &value);
+  if (status == STR_OK) {
     return (value == 1.5L) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
   }
-  return (status == ST_NUMBER_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  return (status == STR_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+}
+
+/**
+ * Read a long double from a whole text that is the shortest number which needs memory in a language
+ * with a comma.
+ *
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result parse_long_double_text(void *context) {
+  (void)context;
+  char text[LONG_NUMBER_SIZE];
+  memset(text, '0', sizeof(text));
+  memcpy(text, "1.5", 3);
+  text[SHORT_NUMBER_LENGTH + 1] = '\0';
+  long double value = -1.0L;
+  enum str_status status = str_parse_long_double(text, &value);
+  if (status == STR_OK) {
+    return (value == 1.5L) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+  }
+  return (status == STR_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
 }
 
 /**
@@ -247,10 +324,8 @@ static enum allocator_job_result parse_long_double(void *context) {
  */
 static enum allocator_job_result write_short_double(void *context) {
   (void)context;
-  char text[ST_DOUBLE_TEXT_SIZE] = "";
-  if (st_write_short_double(0.1, text, sizeof(text)) != 0) {
-    return ALLOCATOR_JOB_FAILED;
-  }
+  char text[STR_DOUBLE_TEXT_SIZE] = "";
+  str_write_short_double(0.1, text);
   return (strcmp(text, "0.1") == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
 }
 
@@ -260,17 +335,38 @@ static enum allocator_job_result write_short_double(void *context) {
  * @param const struct allocating_job *job
  *   The job.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_without_memory(const struct allocating_job *job) {
+static size_t check_without_memory(const struct allocating_job *job) {
   struct allocator_counter *counter = allocator_counter_of_program();
   size_t earlier_call_count = allocator_counter_calls(counter);
   allocator_counter_fail_from(counter, 1);
   enum allocator_job_result result = job->run(NULL);
   allocator_counter_fail_none(counter);
   size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
-  return unit_test_report(job->name, result == ALLOCATOR_JOB_DONE && call_count == 0, "it asks for no memory, and gives its result without any");
+  return unit_test_report(job->name, "it asks for no memory, and gives its result without any", result == ALLOCATOR_JOB_DONE && call_count == 0);
+}
+
+/**
+ * Do one job with too little memory in every way, in the language that the program has now.
+ *
+ * @param void *context
+ *   The address of the job, a const struct allocating_job *.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_job_in_language(void *context) {
+  const struct allocating_job *const *address = context;
+  const struct allocating_job *job = *address;
+  if (job->call_count == 0) {
+    return check_without_memory(job);
+  }
+  struct allocator_counter *counter = allocator_counter_of_program();
+  const struct allocator_counter_job counted_job = {.run = job->run, .request_count = job->call_count};
+  struct allocator_counter_result result = allocator_counter_fail_both_ways(counter, &counted_job);
+  return unit_test_report(job->name, result.text, result.is_right);
 }
 
 /**
@@ -279,65 +375,58 @@ static int check_without_memory(const struct allocating_job *job) {
  * @param const struct allocating_job *job
  *   The job.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_job(const struct allocating_job *job) {
-  int failure_count = unit_test_enter_language(job->language, job->half);
-  if (job->call_count == 0) {
-    failure_count += check_without_memory(job);
-  } else {
-    struct allocator_counter *counter = allocator_counter_of_program();
-    const struct allocator_counter_job counted_job = {.run = job->run, .request_count = job->call_count};
-    char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-    int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
-    failure_count += unit_test_report(job->name, is_right, text);
-  }
-  unit_test_leave_language();
-  return failure_count;
+static size_t check_job(const struct allocating_job *job) {
+  return unit_test_in_language(job->language, job->half, check_job_in_language, &job);
 }
 
 /**
- * Check that st_ldtos() gives no text when printf() fails, as it does without memory for a
+ * Check that str_write_long_double() says it when printf() fails, as it does without memory for a
  * long number.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_failed_print(void) {
+static size_t check_failed_print(void) {
   if (fail_prints() != 0) {
-    printf("[Skipped] st_ldtos(): with this C library, no test can let printf() fail.\n");
+    printf("[Skipped] str_write_long_double(): with this C library, no test can let printf() fail.\n");
     return 0;
   }
   enum allocator_job_result result = write_long_double(NULL);
   allow_prints();
-  int failure_count = unit_test_report("st_ldtos()", result == ALLOCATOR_JOB_FAILED, "it gives no text when printf() fails");
+  size_t failure_count = unit_test_report("str_write_long_double()", "it says that there is no memory when printf() fails, and writes nothing", result == ALLOCATOR_JOB_FAILED);
   result = write_long_double(NULL);
-  failure_count += unit_test_report("st_ldtos()", result == ALLOCATOR_JOB_DONE, "it gives the next text when printf() writes again");
+  failure_count += unit_test_report("str_write_long_double()", "it writes the next text when printf() writes again", result == ALLOCATOR_JOB_DONE);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_allocation_unit_tests(void) {
-  // The reader and the buffer have these tests in their own files. Only where the
-  // decimal sign is no point, a number is copied before it is read.
+size_t run_allocation_unit_tests(void) {
+  // The buffer has these tests in its own file. A number is copied before it is read when it
+  // has no closing zero byte, and where the decimal sign is no point. Up to 127 characters, the
+  // copy needs no memory.
   static const struct allocating_job jobs[] = {
-    {"st_copy_string()", copy_string, 1, "C", "0.5"},
-    {"st_copy_characters()", copy_characters, 1, "C", "0.5"},
-    {"st_copy_optional_string()", copy_optional_string, 1, "C", "0.5"},
-    {"st_itos()", write_int, 1, "C", "0.5"},
-    {"st_ldtos()", write_long_double, 1, "C", "0.5"},
-    {"st_parse_double()", parse_double, 0, "C", "0.5"},
-    {"st_parse_double() in Spanish", parse_double, 1, "es_ES.utf8", "0,5"},
-    {"st_parse_long_double() in Spanish", parse_long_double, 1, "es_ES.utf8", "0,5"},
-    {"st_reader_take_double()", take_double, 1, "C", "0.5"},
-    {"st_reader_take_double() in Spanish", take_double, 2, "es_ES.utf8", "0,5"},
-    {"st_write_short_double() in Spanish", write_short_double, 0, "es_ES.utf8", "0,5"},
+    {"str_copy_text()", copy_text, 1, "C", "0.5"},
+    {"str_copy_characters()", copy_characters, 1, "C", "0.5"},
+    {"str_copy_optional_text()", copy_optional_text, 1, "C", "0.5"},
+    {"str_write_long_double()", write_long_double, 0, "C", "0.5"},
+    {"str_parse_double()", parse_double, 0, "C", "0.5"},
+    {"str_parse_double() in Spanish", parse_double, 0, "es_ES.utf8", "0,5"},
+    {"str_parse_double() in Spanish, 128 characters", parse_long_text, 1, "es_ES.utf8", "0,5"},
+    {"str_parse_long_double() in Spanish", parse_long_double, 0, "es_ES.utf8", "0,5"},
+    {"str_parse_long_double() in Spanish, 128 characters", parse_long_double_text, 1, "es_ES.utf8", "0,5"},
+    {"str_parse_double_characters(), 127 characters", parse_short_characters, 0, "C", "0.5"},
+    {"str_parse_double_characters() in Spanish, 127 characters", parse_short_characters, 0, "es_ES.utf8", "0,5"},
+    {"str_parse_double_characters(), 128 characters", parse_long_characters, 1, "C", "0.5"},
+    {"str_parse_double_characters() in Spanish, 128 characters", parse_long_characters, 2, "es_ES.utf8", "0,5"},
+    {"str_write_short_double() in Spanish", write_short_double, 0, "es_ES.utf8", "0,5"},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]); i++) {
     failure_count += check_job(&jobs[i]);
   }
   failure_count += check_failed_print();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

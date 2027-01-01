@@ -15,34 +15,59 @@
 
 /**
  * @file string_copy.c
- * @brief Copy a text, or its first characters, to a new block, and free an array of such texts.
- *   Programs call it, and reader.c and number_write.c for the texts that they give.
+ * @brief Copy a text, or its first characters, to a new block or into an array, and free an array
+ *   of texts. Only programs call it.
+ *
+ * A text that is too long for its array is cut between two characters of UTF-8. libutf8 has the
+ * rules for that.
  */
 
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 #include <allocator.h>
-#include "../include/strutils.h"
+#include <num_size.h>
+#include <utf8.h>
+#include "../include/str_copy.h"
+#include "../include/str_status_codes.h"
+
+/**
+ * Find the length of a text that may have no closing zero byte.
+ *
+ * @param const char *text
+ *   The text.
+ * @param size_t most_bytes
+ *   How many bytes to look at.
+ *
+ * @return size_t
+ *   The number of bytes in front of the closing zero byte; most_bytes when it isn't among them.
+ */
+static size_t find_length(const char *text, size_t most_bytes) {
+  const char *closing_zero = memchr(text, '\0', most_bytes);
+  return (closing_zero != NULL) ? (size_t)(closing_zero - text) : most_bytes;
+}
 
 /** {@inheritdoc} */
-char* st_copy_string(const char *string) {
-  if (string == NULL) {
+char* str_copy_text(const char *text) {
+  if (text == NULL) {
     return NULL;
   }
-  size_t length = strlen(string);
-  return st_copy_characters(string, length);
+  size_t length = strlen(text);
+  return str_copy_characters(text, length);
 }
 
 /** {@inheritdoc} */
-int st_copy_optional_string(const char *text, char **copy_out) {
+enum str_status str_copy_optional_text(const char *text, char **copy_out) {
   if (copy_out == NULL) {
-    return 1;
+    return STR_BAD_ARGUMENT;
   }
-  *copy_out = st_copy_string(text);
-  return (text != NULL && *copy_out == NULL) ? 1 : 0;
+  *copy_out = str_copy_text(text);
+  return (text != NULL && *copy_out == NULL) ? STR_NO_MEMORY : STR_OK;
 }
 
 /** {@inheritdoc} */
-void st_free_texts(char **texts, size_t count) {
+void str_free_texts(char **texts, size_t count) {
   if (texts == NULL) {
     return;
   }
@@ -53,7 +78,7 @@ void st_free_texts(char **texts, size_t count) {
 }
 
 /** {@inheritdoc} */
-char* st_copy_characters(const char *text, size_t length) {
+char* str_copy_characters(const char *text, size_t length) {
   if (text == NULL) {
     return NULL;
   }
@@ -67,4 +92,43 @@ char* st_copy_characters(const char *text, size_t length) {
   memcpy(copy, text, length);
   copy[length] = '\0';
   return copy;
+}
+
+/** {@inheritdoc} */
+void str_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size) {
+  if (copy_out == NULL || size == 0) {
+    return;
+  }
+  if (text == NULL) {
+    copy_out[0] = '\0';
+    return;
+  }
+
+  // A text with as many bytes as the array has no room for its closing zero byte.
+  size_t most_bytes = num_smaller_size(length, size);
+  size_t copied_length = find_length(text, most_bytes);
+  if (copied_length == size) {
+    copied_length = utf8_measure_start(text, size - 1);
+  }
+
+  // The text can stand in the array itself.
+  memmove(copy_out, text, copied_length);
+  copy_out[copied_length] = '\0';
+}
+
+/** {@inheritdoc} */
+void str_copy_text_into(const char *text, char *copy_out, size_t size) {
+  str_copy_characters_into(text, SIZE_MAX, copy_out, size);
+}
+
+/** {@inheritdoc} */
+void str_end_cut_text(char *text, size_t size, int length) {
+  bool is_whole = (length >= 0 && (size_t)length < size);
+  if (is_whole || text == NULL || size == 0) {
+    return;
+  }
+
+  // After an error of snprintf(), nothing says that there is a closing zero byte.
+  size_t whole_length = (length < 0) ? 0 : utf8_measure_start(text, size - 1);
+  text[whole_length] = '\0';
 }

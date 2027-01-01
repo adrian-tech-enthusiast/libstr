@@ -21,12 +21,14 @@
 #ifndef BUFFER_UNIT_TESTS_H
 #define BUFFER_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
- * Run the tests of all st_buffer_...() functions.
+ * Run the tests of all str_buffer_...() functions.
  *
- * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_buffer_unit_tests(void);
+size_t run_buffer_unit_tests(void);
 
 #endif // BUFFER_UNIT_TESTS_H

@@ -22,18 +22,20 @@
 #ifndef NUMBER_READ_UNIT_TESTS_H
 #define NUMBER_READ_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
- * Run the unit tests for st_parse_size(), st_parse_plain_size(), st_parse_positive_size(),
- * st_parse_double(), st_parse_long_double(), st_hexadecimal_value(), st_is_digit() and
- * st_digits_length().
+ * Run the unit tests for str_parse_size(), str_parse_plain_size(), str_parse_positive_size(),
+ * str_parse_double(), str_parse_long_double(), str_hexadecimal_value(), str_is_digit() and
+ * str_digits_length().
  *
  * The tests check the limits of the functions, a wrong character at each place, and that a
- * refused text leaves the caller's value alone. Random texts compare st_parse_double() with
+ * refused text leaves the caller's value alone. Random texts compare str_parse_double() with
  * a second check of the form of a number. Every char has its value as a hexadecimal digit.
  *
- * @return int
- *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_number_read_unit_tests(void);
+size_t run_number_read_unit_tests(void);
 
 #endif // NUMBER_READ_UNIT_TESTS_H

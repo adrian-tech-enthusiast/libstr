@@ -21,13 +21,15 @@
 #ifndef STRING_COPY_UNIT_TESTS_H
 #define STRING_COPY_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
- * Check that st_copy_string(), st_copy_characters() and st_copy_optional_string() give a text
- * of its own, what they refuse, and that st_free_texts() frees every text of an array.
+ * Check that str_copy_text(), str_copy_characters() and str_copy_optional_text() give a text
+ * of its own, what they refuse, and that str_free_texts() frees every text of an array.
  *
- * @return int
- *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_string_copy_unit_tests(void);
+size_t run_string_copy_unit_tests(void);
 
 #endif // STRING_COPY_UNIT_TESTS_H

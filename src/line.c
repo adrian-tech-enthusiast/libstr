@@ -20,10 +20,10 @@
 
 #include <stddef.h>
 #include <string.h>
-#include "../include/strutils.h"
+#include "../include/str_reader.h"
 
 /** {@inheritdoc} */
-char* st_take_line(char **rest) {
+char* str_take_line(char **rest) {
   if (rest == NULL || *rest == NULL) {
     return NULL;
   }

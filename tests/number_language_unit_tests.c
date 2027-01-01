@@ -22,13 +22,17 @@
 #include <float.h>
 #include <inttypes.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <prng.h>
 #include <test.h>
-#include "../include/strutils.h"
+#include <test_long_double.h>
+#include <test_surroundings.h>
+#include "../include/str.h"
+#include "../include/str_long_double.h"
 #include "number_language_unit_tests.h"
 
 /**
@@ -67,7 +71,7 @@
 #define ARABIC_DECIMAL_SIGN "\xD9\xAB"
 
 /**
- * The largest whole number that st_write_short_double() writes in full, 2^53.
+ * The largest whole number that str_write_short_double() writes in full, 2^53.
  */
 #define LARGEST_FULL_NUMBER 9007199254740992.0
 
@@ -126,9 +130,9 @@ struct refused_case {
   /**
    * The reason.
    *
-   * @var enum st_number_status reason.
+   * @var enum str_status reason.
    */
-  enum st_number_status reason;
+  enum str_status reason;
 };
 
 /**
@@ -152,86 +156,52 @@ struct long_double_case {
 };
 
 /**
- * A place for a text, and what a function makes of it that writes -1.5.
+ * A function that writes a double: str_write_double() or str_write_short_double().
  */
-struct place_case {
-
-  /**
-   * What the place is like.
-   *
-   * @var const char *name.
-   */
-  const char *name;
-
-  /**
-   * The size that the function gets.
-   *
-   * @var size_t size.
-   */
-  size_t size;
-
-  /**
-   * What the function has to return.
-   *
-   * @var int status.
-   */
-  int status;
-
-  /**
-   * The bytes of the place after the call. Before it, each is '#'.
-   *
-   * @var const char *bytes.
-   */
-  const char *bytes;
-};
-
-/**
- * A function that writes a double: st_write_double() or st_write_short_double().
- */
-typedef int (*write_function)(double value, char *text, size_t size);
+typedef void (*write_function)(double value, char text_out[static STR_DOUBLE_TEXT_SIZE]);
 
 /**
  * Tell whether a long double has digits of its own here. Valgrind calculates it as a double,
  * and gives printf() a wrong number for an infinite one.
  *
- * @return int
- *   1 when it has; otherwise 0.
+ * @return bool
+ *   True when it has.
  */
-static int has_long_digits(void) {
+static bool has_long_digits(void) {
   double epsilon = unit_test_long_double_epsilon();
   return epsilon < DBL_EPSILON;
 }
 
 /**
- * Check that st_parse_double() reads a number.
+ * Check that str_parse_double() reads a number.
  *
  * @param const char *language
  *   The language that the program has now.
  * @param const struct double_case *expected
  *   The text and the number.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_parsed_double(const char *language, const struct double_case *expected) {
+static size_t check_parsed_double(const char *language, const struct double_case *expected) {
   double value = UNTOUCHED_DOUBLE;
-  enum st_number_status status = st_parse_double(expected->text, &value);
-  int is_same = unit_test_is_same_number(value, expected->value);
+  enum str_status status = str_parse_double(expected->text, &value);
+  bool is_same = unit_test_is_same_number(value, expected->value);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_parse_double() reads %s (%d)", expected->text, (int)status);
-  return unit_test_report(language, status == ST_NUMBER_READ && is_same != 0, name);
+  (void)snprintf(name, sizeof(name), "str_parse_double() reads %s (%d)", expected->text, (int)status);
+  return unit_test_report(language, name, status == STR_OK && is_same);
 }
 
 /**
- * Read numbers with st_parse_double().
+ * Read numbers with str_parse_double().
  *
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_parsed_doubles(const char *language) {
+static size_t check_parsed_doubles(const char *language) {
   static const struct double_case cases[] = {
     {"1.5", 1.5},
     {"-.5", -0.5},
@@ -243,7 +213,7 @@ static int check_parsed_doubles(const char *language) {
     {"4.9406564584124654e-324", DBL_TRUE_MIN},
     {"-0.0", -0.0},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     failure_count += check_parsed_double(language, &cases[i]);
   }
@@ -251,79 +221,79 @@ static int check_parsed_doubles(const char *language) {
 }
 
 /**
- * The texts that st_parse_double() refuses in every language, each for the same reason.
+ * The texts that str_parse_double() refuses in every language, each for the same reason.
  * Of the numbers that are too large, the ones with a point are copied for a language with
  * a comma, and the other one isn't.
  */
 static const struct refused_case refused_doubles[] = {
-  {"", ST_NUMBER_WRONG},
-  {"1,5", ST_NUMBER_WRONG},
-  {",5", ST_NUMBER_WRONG},
-  {"1.234,5", ST_NUMBER_WRONG},
-  {"1,234.5", ST_NUMBER_WRONG},
-  {"1.2.3", ST_NUMBER_WRONG},
-  {"1.5x", ST_NUMBER_WRONG},
-  {"1.5 ", ST_NUMBER_WRONG},
-  {".", ST_NUMBER_WRONG},
-  {"1e", ST_NUMBER_WRONG},
-  {"1" ARABIC_DECIMAL_SIGN "5", ST_NUMBER_WRONG},
-  {"1.5e999", ST_NUMBER_TOO_LARGE},
-  {"15e999", ST_NUMBER_TOO_LARGE},
-  {"-1.8e308", ST_NUMBER_TOO_LARGE},
+  {"", STR_WRONG_FORM},
+  {"1,5", STR_WRONG_FORM},
+  {",5", STR_WRONG_FORM},
+  {"1.234,5", STR_WRONG_FORM},
+  {"1,234.5", STR_WRONG_FORM},
+  {"1.2.3", STR_WRONG_FORM},
+  {"1.5x", STR_WRONG_FORM},
+  {"1.5 ", STR_WRONG_FORM},
+  {".", STR_WRONG_FORM},
+  {"1e", STR_WRONG_FORM},
+  {"1" ARABIC_DECIMAL_SIGN "5", STR_WRONG_FORM},
+  {"1.5e999", STR_TOO_LARGE},
+  {"15e999", STR_TOO_LARGE},
+  {"-1.8e308", STR_TOO_LARGE},
 };
 
 /**
- * Give st_parse_double() texts that it refuses in every language, for the same reason.
+ * Give str_parse_double() texts that it refuses in every language, for the same reason.
  *
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_refused_doubles(const char *language) {
-  int failure_count = 0;
+static size_t check_refused_doubles(const char *language) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(refused_doubles) / sizeof(refused_doubles[0]); i++) {
     const struct refused_case *expected = &refused_doubles[i];
     double value = UNTOUCHED_DOUBLE;
-    enum st_number_status status = st_parse_double(expected->text, &value);
-    int is_untouched = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
+    enum str_status status = str_parse_double(expected->text, &value);
+    bool is_untouched = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
     char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "st_parse_double() refuses \"%s\" (%d)", expected->text, (int)status);
-    failure_count += unit_test_report(language, status == expected->reason && is_untouched != 0, name);
+    (void)snprintf(name, sizeof(name), "str_parse_double() refuses \"%s\" (%d)", expected->text, (int)status);
+    failure_count += unit_test_report(language, name, status == expected->reason && is_untouched);
   }
   return failure_count;
 }
 
 /**
- * Check that st_parse_long_double() reads a number.
+ * Check that str_parse_long_double() reads a number.
  *
  * @param const char *language
  *   The language that the program has now.
  * @param const struct long_double_case *expected
  *   The text and the number.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_long_double(const char *language, const struct long_double_case *expected) {
+static size_t check_long_double(const char *language, const struct long_double_case *expected) {
   long double value = UNTOUCHED_DOUBLE;
-  enum st_number_status status = st_parse_long_double(expected->text, &value);
+  enum str_status status = str_parse_long_double(expected->text, &value);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_parse_long_double() reads %s (%d)", expected->text, (int)status);
-  return unit_test_report(language, status == ST_NUMBER_READ && value == expected->value, name);
+  (void)snprintf(name, sizeof(name), "str_parse_long_double() reads %s (%d)", expected->text, (int)status);
+  return unit_test_report(language, name, status == STR_OK && value == expected->value);
 }
 
 /**
- * Read numbers with st_parse_long_double().
+ * Read numbers with str_parse_long_double().
  *
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_parsed_long_doubles(const char *language) {
+static size_t check_parsed_long_doubles(const char *language) {
   static const struct long_double_case cases[] = {
     {"1.5", 1.5L},
     {"-.5", -0.5L},
@@ -332,7 +302,7 @@ static int check_parsed_long_doubles(const char *language) {
     {"118.0472176809648", 118.0472176809648L},
     {"1e-9999", 0.0L},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     failure_count += check_long_double(language, &cases[i]);
   }
@@ -340,46 +310,46 @@ static int check_parsed_long_doubles(const char *language) {
 }
 
 /**
- * Check that st_parse_long_double() refuses a text for a reason.
+ * Check that str_parse_long_double() refuses a text for a reason.
  *
  * @param const char *language
  *   The language that the program has now.
  * @param const struct refused_case *expected
  *   The text and the reason.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_refused_long_double(const char *language, const struct refused_case *expected) {
+static size_t check_refused_long_double(const char *language, const struct refused_case *expected) {
   long double value = UNTOUCHED_DOUBLE;
-  enum st_number_status status = st_parse_long_double(expected->text, &value);
+  enum str_status status = str_parse_long_double(expected->text, &value);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_parse_long_double() refuses \"%s\" (%d)", expected->text, (int)status);
-  return unit_test_report(language, status == expected->reason && value == UNTOUCHED_DOUBLE, name);
+  (void)snprintf(name, sizeof(name), "str_parse_long_double() refuses \"%s\" (%d)", expected->text, (int)status);
+  return unit_test_report(language, name, status == expected->reason && value == UNTOUCHED_DOUBLE);
 }
 
 /**
- * Give st_parse_long_double() texts that are no number in any language, and what is
+ * Give str_parse_long_double() texts that are no number in any language, and what is
  * missing.
  *
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_refused_long_doubles(const char *language) {
+static size_t check_refused_long_doubles(const char *language) {
   static const char *const texts[] = {"", " ", "invalid", " 15", "0x1.8p1", "inf", "nan", "1,5", ",5", "1.234,5", "1,234.5", "1.2.3", "1.5x", "1.5 ", "1" ARABIC_DECIMAL_SIGN "5"};
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
-    const struct refused_case expected = {.text = texts[i], .reason = ST_NUMBER_WRONG};
+    const struct refused_case expected = {.text = texts[i], .reason = STR_WRONG_FORM};
     failure_count += check_refused_long_double(language, &expected);
   }
   long double value = UNTOUCHED_DOUBLE;
-  enum st_number_status status = st_parse_long_double(NULL, &value);
-  failure_count += unit_test_report(language, status == ST_NUMBER_WRONG && value == UNTOUCHED_DOUBLE, "st_parse_long_double() refuses no text");
-  status = st_parse_long_double("1.5", NULL);
-  failure_count += unit_test_report(language, status == ST_NUMBER_WRONG, "st_parse_long_double() refuses no place for the number");
+  enum str_status status = str_parse_long_double(NULL, &value);
+  failure_count += unit_test_report(language, "str_parse_long_double() refuses no text", status == STR_BAD_ARGUMENT && value == UNTOUCHED_DOUBLE);
+  status = str_parse_long_double("1.5", NULL);
+  failure_count += unit_test_report(language, "str_parse_long_double() refuses no place for the number", status == STR_BAD_ARGUMENT);
   return failure_count;
 }
 
@@ -389,10 +359,10 @@ static int check_refused_long_doubles(const char *language) {
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_largest_long_double(const char *language) {
+static size_t check_largest_long_double(const char *language) {
   if (!has_long_digits()) {
     printf("[Skipped] %s: the largest long double, which Valgrind doesn't have.\n", language);
     return 0;
@@ -407,16 +377,16 @@ static int check_largest_long_double(const char *language) {
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_too_large_long_doubles(const char *language) {
+static size_t check_too_large_long_doubles(const char *language) {
   static const struct refused_case too_large[] = {
-    {"1.5e99999", ST_NUMBER_TOO_LARGE},
-    {"-1.5e99999", ST_NUMBER_TOO_LARGE},
-    {"15e99999", ST_NUMBER_TOO_LARGE},
+    {"1.5e99999", STR_TOO_LARGE},
+    {"-1.5e99999", STR_TOO_LARGE},
+    {"15e99999", STR_TOO_LARGE},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(too_large) / sizeof(too_large[0]); i++) {
     failure_count += check_refused_long_double(language, &too_large[i]);
   }
@@ -429,45 +399,50 @@ static int check_too_large_long_doubles(const char *language) {
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_errno(const char *language) {
+static size_t check_errno(const char *language) {
   static const char *const texts[] = {"1.5", "4.9406564584124654e-324", "1e-99999", "1e99999", "1.2.3", "x"};
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
     double value = 0.0;
     long double long_value = 0.0L;
     errno = EDOM;
-    (void)st_parse_double(texts[i], &value);
+    (void)str_parse_double(texts[i], &value);
     int error = errno;
     errno = EDOM;
-    (void)st_parse_long_double(texts[i], &long_value);
+    (void)str_parse_long_double(texts[i], &long_value);
     int long_error = errno;
+    errno = EDOM;
+    size_t length = strlen(texts[i]);
+    (void)str_parse_double_characters(texts[i], length, &value);
+    int part_error = errno;
     char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "reading \"%s\" leaves errno as it was (%d, %d)", texts[i], error, long_error);
-    failure_count += unit_test_report(language, error == EDOM && long_error == EDOM, name);
+    (void)snprintf(name, sizeof(name), "reading \"%s\" leaves errno as it was (%d, %d, %d)", texts[i], error, long_error, part_error);
+    failure_count += unit_test_report(language, name, error == EDOM && long_error == EDOM && part_error == EDOM);
   }
   return failure_count;
 }
 
 /**
- * Take a number out of a longer text with st_reader_take_double().
+ * Read a number out of a longer text with str_parse_double_characters().
  *
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_taken_double(const char *language) {
-  struct st_reader reader;
-  (void)st_reader_start(&reader, "2.25,7");
+static size_t check_double_in_text(const char *language) {
   double value = UNTOUCHED_DOUBLE;
-  enum st_number_status status = st_reader_take_double(&reader, &value);
-  char next = st_reader_character(&reader);
-  int is_same = unit_test_is_same_number(value, 2.25);
-  return unit_test_report(language, status == ST_NUMBER_READ && is_same != 0 && next == ',', "st_reader_take_double() takes the number up to the comma");
+  enum str_status status = str_parse_double_characters("2.25,7", 4, &value);
+  bool is_same = unit_test_is_same_number(value, 2.25);
+  size_t failure_count = unit_test_report(language, "str_parse_double_characters() reads the number in front of the comma", status == STR_OK && is_same);
+  value = UNTOUCHED_DOUBLE;
+  status = str_parse_double_characters("2,25", 4, &value);
+  is_same = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
+  return failure_count + unit_test_report(language, "str_parse_double_characters() takes no comma for a decimal sign", status == STR_WRONG_FORM && is_same);
 }
 
 /**
@@ -496,55 +471,59 @@ static char* create_long_text(void) {
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_long_text(const char *language) {
+static size_t check_long_text(const char *language) {
   char *text = create_long_text();
   if (text == NULL) {
-    return unit_test_report(language, 0, "there is memory for the long text");
+    return unit_test_report(language, "there is memory for the long text", false);
   }
   double value = UNTOUCHED_DOUBLE;
-  enum st_number_status status = st_parse_double(text, &value);
+  enum str_status status = str_parse_double(text, &value);
   long double long_value = UNTOUCHED_DOUBLE;
-  enum st_number_status long_status = st_parse_long_double(text, &long_value);
+  enum str_status long_status = str_parse_long_double(text, &long_value);
+  double part_value = UNTOUCHED_DOUBLE;
+  enum str_status part_status = str_parse_double_characters(text, LONG_TEXT_DIGIT_COUNT - 1, &part_value);
   allocator_free(text);
-  int is_one = unit_test_is_same_number(value, 1.0);
-  int failure_count = unit_test_report(language, status == ST_NUMBER_READ && is_one != 0, "st_parse_double() reads a number with 100,000 characters");
-  failure_count += unit_test_report(language, long_status == ST_NUMBER_READ && long_value == 1.0L, "st_parse_long_double() reads a number with 100,000 characters");
+  bool is_one = unit_test_is_same_number(value, 1.0);
+  size_t failure_count = unit_test_report(language, "str_parse_double() reads a number with 100,000 characters", status == STR_OK && is_one);
+  is_one = unit_test_is_same_number(part_value, 1.0);
+  failure_count += unit_test_report(language, "str_parse_double_characters() reads a number with 99,999 characters", part_status == STR_OK && is_one);
+  failure_count += unit_test_report(language, "str_parse_long_double() reads a number with 100,000 characters", long_status == STR_OK && long_value == 1.0L);
   return failure_count;
 }
 
 /**
- * Check the text that st_write_double() writes for a number.
+ * Check the text that str_write_double() writes for a number.
  *
  * @param const char *language
  *   The language that the program has now.
  * @param const struct double_case *expected
  *   The number and its text.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_written_double(const char *language, const struct double_case *expected) {
-  char text[ST_DOUBLE_TEXT_SIZE] = "";
-  int status = st_write_double(expected->value, text, sizeof(text));
-  int is_same = (strcmp(text, expected->text) == 0);
+static size_t check_written_double(const char *language, const struct double_case *expected) {
+  char text[STR_DOUBLE_TEXT_SIZE] = "";
+  str_write_double(expected->value, text);
+  bool is_same = (strcmp(text, expected->text) == 0);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_write_double() writes %s for %g (%d, \"%s\")", expected->text, expected->value, status, text);
-  return unit_test_report(language, status == 0 && is_same != 0, name);
+  (void)snprintf(name, sizeof(name), "str_write_double() writes %s for %g (\"%s\")", expected->text, expected->value, text);
+  return unit_test_report(language, name, is_same);
 }
 
 /**
- * Write numbers with st_write_double().
+ * Write numbers with str_write_double().
  *
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_written_doubles(const char *language) {
+static size_t check_written_doubles(const char *language) {
   static const struct double_case cases[] = {
     {"1.5", 1.5},
     {"-0.10000000000000001", -0.1},
@@ -560,7 +539,7 @@ static int check_written_doubles(const char *language) {
     {"nan", NAN},
     {"nan", -NAN},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     failure_count += check_written_double(language, &cases[i]);
   }
@@ -568,7 +547,7 @@ static int check_written_doubles(const char *language) {
 }
 
 /**
- * Check the text that st_write_short_double() writes for a number, and that errno stays
+ * Check the text that str_write_short_double() writes for a number, and that errno stays
  * as it was.
  *
  * @param const char *language
@@ -576,30 +555,30 @@ static int check_written_doubles(const char *language) {
  * @param const struct double_case *expected
  *   The number and its text.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_short_double(const char *language, const struct double_case *expected) {
-  char text[ST_DOUBLE_TEXT_SIZE] = "";
+static size_t check_short_double(const char *language, const struct double_case *expected) {
+  char text[STR_DOUBLE_TEXT_SIZE] = "";
   errno = EDOM;
-  int status = st_write_short_double(expected->value, text, sizeof(text));
+  str_write_short_double(expected->value, text);
   int error = errno;
-  int is_same = (strcmp(text, expected->text) == 0);
+  bool is_same = (strcmp(text, expected->text) == 0);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "st_write_short_double() writes %s for %g (%d, \"%s\", errno %d)", expected->text, expected->value, status, text, error);
-  return unit_test_report(language, status == 0 && is_same != 0 && error == EDOM, name);
+  (void)snprintf(name, sizeof(name), "str_write_short_double() writes %s for %g (\"%s\", errno %d)", expected->text, expected->value, text, error);
+  return unit_test_report(language, name, is_same && error == EDOM);
 }
 
 /**
- * Write numbers with st_write_short_double().
+ * Write numbers with str_write_short_double().
  *
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_short_doubles(const char *language) {
+static size_t check_short_doubles(const char *language) {
   static const struct double_case cases[] = {
     // Numbers with a few digits, with 16 and with 17 of them, and the limits of a double.
     {"0.1", 0.1}, {"-1.5", -1.5}, {"100.5", 100.5}, {"1e-05", 0.00001},
@@ -615,7 +594,7 @@ static int check_short_doubles(const char *language) {
     // printf() gives only the nearest text of each length.
     {"5.6843418860808015e-14", 0x1p-44},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     failure_count += check_short_double(language, &cases[i]);
   }
@@ -623,39 +602,55 @@ static int check_short_doubles(const char *language) {
 }
 
 /**
- * Give a function that writes a double several places, and none.
+ * A function that writes a double, and its name.
+ */
+struct named_writer {
+
+  /**
+   * The function.
+   *
+   * @var write_function write_number.
+   */
+  write_function write_number;
+
+  /**
+   * Its name.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+};
+
+/**
+ * Check that a function which writes a double writes the end of its text, and changes no byte
+ * behind it. The place is full of another byte before the call: a place of zeros has the end
+ * already, and hides a text that was written without it.
  *
  * @param const char *language
  *   The language that the program has now.
- * @param write_function write_number
- *   The function. Both write the same text for -1.5.
- * @param const char *function
- *   Its name.
+ * @param const struct named_writer *writer
+ *   The function.
+ * @param const struct double_case *expected
+ *   The number and its text.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_places_of(const char *language, write_function write_number, const char *function) {
-  // The text -1.5 needs 5 bytes with its closing zero byte.
-  static const struct place_case cases[] = {
-    {"a place without a byte is refused and left alone", 0, 1, "########"},
-    {"a place that is one byte too small is refused and left alone", 4, 1, "########"},
-    {"a place that is just large enough is filled, and nothing behind it", 5, 0, "-1.5\0###"},
-  };
-  int failure_count = 0;
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    char text[] = "########";
-    int status = write_number(-1.5, text, cases[i].size);
-    int is_same = (memcmp(text, cases[i].bytes, sizeof(text)) == 0);
-    char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "%s: %s", function, cases[i].name);
-    failure_count += unit_test_report(language, status == cases[i].status && is_same != 0, name);
+static size_t check_place_of(const char *language, const struct named_writer *writer, const struct double_case *expected) {
+  // One byte more holds an end for the comparison, whatever the function writes.
+  char text[STR_DOUBLE_TEXT_SIZE + 1];
+  memset(text, '#', STR_DOUBLE_TEXT_SIZE);
+  text[STR_DOUBLE_TEXT_SIZE] = '\0';
+  writer->write_number(expected->value, text);
+  size_t text_size = strlen(expected->text) + 1;
+  size_t untouched_count = 0;
+  for (size_t i = text_size; i < STR_DOUBLE_TEXT_SIZE; i++) {
+    untouched_count += (text[i] == '#') ? 1 : 0;
   }
-  int status = write_number(-1.5, NULL, ST_DOUBLE_TEXT_SIZE);
+  bool is_right = strcmp(text, expected->text) == 0 && untouched_count == STR_DOUBLE_TEXT_SIZE - text_size;
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%s: no place for the text is refused", function);
-  failure_count += unit_test_report(language, status == 1, name);
-  return failure_count;
+  (void)snprintf(name, sizeof(name), "%s: %s has its end, and nothing behind it is written (\"%s\")", writer->name, expected->text, text);
+  return unit_test_report(language, name, is_right);
 }
 
 /**
@@ -664,12 +659,18 @@ static int check_places_of(const char *language, write_function write_number, co
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_places(const char *language) {
-  int failure_count = check_places_of(language, st_write_double, "st_write_double()");
-  failure_count += check_places_of(language, st_write_short_double, "st_write_short_double()");
+static size_t check_places(const char *language) {
+  // "Not a number" and the infinite ones have ways of their own through the functions.
+  static const struct double_case cases[] = {{"-1.5", -1.5}, {"nan", NAN}, {"inf", INFINITY}, {"-inf", -INFINITY}};
+  static const struct named_writer writers[] = {{str_write_double, "str_write_double()"}, {str_write_short_double, "str_write_short_double()"}};
+  size_t failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    failure_count += check_place_of(language, &writers[0], &cases[i]);
+    failure_count += check_place_of(language, &writers[1], &cases[i]);
+  }
   return failure_count;
 }
 
@@ -679,23 +680,22 @@ static int check_places(const char *language) {
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_appended_double(const char *language) {
-  struct st_buffer *buffer = st_buffer_create(0);
-  (void)st_buffer_append_double(buffer, -2.25);
-  char *text = st_buffer_take_text(buffer);
-  st_buffer_destroy(buffer);
+static size_t check_appended_double(const char *language) {
+  struct str_buffer *buffer = str_buffer_create(0);
+  str_buffer_append_double(buffer, -2.25);
+  char *text = str_buffer_finish(&buffer);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%s: st_buffer_append_double() writes a point", language);
-  int failure_count = unit_test_text(name, text, "-2.25");
+  (void)snprintf(name, sizeof(name), "%s: str_buffer_append_double() writes a point", language);
+  size_t failure_count = unit_test_text(name, text, "-2.25");
   allocator_free(text);
   return failure_count;
 }
 
 /**
- * Check the text that st_ldtos() writes for a number.
+ * Check the text that str_write_long_double() writes for a number.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -704,57 +704,58 @@ static int check_appended_double(const char *language) {
  * @param const char *expected_text
  *   The text that is right.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_written_long_double(const char *language, long double value, const char *expected_text) {
-  char *text = st_ldtos(value);
+static size_t check_written_long_double(const char *language, long double value, const char *expected_text) {
+  char text[STR_LONG_DOUBLE_TEXT_SIZE] = "";
+  enum str_status status = str_write_long_double(value, text); // After a refusal, the text is still empty.
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%s: st_ldtos() writes %s", language, expected_text);
-  int failure_count = unit_test_text(name, text, expected_text);
-  allocator_free(text);
-  return failure_count;
+  (void)snprintf(name, sizeof(name), "%s: str_write_long_double() writes %s", language, expected_text);
+  size_t failure_count = unit_test_text(name, text, expected_text);
+  (void)snprintf(name, sizeof(name), "str_write_long_double() says that %s is written", expected_text);
+  return failure_count + unit_test_report(language, name, status == STR_OK);
 }
 
 /**
- * Write long doubles with st_ldtos().
+ * Write long doubles with str_write_long_double().
  *
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_written_long_doubles(const char *language) {
-  int failure_count = check_written_long_double(language, -1.5L, "-1.5000000000000");
+static size_t check_written_long_doubles(const char *language) {
+  size_t failure_count = check_written_long_double(language, -1.5L, "-1.5000000000000");
 
   // The sign of "not a number" says nothing, and 0.0 / 0.0 has one on some machines.
   failure_count += check_written_long_double(language, -(long double)NAN, "nan");
   if (!has_long_digits()) {
-    printf("[Skipped] %s: st_ldtos() of infinity, for which Valgrind gives printf() a wrong number.\n", language);
+    printf("[Skipped] %s: str_write_long_double() of infinity, for which Valgrind gives printf() a wrong number.\n", language);
     return failure_count;
   }
   return failure_count + check_written_long_double(language, -(long double)INFINITY, "-inf");
 }
 
 /**
- * Write the longest text of all with st_ldtos(). In one of the languages, its decimal
+ * Write the longest text of all with str_write_long_double(). In one of the languages, its decimal
  * sign has two bytes while it is made.
  *
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_longest_long_double(const char *language) {
-  char *text = st_ldtos(-LDBL_MAX);
-  size_t length = (text != NULL) ? strlen(text) : 0;
+static size_t check_longest_long_double(const char *language) {
+  char text[STR_LONG_DOUBLE_TEXT_SIZE] = "";
+  enum str_status status = str_write_long_double(-LDBL_MAX, text);
+  size_t length = strlen(text);
 
   // The sign and 4933 digits stand before the point.
-  int is_right = length == 4948 && strcmp(&text[4934], ".0000000000000") == 0;
-  allocator_free(text);
-  return unit_test_report(language, is_right, "st_ldtos() writes the largest number to its end");
+  bool is_right = length == 4948 && strcmp(&text[4934], ".0000000000000") == 0;
+  return unit_test_report(language, "str_write_long_double() writes the largest number to its end", status == STR_OK && is_right);
 }
 
 /**
@@ -780,39 +781,39 @@ static double make_double(uint64_t bits) {
  * @param double value
  *   The number.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   True when it does.
  */
-static int is_read_back(const char *text, double value) {
+static bool is_read_back(const char *text, double value) {
   double value_back = UNTOUCHED_DOUBLE;
-  enum st_number_status status = st_parse_double(text, &value_back);
-  return status == ST_NUMBER_READ && unit_test_is_same_number(value_back, value);
+  enum str_status status = str_parse_double(text, &value_back);
+  return status == STR_OK && unit_test_is_same_number(value_back, value);
 }
 
 /**
- * Write random numbers with st_write_double(), and read them back.
+ * Write random numbers with str_write_double(), and read them back.
  *
  * @param const char *language
  *   The language that the program has now.
  * @param struct prng *prng
  *   The generator.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_random_doubles(const char *language, struct prng *prng) {
+static size_t check_random_doubles(const char *language, struct prng *prng) {
   int wrong_count = 0;
   for (int i = 0; i < RANDOM_VALUE_COUNT; i++) {
     uint64_t bits = prng_next(prng);
     double value = make_double(bits);
-    char text[ST_DOUBLE_TEXT_SIZE] = "";
-    int status = st_write_double(value, text, sizeof(text));
-    if (isfinite(value) && (status != 0 || !is_read_back(text, value))) {
+    char text[STR_DOUBLE_TEXT_SIZE] = "";
+    str_write_double(value, text);
+    if (isfinite(value) && !is_read_back(text, value)) {
       printf("  The number with the bits %016" PRIx64 " becomes \"%s\".\n", bits, text);
       wrong_count++;
     }
   }
-  return unit_test_report(language, wrong_count == 0, "random numbers come back bit for bit");
+  return unit_test_report(language, "random numbers come back bit for bit", wrong_count == 0);
 }
 
 /**
@@ -844,15 +845,15 @@ static int count_significant_digits(const char *text) {
  * @param double value
  *   The number.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   True when it does.
  */
-static int has_fewest_digits(const char *text, double value) {
+static bool has_fewest_digits(const char *text, double value) {
   int digit_count = count_significant_digits(text);
 
   // One digit can't be less, and a whole number that stands in full can have more than 17.
   if (digit_count <= 1 || digit_count > DBL_DECIMAL_DIG) {
-    return 1;
+    return true;
   }
 
   // Both functions have the language's own decimal sign here.
@@ -863,7 +864,7 @@ static int has_fewest_digits(const char *text, double value) {
 }
 
 /**
- * Check that st_write_short_double() writes a number with the fewest digits.
+ * Check that str_write_short_double() writes a number with the fewest digits.
  *
  * @param double value
  *   The number.
@@ -872,12 +873,12 @@ static int has_fewest_digits(const char *text, double value) {
  *   0 when it does; otherwise 1.
  */
 static int check_fewest_digits(double value) {
-  char text[ST_DOUBLE_TEXT_SIZE] = "";
-  int status = st_write_short_double(value, text, sizeof(text));
-  if (status == 0 && is_read_back(text, value) && has_fewest_digits(text, value)) {
+  char text[STR_DOUBLE_TEXT_SIZE] = "";
+  str_write_short_double(value, text);
+  if (is_read_back(text, value) && has_fewest_digits(text, value)) {
     return 0;
   }
-  printf("  st_write_short_double(%.17g): \"%s\"\n", value, text);
+  printf("  str_write_short_double(%.17g): \"%s\"\n", value, text);
   return 1;
 }
 
@@ -891,14 +892,14 @@ static int check_fewest_digits(double value) {
  *   0 when it does; otherwise 1.
  */
 static int check_full_number(int64_t whole) {
-  char text[ST_DOUBLE_TEXT_SIZE] = "";
+  char text[STR_DOUBLE_TEXT_SIZE] = "";
   char full_text[TEXT_SIZE];
   (void)snprintf(full_text, sizeof(full_text), "%" PRId64, whole);
-  int status = st_write_short_double((double)whole, text, sizeof(text));
-  if (status == 0 && strcmp(text, full_text) == 0) {
+  str_write_short_double((double)whole, text);
+  if (strcmp(text, full_text) == 0) {
     return 0;
   }
-  printf("  st_write_short_double(%s): \"%s\"\n", full_text, text);
+  printf("  str_write_short_double(%s): \"%s\"\n", full_text, text);
   return 1;
 }
 
@@ -923,7 +924,7 @@ static int check_any_double(double value) {
 }
 
 /**
- * Write random numbers with st_write_short_double(): of every size, with three decimals,
+ * Write random numbers with str_write_short_double(): of every size, with three decimals,
  * and whole ones.
  *
  * @param const char *language
@@ -931,10 +932,10 @@ static int check_any_double(double value) {
  * @param struct prng *prng
  *   The generator.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_random_short_doubles(const char *language, struct prng *prng) {
+static size_t check_random_short_doubles(const char *language, struct prng *prng) {
   int wrong_count = 0;
   for (int i = 0; i < RANDOM_VALUE_COUNT; i++) {
     uint64_t bits = prng_next(prng);
@@ -949,7 +950,7 @@ static int check_random_short_doubles(const char *language, struct prng *prng) {
     uint64_t whole = bits >> (11 + bits % 53);
     wrong_count += check_full_number((int64_t)whole);
   }
-  return unit_test_report(language, wrong_count == 0, "random numbers are written short, and whole ones stand in full");
+  return unit_test_report(language, "random numbers are written short, and whole ones stand in full", wrong_count == 0);
 }
 
 /**
@@ -958,24 +959,20 @@ static int check_random_short_doubles(const char *language, struct prng *prng) {
  * @param const char *language
  *   The language that the program has now.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_random_numbers(const char *language) {
-  struct prng *prng = prng_create(RANDOM_SEED);
-  if (prng == NULL) {
-    return unit_test_report(language, 0, "there is a generator of random numbers");
-  }
-  int failure_count = check_random_doubles(language, prng);
-  failure_count += check_random_short_doubles(language, prng);
-  prng_destroy(prng);
+static size_t check_random_numbers(const char *language) {
+  struct prng prng = prng_start(RANDOM_SEED);
+  size_t failure_count = check_random_doubles(language, &prng);
+  failure_count += check_random_short_doubles(language, &prng);
   return failure_count;
 }
 
 /**
  * The checks that run in each language.
  */
-static int (*const checks[])(const char *language) = {
+static size_t (*const checks[])(const char *language) = {
   check_parsed_doubles,
   check_refused_doubles,
   check_parsed_long_doubles,
@@ -983,7 +980,7 @@ static int (*const checks[])(const char *language) = {
   check_largest_long_double,
   check_too_large_long_doubles,
   check_errno,
-  check_taken_double,
+  check_double_in_text,
   check_long_text,
   check_written_doubles,
   check_short_doubles,
@@ -995,34 +992,35 @@ static int (*const checks[])(const char *language) = {
 };
 
 /**
- * Set the program to a language, and run every check in it.
+ * Run every check in the language that the program has now.
  *
- * @param const struct language_case *language
- *   The language.
+ * @param void *context
+ *   The address of the language's name, a const char *.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_language(const struct language_case *language) {
-  int failure_count = unit_test_enter_language(language->name, language->half);
+static size_t check_language(void *context) {
+  const char *const *name = context;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) {
-    failure_count += checks[i](language->name);
+    failure_count += checks[i](*name);
   }
-  unit_test_leave_language();
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_number_language_unit_tests(void) {
+size_t run_number_language_unit_tests(void) {
   static const struct language_case languages[] = {
     {"C", "0.5"},
     {"es_ES.utf8", "0,5"},
     {"de_DE.utf8", "0,5"},
     {"ps_AF.utf8", "0" ARABIC_DECIMAL_SIGN "5"},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(languages) / sizeof(languages[0]); i++) {
-    failure_count += check_language(&languages[i]);
+    const char *name = languages[i].name;
+    failure_count += unit_test_in_language(name, languages[i].half, check_language, &name);
   }
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

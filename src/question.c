@@ -17,35 +17,36 @@
  * @file question.c
  * @brief Answer the short questions about a text: is it empty, is it the same as another
  *   one, what does it begin with, where does it stand in a list, and how many different ones
- *   does a list have. Programs call it, and character.c.
+ *   does a list have. Only programs call it.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
-#include "../include/strutils.h"
+#include "../include/str_question.h"
 
 /** {@inheritdoc} */
-int st_is_empty(const char *text) {
+bool str_is_empty(const char *text) {
   return text == NULL || text[0] == '\0';
 }
 
 /** {@inheritdoc} */
-int st_are_given(const char *const *texts, size_t count) {
+bool str_are_given(const char *const *texts, size_t count) {
   if (texts == NULL) {
     return count == 0;
   }
   for (size_t i = 0; i < count; i++) {
     if (texts[i] == NULL) {
-      return 0;
+      return false;
     }
   }
-  return 1;
+  return true;
 }
 
 /** {@inheritdoc} */
-int st_is_same_text(const char *text, size_t length, const char *expected) {
+bool str_is_same_text(const char *text, size_t length, const char *expected) {
   if (text == NULL || expected == NULL) {
-    return 0;
+    return false;
   }
 
   // The lengths come first. A comparison alone ends at a zero byte among the characters, and
@@ -54,7 +55,7 @@ int st_is_same_text(const char *text, size_t length, const char *expected) {
 }
 
 /** {@inheritdoc} */
-const char* st_text_after(const char *text, const char *beginning) {
+const char* str_text_after(const char *text, const char *beginning) {
   if (text == NULL || beginning == NULL) {
     return NULL;
   }
@@ -63,27 +64,30 @@ const char* st_text_after(const char *text, const char *beginning) {
 }
 
 /** {@inheritdoc} */
-size_t st_find_text(const char *text, const char *const *texts, size_t count) {
+bool str_has_text(const char *text, const char *const *texts, size_t *place_out, size_t count) {
   if (text == NULL || texts == NULL) {
-    return count;
+    return false;
   }
   for (size_t i = 0; i < count; i++) {
     if (texts[i] != NULL && strcmp(texts[i], text) == 0) {
-      return i;
+      if (place_out != NULL) {
+        *place_out = i;
+      }
+      return true;
     }
   }
-  return count;
+  return false;
 }
 
 /** {@inheritdoc} */
-size_t st_count_different_texts(const char *const *texts, size_t count) {
+size_t str_count_different_texts(const char *const *texts, size_t count) {
   if (texts == NULL) {
     return 0;
   }
   size_t different_count = 0;
   for (size_t i = 0; i < count; i++) {
-    // A text counts at its first place. For a NULL, no place is found.
-    if (st_find_text(texts[i], texts, count) == i) {
+    // A text counts at its first place. A NULL has none.
+    if (texts[i] != NULL && !str_has_text(texts[i], texts, NULL, i)) {
       different_count++;
     }
   }
