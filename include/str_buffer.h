@@ -15,7 +15,17 @@
 
 /**
  * @file str_buffer.h
- * @brief Build a text that grows at its end.
+ * @brief Build a text that grows at its end, piece by piece.
+ *
+ * A buffer remembers a piece that it couldn't take: every later one is left out too, or the text
+ * would have a hole. So a program appends as often as it likes, and looks once, at the end:
+ *
+ *   struct st_buffer *buffer = st_buffer_create(64);
+ *   st_buffer_append(buffer, "The price is ");
+ *   st_buffer_append_double(buffer, 12.5);
+ *   char *text = st_buffer_finish(&buffer);
+ *
+ * Then text is NULL when anything went wrong, also when there was no memory for the buffer itself.
  */
 
 #ifndef STR_BUFFER_H
@@ -24,20 +34,7 @@
 #include <stddef.h>
 
 /**
- * A text that grows at its end, piece by piece. It owns its memory.
- *
- * It remembers a refused piece: every later one is refused too, until
- * st_buffer_take_text() gives NULL. Otherwise the text would have a hole. So a program
- * can append as often as it likes, and look once, at the end:
- *
- *   struct st_buffer *buffer = st_buffer_create(64);
- *   st_buffer_append(buffer, "The price is ");
- *   st_buffer_append_double(buffer, 12.5);
- *   char *text = st_buffer_take_text(buffer);
- *   st_buffer_destroy(buffer);
- *
- * Then text is NULL when anything went wrong, also when there was no memory for the
- * buffer itself.
+ * A text that grows. It owns its memory.
  */
 struct st_buffer;
 
@@ -45,78 +42,58 @@ struct st_buffer;
  * Create an empty buffer.
  *
  * @param size_t capacity
- *   The number of characters that it has room for at first. It grows when it needs
- *   more, so this only saves time.
+ *   The number of characters that it has room for at first. It grows when it needs more, so this
+ *   only saves time.
  *
  * @return struct st_buffer*
- *   The buffer, which st_buffer_destroy() frees. NULL when the memory is missing, or
- *   the capacity is too large for a block. Every function below takes that NULL, and
- *   refuses.
+ *   The buffer, which st_buffer_finish() or st_buffer_destroy() frees. NULL when the memory is
+ *   missing, or the capacity is too large for a block. Every function below takes that NULL, and
+ *   st_buffer_finish() gives NULL then.
  */
 struct st_buffer* st_buffer_create(size_t capacity);
-
-/**
- * Free a buffer, with the text that nobody took.
- *
- * @param struct st_buffer *buffer
- *   The buffer; nothing happens when it is NULL.
- */
-void st_buffer_destroy(struct st_buffer *buffer);
 
 /**
  * Append a text.
  *
  * @param struct st_buffer *buffer
- *   The buffer. It gets all of the text or nothing.
+ *   The buffer. It gets all of the text, or remembers that it couldn't.
  * @param const char *text
- *   The text.
- *
- * @return int
- *   0 on success. 1 when a pointer is NULL, the memory is missing, or an earlier piece
- *   was refused.
+ *   The text. A NULL is a piece that the buffer couldn't take.
  */
-int st_buffer_append(struct st_buffer *buffer, const char *text);
-
-/**
- * Append a text between two double quotes. A quote inside the text stays as it is.
- *
- * @param struct st_buffer *buffer
- *   The buffer. It gets the text with both quotes or nothing.
- * @param const char *text
- *   The text.
- *
- * @return int
- *   0 on success. 1 when a pointer is NULL, the memory is missing, or an earlier piece
- *   was refused.
- */
-int st_buffer_append_quoted(struct st_buffer *buffer, const char *text);
+void st_buffer_append(struct st_buffer *buffer, const char *text);
 
 /**
  * Append a number, as st_write_double() writes it.
  *
  * @param struct st_buffer *buffer
- *   The buffer. It gets all of the number or nothing.
+ *   The buffer. It gets all of the number, or remembers that it couldn't.
  * @param double value
  *   The number.
- *
- * @return int
- *   0 on success. 1 when the buffer is NULL, the memory is missing, or an earlier
- *   piece was refused.
  */
-int st_buffer_append_double(struct st_buffer *buffer, double value);
+void st_buffer_append_double(struct st_buffer *buffer, double value);
 
 /**
- * Take the text out of a buffer. The buffer is empty then in every case, also after a
- * piece that was refused, and can build another one.
+ * Finish a buffer: give its text, free the buffer, and set the caller's pointer to NULL.
  *
- * @param struct st_buffer *buffer
- *   The buffer.
+ * @param struct st_buffer **buffer
+ *   The address of the pointer to the buffer. The buffer is gone after the call, also when the
+ *   result is NULL. What is called with the pointer afterwards finds no buffer, and does nothing.
  *
  * @return char*
- *   The text, which the caller frees with allocator_free(). It is an empty text when
- *   nothing was appended. NULL when a piece was refused, the buffer is NULL, or the
- *   memory is missing.
+ *   The text with a closing zero byte, which the caller frees with allocator_free(). It is an empty
+ *   text when nothing was appended. NULL when a piece is missing, and for NULL or a pointer that is
+ *   NULL.
  */
-char* st_buffer_take_text(struct st_buffer *buffer);
+char* st_buffer_finish(struct st_buffer **buffer);
+
+/**
+ * Free a buffer with its text, when nobody wants the text any more, and set the caller's pointer
+ * to NULL.
+ *
+ * @param struct st_buffer **buffer
+ *   The address of the pointer to the buffer. NULL is allowed, and so is a pointer that is NULL:
+ *   nothing happens then.
+ */
+void st_buffer_destroy(struct st_buffer **buffer);
 
 #endif // STR_BUFFER_H

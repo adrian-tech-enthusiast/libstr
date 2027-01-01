@@ -17,7 +17,8 @@ form that the [C11 standard](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1
   number, a word, or the part between two marks, and move it forward. After a refusal, it is where
   it was. It stands on your stack, so there is nothing to free.
 - **Building:** `st_buffer_create()` gives an empty buffer, which grows when it needs room. It
-  remembers a piece that was refused, so you can append as often as you like, and look once.
+  remembers a piece that it couldn't take, so you append as often as you like, and look once:
+  `st_buffer_finish()` gives the text, frees the buffer and sets the pointer to `NULL`.
 - **Numbers:** `st_write_double()` writes a number that `st_parse_double()` reads back bit for bit,
   and `st_write_short_double()` does it with as few digits as `printf()` needs for that. They write
   into an array of yours whose size is a name, so they need no memory and can't fail.
@@ -116,12 +117,10 @@ int main(void) {
   // It has room for 16 characters, and grows when a text needs more.
   struct st_buffer *buffer = st_buffer_create(16);
 
-  // The buffer remembers a piece that was refused, so one look at the end is enough.
-  (void)st_buffer_append_quoted(buffer, "price");
-  (void)st_buffer_append(buffer, ": ");
-  (void)st_buffer_append_double(buffer, 12.5);
-  char *text = st_buffer_take_text(buffer);
-  st_buffer_destroy(buffer);
+  // The buffer remembers a piece that it couldn't take, so one look at the end is enough.
+  st_buffer_append(buffer, "The price is ");
+  st_buffer_append_double(buffer, 12.5);
+  char *text = st_buffer_finish(&buffer);
   if (text == NULL) {
     fprintf(stderr, "There is no memory for the text.\n");
     return EXIT_FAILURE;
@@ -132,8 +131,8 @@ int main(void) {
 }
 ```
 
-It prints `"price": 12.5`. A quote inside a text stays as it is, so for JSON with texts from
-outside, take [libndjson](https://github.com/adrian-tech-enthusiast/libndjson).
+It prints `The price is 12.5`. For JSON, take
+[libjson](https://github.com/adrian-tech-enthusiast/libjson), which knows what a text needs there.
 
 ### Example 2: read numbers from a text
 
@@ -348,9 +347,10 @@ that needs one subject can include that header alone.
 
 | Function | What it does |
 |---|---|
-| `st_buffer_create()`, `st_buffer_destroy()` | make an empty buffer, and free it |
-| `st_buffer_append()`, `st_buffer_append_quoted()`, `st_buffer_append_double()` | add to the end of the buffer |
-| `st_buffer_take_text()` | gives you the text, and leaves the buffer empty |
+| `st_buffer_create()` | makes an empty buffer |
+| `st_buffer_append()`, `st_buffer_append_double()` | add a text or a number to its end |
+| `st_buffer_finish()` | gives you the text, frees the buffer, and sets the pointer to `NULL` |
+| `st_buffer_destroy()` | frees a buffer that nobody wants any more, with its text, and sets the pointer to `NULL` |
 
 ### Numbers
 
