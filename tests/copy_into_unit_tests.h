@@ -14,29 +14,24 @@
 */
 
 /**
- * @file character_unit_tests.h
- * @brief The tests of characters in UTF-8: one written, their number, a text cut or copied
- *   between two of them, control characters, and the byte-order mark.
+ * @file copy_into_unit_tests.h
+ * @brief The tests of the copies into an array, and of a text that snprintf() has cut.
  */
 
-#ifndef CHARACTER_UNIT_TESTS_H
-#define CHARACTER_UNIT_TESTS_H
+#ifndef COPY_INTO_UNIT_TESTS_H
+#define COPY_INTO_UNIT_TESTS_H
 
 #include <stddef.h>
 
 /**
- * Run the unit tests for st_write_utf8(), st_count_characters(), st_text_end(),
- * st_text_start(), st_copy_text_into(), st_copy_characters_into(), st_end_cut_text(),
- * st_control_length(),
- * st_replace_controls() and st_byte_order_mark_length().
+ * Run the unit tests for st_copy_text_into(), st_copy_characters_into() and st_end_cut_text().
  *
- * They check the bytes on both sides of each limit of UTF-8, the numbers that
- * are no characters, the end and the start of a text for each length, a copy of it with
- * each size, and every character with one byte or two as a control character.
+ * They copy and cut texts whose characters have one byte to four bytes, and some that are no
+ * UTF-8, with each length and each size.
  *
  * @return size_t
- *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
+ *   The number of failed checks.
  */
-size_t run_character_unit_tests(void);
+size_t run_copy_into_unit_tests(void);
 
-#endif // CHARACTER_UNIT_TESTS_H
+#endif // COPY_INTO_UNIT_TESTS_H

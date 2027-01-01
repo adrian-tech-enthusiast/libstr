@@ -15,7 +15,8 @@
 
 /**
  * @file str_copy.h
- * @brief Copy a text to new memory, or into an array that is there.
+ * @brief Copy a text to new memory, or into an array that is there, and end a text that snprintf()
+ *   has cut.
  *
  * The functions whose names end in _into write into an array of the caller. The others give new
  * memory, which the caller frees with allocator_free().
@@ -102,6 +103,25 @@ void st_copy_text_into(const char *text, char *copy_out, size_t size);
  *   The number of bytes of the array, with the one for the closing zero byte.
  */
 void st_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size);
+
+/**
+ * End a text that snprintf() may have cut with a whole character.
+ *
+ * snprintf() cuts between any two bytes, so what is left of the last character can be no UTF-8 any
+ * more. It is taken away here. After an error of snprintf(), the text is empty: C doesn't say what
+ * stands there.
+ *
+ * Who has to know whether something is missing asks what snprintf() returned: length < 0 or
+ * length >= size.
+ *
+ * @param char *text
+ *   What snprintf() wrote. A whole text stays as it is. NULL does nothing.
+ * @param size_t size
+ *   The size that snprintf() got. With 0, nothing is written.
+ * @param int length
+ *   What snprintf() returned: the length of the whole text, or a number below 0 after an error.
+ */
+void st_end_cut_text(char *text, size_t size, int length);
 
 /**
  * Free the texts of an array, and the array itself.

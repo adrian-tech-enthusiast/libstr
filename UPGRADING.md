@@ -5,7 +5,7 @@ What a program has to change for each new major version of libstr, with the newe
 ## From version 5 to version 6
 
 `strutils.h` includes a header for each subject now, so most programs change nothing there. Only the
-two functions for `long double` need `#include <str_long_double.h>`. The header files are nine, and
+two functions for `long double` need `#include <str_long_double.h>`. The header files are eight, and
 `strutils.h` doesn't compile without the others beside it.
 
 The type of a function says now which kind of answer it gives. The compiler finds each of these
@@ -28,14 +28,30 @@ places:
 | `is_cut = st_copy_start(...)` | ask before the call: `strlen(text) >= size`. Both new functions give nothing |
 | `st_hexadecimal_value(digit)`, -1 for no digit | `st_parse_hexadecimal_size(text, length, &value)`, for all digits of a number in one call |
 
+The functions for the characters of UTF-8 are in
+[libutf8](https://github.com/adrian-tech-enthusiast/libutf8) now, which is one header and nothing to
+link. They give the same results. With `#include <utf8.h>`:
+
+| Version 5 | Version 6 |
+|---|---|
+| `st_write_utf8(character, bytes)` | `utf8_write_character(character, bytes)` |
+| `st_text_start(text, most_bytes)` | `utf8_measure_start(text, most_bytes)` |
+| `st_text_end(text, most_bytes)` | `utf8_find_end(text, most_bytes)` |
+| `st_count_characters(text)` | `utf8_count_characters(text)` |
+| `st_control_length(text)` | `utf8_measure_control(text)` |
+| `st_replace_controls(text)` | `utf8_replace_controls(text)` |
+| `st_byte_order_mark_length(text, most_bytes)` | `utf8_measure_byte_order_mark(text, most_bytes)` |
+| `is_cut = st_end_cut_text(text, size, length)` | `st_end_cut_text(text, size, length)` stays, and gives nothing. Ask what `snprintf()` returned: `length < 0` or `length >= size` |
+
 The compiler finds nothing here:
 
-- **An array for a number that is a plain `char *`,** such as a parameter, can be too small. Version 5
-  refused it. Now gcc and clang warn about an array that they see, and the program has to know the
+- **An array for a number that is a plain `char *`,** such as a parameter, can be too small. Version
+  5 refused it. Now gcc and clang warn about an array that they see, and the program has to know the
   rest.
 - **A `NULL` is `ST_BAD_ARGUMENT`.** Version 5 said `ST_NUMBER_WRONG`, as for a text that is no
   number.
-- **`ST_NO_MEMORY` and `ST_TOO_LARGE` have other numbers** than before. The names say what they said.
+- **`ST_NO_MEMORY` and `ST_TOO_LARGE` have other numbers** than before. The names say what they
+  said.
 - **A yes or no is a `bool`.** `st_is_empty()` and the other questions gave 1 or 0. Compile the
   program again: one that was compiled with the old header reads the answer wrongly.
 - **`st_copy_optional_text()` gives a status.** 0 is still the good answer, and has the name
