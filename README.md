@@ -27,7 +27,8 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
   `str_parse_hexadecimal_size()` reads the digits of an escape such as `\u00e9`.
 - **Cutting:** `str_copy_text_into()` copies as much of a text as fits into an array of yours, and
   `str_end_cut_text()` repairs a text that `snprintf()` has cut in the middle of a character. Both
-  leave a text that fits as it is, also when it isn't UTF-8.
+  leave a text that fits as it is, also when it isn't UTF-8. `str_end_text()` ends a text that
+  somebody else wrote into an array of yours: one without a closing zero byte gets it.
 - **Questions:** `str_is_empty()`, `str_is_same_text()` and `str_has_text()` compare, and
   `str_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
   text that may be missing needs no question of its own before. `str_count_edits()` helps to find
@@ -375,6 +376,7 @@ that needs one subject can include that header alone.
 | `str_copy_optional_text()` | copies a text that may be missing, and tells no text from no memory |
 | `str_copy_text_into()`, `str_copy_characters_into()` | copy as much of a text, or of its first characters, as fits into an array, without cutting a character |
 | `str_end_cut_text()` | ends a text that `snprintf()` has cut with a whole character |
+| `str_end_text()` | ends a text that somebody else wrote into an array, and gives its length |
 | `str_free_texts()` | frees the texts of an array, and the array itself |
 
 ### Questions
@@ -414,7 +416,7 @@ Each file of `src/` is one part. The parts call each other only through the func
 
 | File | Header | What it does |
 |---|---|---|
-| `string_copy.c` | `str_copy.h` | copies a text, or its first characters, to a new block or into an array, ends a text that `snprintf()` has cut, and frees an array of texts |
+| `string_copy.c` | `str_copy.h` | copies a text, or its first characters, to a new block or into an array, ends a text that was cut, and frees an array of texts |
 | `number_read.c` | `str_number.h`, `str_long_double.h` | reads a number from a text |
 | `number_write.c` | `str_number.h`, `str_long_double.h` | writes a number as a text, with all digits or with as few as it needs |
 | `buffer.c` | `str_buffer.h` | builds a text that grows at its end |
