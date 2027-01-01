@@ -15,7 +15,7 @@
 
 /**
  * @file copy_into_unit_tests.c
- * @brief The tests of the copies into an array, and of a text that snprintf() has cut.
+ * @brief The tests of the copies into an array, and of texts that somebody else wrote into one.
  */
 
 #include <stdbool.h>
@@ -37,6 +37,11 @@
  * The most bytes of a text that is cut, and one more length.
  */
 #define CUT_LENGTH_COUNT 8
+
+/**
+ * The room for a text that is much shorter.
+ */
+#define ROOM_SIZE 160
 
 /**
  * A text, and what is left of it for each length.
@@ -305,11 +310,106 @@ static size_t check_cut_texts(void) {
   return failure_count;
 }
 
+/**
+ * Tell whether a text in an array is ended right, in a block that ends with the last byte of the
+ * array.
+ *
+ * @param const struct cut_case *expected
+ *   The text, and how long each start is.
+ * @param size_t size
+ *   The size of the array, at least 1.
+ * @param bool has_zero_byte
+ *   True for a text that was cut with a zero byte at its end, as snprintf() does it. False for one
+ *   that fills the whole array, as strncpy() leaves it. A text that fits has its zero byte anyway.
+ *
+ * @return bool
+ *   True when the text and its length are right, and the bytes behind its zero byte as they were.
+ */
+static bool is_text_ended(const struct cut_case *expected, size_t size, bool has_zero_byte) {
+  char *text = allocator_allocate(size, sizeof(char));
+  if (text == NULL) {
+    return false;
+  }
+  memset(text, UNTOUCHED_BYTE, size);
+  size_t text_length = strlen(expected->text);
+  size_t copied_length = num_smaller_size(text_length + 1, size);
+  memcpy(text, expected->text, copied_length);
+  if (has_zero_byte && text_length >= size) {
+    text[size - 1] = '\0';
+  }
+
+  // Only a text that ends before the last place is whole for sure.
+  bool is_whole = (text_length + 1 < size);
+  size_t right_length = is_whole ? text_length : expected->places[size - 1];
+  size_t length = str_end_text(text, size);
+  bool is_right = length == right_length && memcmp(text, expected->text, right_length) == 0 && text[right_length] == '\0';
+  if (is_whole) {
+    is_right = is_right && text[size - 1] == UNTOUCHED_BYTE;
+  }
+  allocator_free(text);
+  return is_right;
+}
+
+/**
+ * Check texts that somebody else wrote into an array, with every size.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_ended_texts(void) {
+  size_t failure_count = 0;
+  for (size_t i = 0; i < sizeof(start_cases) / sizeof(start_cases[0]); i++) {
+    size_t text_length = strlen(start_cases[i].text);
+    int wrong_count = 0;
+    for (size_t size = 1; size <= text_length + 2; size++) {
+      bool is_right_without = is_text_ended(&start_cases[i], size, false);
+      bool is_right_with = is_text_ended(&start_cases[i], size, true);
+      if (!is_right_without || !is_right_with) {
+        printf("  A size of %zu is ended in the wrong way.\n", size);
+        wrong_count++;
+      }
+    }
+    failure_count += unit_test_report("str_end_text()", start_cases[i].name, wrong_count == 0);
+  }
+  char letter[] = "x";
+  size_t length = str_end_text(letter, 1);
+  failure_count += unit_test_report("str_end_text()", "with a size of 1, there is room for the zero byte only", length == 0 && letter[0] == '\0');
+  char first_byte[] = "\xC3";
+  length = str_end_text(first_byte, 0);
+  failure_count += unit_test_report("str_end_text()", "with a size of 0, nothing is written", length == 0 && first_byte[0] == '\xC3');
+  length = str_end_text(NULL, 0);
+  failure_count += unit_test_size("str_end_text(): no text and no room", length, 0);
+  length = str_end_text(NULL, 3);
+  return failure_count + unit_test_size("str_end_text(): no text", length, 0);
+}
+
+/**
+ * Check what is left of a text whose array isn't set behind its zero byte: the memory checks see
+ * who reads there.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_unset_bytes(void) {
+  char *text = allocator_allocate(ROOM_SIZE, sizeof(char));
+  if (text == NULL) {
+    return unit_test_report("allocator_allocate()", "the room for a text", false);
+  }
+  text[0] = 'a';
+  text[1] = '\0';
+  size_t length = str_end_text(text, ROOM_SIZE);
+  bool is_right = length == 1 && strcmp(text, "a") == 0;
+  allocator_free(text);
+  return unit_test_report("str_end_text()", "nothing is read behind the zero byte", is_right);
+}
+
 /** {@inheritdoc} */
 size_t run_copy_into_unit_tests(void) {
   size_t failure_count = check_copied_starts();
   failure_count += check_special_starts();
   failure_count += check_question_before_copy();
   failure_count += check_cut_texts();
+  failure_count += check_ended_texts();
+  failure_count += check_unset_bytes();
   return failure_count;
 }
