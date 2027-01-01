@@ -65,7 +65,7 @@
 /**
  * The text of append_sentence(). It has a piece of each kind.
  */
-#define SENTENCE "The price is -12.5!"
+#define SENTENCE "The price of a ticket for all of us is -12.5!"
 
 /**
  * A number, and its text.
@@ -154,8 +154,8 @@ static size_t check_finished_text(const char *name, struct str_buffer *buffer, c
  *   The buffer.
  */
 static void append_sentence(struct str_buffer *buffer) {
-  str_buffer_append(buffer, "The price");
-  str_buffer_append(buffer, " is ");
+  str_buffer_append(buffer, "The price of a ticket");
+  str_buffer_append(buffer, " for all of us is ");
   str_buffer_append_double(buffer, -12.5);
   str_buffer_append(buffer, "!");
 }

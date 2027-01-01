@@ -17,44 +17,30 @@
  * @file buffer.c
  * @brief Build a text that grows at its end. number_write.c writes the numbers in it.
  *
- * Each piece asks make_room() first. A piece that finds no room is remembered, and every later one
- * is left out too. So the caller can append many pieces, and str_buffer_finish() tells the end.
+ * The list of liballocator makes the room. A piece that finds none is remembered, and every later
+ * one is left out too. So the caller can append many pieces, and str_buffer_finish() tells the end.
  */
 
 #include <stdbool.h>
-#include <stdint.h>
 #include <string.h>
 #include <allocator.h>
-#include <num.h>
+#include <allocator_list.h>
+#include <allocator_size.h>
 #include "../include/str_buffer.h"
 #include "../include/str_number.h"
 #include "../include/str_status_codes.h"
 
 /**
- * A text that grows, and the room that it has.
+ * A text that grows.
  */
 struct str_buffer {
 
   /**
-   * The text. It has its closing zero byte from the first piece on. NULL while there is no block.
+   * The text with its closing zero byte, which is always the last item.
    *
-   * @var char *text.
+   * @var struct allocator_list characters.
    */
-  char *text;
-
-  /**
-   * The length of the text, without its closing zero byte.
-   *
-   * @var size_t length.
-   */
-  size_t length;
-
-  /**
-   * The size of the block: the text, its closing zero byte, and the room behind them.
-   *
-   * @var size_t size.
-   */
-  size_t size;
+  struct allocator_list characters;
 
   /**
    * True when a piece was refused, and the text has a hole.
@@ -65,57 +51,53 @@ struct str_buffer {
 };
 
 /**
- * Give the text a larger block.
+ * Start the text of a buffer: the empty one, with room behind it.
  *
  * @param struct str_buffer *buffer
- *   The buffer. It changes on success only.
- * @param size_t added_length
- *   The number of characters that must fit behind the text.
+ *   The buffer.
+ * @param size_t capacity
+ *   The number of characters that fit without a new block.
  *
  * @return enum str_status
- *   STR_OK, or STR_NO_MEMORY, also when the text would be too long for a block.
+ *   STR_OK, or STR_NO_MEMORY.
  */
-static enum str_status grow(struct str_buffer *buffer, size_t added_length) {
-  // The new length and its closing zero byte must fit a size_t.
-  if (added_length >= SIZE_MAX - buffer->length) {
-    return STR_NO_MEMORY;
+static enum str_status start_text(struct str_buffer *buffer, size_t capacity) {
+  allocator_list_start(&buffer->characters, sizeof(char));
+  size_t size = allocator_size_add(capacity, 1);
+  char *text = allocator_list_add_many(&buffer->characters, size);
+  if (text != NULL) {
+    // The list keeps this room when it is cleared, and the first item in it is the text's end.
+    allocator_list_clear(&buffer->characters);
+    text = allocator_list_add(&buffer->characters);
   }
-  size_t needed_size = buffer->length + added_length + 1;
-
-  // Twice the room, so that many small pieces cost few new blocks. It can't wrap
-  // around, because a block of the old size exists.
-  size_t doubled_size = buffer->size * 2;
-  size_t size = num_larger_size(needed_size, doubled_size);
-  char *text = allocator_resize(buffer->text, size, sizeof(char));
   if (text == NULL) {
     return STR_NO_MEMORY;
   }
-  buffer->text = text;
-  buffer->size = size;
+  *text = '\0';
   return STR_OK;
 }
 
 /**
- * Make room for one piece. When there is none, this piece and every later one are left out.
+ * Make the text longer for one piece. Without memory, this piece and every later one are left out.
  *
  * @param struct str_buffer *buffer
  *   The buffer.
  * @param size_t length
- *   The number of characters of the piece.
+ *   The number of characters of the piece, at least 1.
  *
- * @return enum str_status
- *   STR_OK when there is room for it and for the closing zero byte, otherwise STR_NO_MEMORY.
+ * @return char*
+ *   The first of the new characters, which stands behind the old closing zero byte; NULL without
+ *   memory, and after a piece that was refused.
  */
-static enum str_status make_room(struct str_buffer *buffer, size_t length) {
+static char* add_characters(struct str_buffer *buffer, size_t length) {
   if (buffer->is_refused) {
-    return STR_NO_MEMORY;
+    return NULL;
   }
-  if (length < buffer->size - buffer->length) {
-    return STR_OK;
+  char *added = allocator_list_add_many(&buffer->characters, length);
+  if (added == NULL) {
+    buffer->is_refused = true;
   }
-  enum str_status status = grow(buffer, length);
-  buffer->is_refused = (status != STR_OK);
-  return status;
+  return added;
 }
 
 /** {@inheritdoc} */
@@ -124,7 +106,7 @@ struct str_buffer* str_buffer_create(size_t capacity) {
   if (buffer == NULL) {
     return NULL;
   }
-  if (make_room(buffer, capacity) != STR_OK) {
+  if (start_text(buffer, capacity) != STR_OK) {
     str_buffer_destroy(&buffer);
     return NULL;
   }
@@ -146,19 +128,25 @@ void str_buffer_append_characters(struct str_buffer *buffer, const char *charact
     buffer->is_refused = true;
     return;
   }
-
-  // Before anything is read: a length that no block can have is a hole too.
-  if (make_room(buffer, length) != STR_OK) {
+  if (length == 0) {
     return;
   }
-  memcpy(&buffer->text[buffer->length], characters, length);
-  buffer->length += length;
-  buffer->text[buffer->length] = '\0';
+
+  // Before anything is read: a length that no block can have is a hole too.
+  char *added = add_characters(buffer, length);
+  if (added == NULL) {
+    return;
+  }
+
+  // The piece begins where the old closing zero byte stands, and the last new character is the
+  // closing zero byte now.
+  memcpy(added - 1, characters, length);
+  added[length - 1] = '\0';
 }
 
 /** {@inheritdoc} */
 size_t str_buffer_length(const struct str_buffer *buffer) {
-  return (buffer != NULL) ? buffer->length : 0;
+  return (buffer != NULL) ? buffer->characters.count - 1 : 0;
 }
 
 /** {@inheritdoc} */
@@ -178,9 +166,7 @@ void str_buffer_append_double(struct str_buffer *buffer, double value) {
  *   The text, which the caller frees. NULL when a piece is missing.
  */
 static char* take_text(struct str_buffer *buffer) {
-  // Without any piece, the block has no closing zero byte yet.
-  str_buffer_append(buffer, "");
-  char *text = buffer->text;
+  char *text = buffer->characters.items;
 
   // A text with a hole goes: nobody could see that something is missing.
   if (buffer->is_refused) {
@@ -206,7 +192,7 @@ void str_buffer_destroy(struct str_buffer **buffer) {
   if (buffer == NULL || *buffer == NULL) {
     return;
   }
-  allocator_free((*buffer)->text);
+  allocator_list_free(&(*buffer)->characters);
   allocator_free(*buffer);
   *buffer = NULL;
 }

@@ -15,9 +15,9 @@
 
 /**
  * @file number_write_unit_tests.h
- * @brief The tests of str_write_int() and str_write_long_double(). number_language_unit_tests.h
- *   has those of str_write_double() and str_write_short_double(), and runs each in several
- *   languages.
+ * @brief The tests of str_write_int(), str_write_size() and str_write_long_double().
+ *   number_language_unit_tests.h has those of str_write_double() and str_write_short_double(),
+ *   and runs each in several languages.
  */
 
 #ifndef NUMBER_WRITE_UNIT_TESTS_H
@@ -26,7 +26,8 @@
 #include <stddef.h>
 
 /**
- * Check the texts of str_write_int() and str_write_long_double(), up to the largest numbers.
+ * Check the texts of str_write_int(), str_write_size() and str_write_long_double(), up to the
+ * largest numbers.
  *
  * @return size_t
  *   The number of failed checks.

@@ -58,7 +58,7 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.1.0) or later | gives the memory, and lets your program replace where it comes from |
 
 The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
 that uses libstr doesn't need them:
@@ -75,12 +75,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
-version 6.1.1:
+version 6.2.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.1.1
+   VERSION=v6.2.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so.6 -o /usr/local/lib/libstr.so.6
    sudo ln -sf libstr.so.6 /usr/local/lib/libstr.so
    for header in str str_buffer str_copy str_long_double str_number str_question str_reader str_status_codes; do
@@ -275,6 +275,9 @@ int main(void) {
   char count[STR_INT_TEXT_SIZE];
   str_write_int(-12, count);
   printf("A whole number: %s\n", count);
+  char size[STR_SIZE_TEXT_SIZE];
+  str_write_size(sizeof(size), size);
+  printf("A size: %s\n", size);
 
   // A long double can have thousands of digits, for which printf() needs memory.
   char wide[STR_LONG_DOUBLE_TEXT_SIZE];
@@ -295,6 +298,7 @@ It prints:
 For a person: 0.1
 For a program that reads it back: 0.10000000000000001
 A whole number: -12
+A size: 21
 A long double: 0.1000000000000
 ```
 
@@ -355,7 +359,7 @@ that needs one subject can include that header alone.
 | `str_parse_plain_size()` | reads a whole number in the one form that a program writes, so `07` is refused |
 | `str_parse_positive_size()` | the same for a number above 0, such as an id that counts from 1 |
 | `str_parse_hexadecimal_size()` | reads a whole number in hexadecimal digits, in capitals or not |
-| `str_write_int()` | writes a whole number into an array of yours |
+| `str_write_int()`, `str_write_size()` | write a whole number into an array of yours: an `int`, or a count of the type `size_t` |
 | `str_write_double()` | writes a decimal number in the same way, with up to 17 significant digits |
 | `str_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
 | `str_is_digit()` | tells whether a character is one of the digits 0 to 9 |
