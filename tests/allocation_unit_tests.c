@@ -290,6 +290,30 @@ static enum allocator_job_result parse_long_double(void *context) {
 }
 
 /**
+ * Read a long double from a whole text that is the shortest number which needs memory in a language
+ * with a comma.
+ *
+ * @param void *context
+ *   Not used.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result parse_long_double_text(void *context) {
+  (void)context;
+  char text[LONG_NUMBER_SIZE];
+  memset(text, '0', sizeof(text));
+  memcpy(text, "1.5", 3);
+  text[SHORT_NUMBER_LENGTH + 1] = '\0';
+  long double value = -1.0L;
+  enum st_status status = st_parse_long_double(text, &value);
+  if (status == ST_OK) {
+    return (value == 1.5L) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+  }
+  return (status == ST_NO_MEMORY && value == -1.0L) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+}
+
+/**
  * Write a double with the fewest digits.
  *
  * @param void *context
@@ -381,6 +405,7 @@ int run_allocation_unit_tests(void) {
     {"st_parse_double() in Spanish", parse_double, 0, "es_ES.utf8", "0,5"},
     {"st_parse_double() in Spanish, 128 characters", parse_long_text, 1, "es_ES.utf8", "0,5"},
     {"st_parse_long_double() in Spanish", parse_long_double, 0, "es_ES.utf8", "0,5"},
+    {"st_parse_long_double() in Spanish, 128 characters", parse_long_double_text, 1, "es_ES.utf8", "0,5"},
     {"st_parse_double_characters(), 127 characters", parse_short_characters, 0, "C", "0.5"},
     {"st_parse_double_characters() in Spanish, 127 characters", parse_short_characters, 0, "es_ES.utf8", "0,5"},
     {"st_parse_double_characters(), 128 characters", parse_long_characters, 1, "C", "0.5"},
