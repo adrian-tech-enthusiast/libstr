@@ -70,7 +70,7 @@ that uses libstr doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.9.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.9.0) or later | compares two sizes, and tells whether a number is between two others |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.0.0) or later | compares two sizes, and tells whether a number is between two others |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
@@ -81,12 +81,15 @@ The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
 version 5.8.0:
 
-1. Download the library and its header:
+1. Download the library and its headers:
 
    ```bash
    VERSION=v5.8.0
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so -o /usr/local/lib/libstr.so
-   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstr/$VERSION/include/strutils.h -o /usr/local/include/strutils.h
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so.5 -o /usr/local/lib/libstr.so.5
+   sudo ln -sf libstr.so.5 /usr/local/lib/libstr.so
+   for header in strutils str_buffer str_character str_copy str_long_double str_number str_question str_reader str_status_codes; do
+     sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstr/$VERSION/include/$header.h -o /usr/local/include/$header.h
+   done
    ```
 
 2. Tell the system where it is. The second command prints the path when it is found:

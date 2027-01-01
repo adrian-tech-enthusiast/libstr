@@ -22,6 +22,8 @@
 #ifndef NUMBER_READ_UNIT_TESTS_H
 #define NUMBER_READ_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests for st_parse_size(), st_parse_plain_size(), st_parse_positive_size(),
  * st_parse_double(), st_parse_long_double(), st_hexadecimal_value(), st_is_digit() and
@@ -31,9 +33,9 @@
  * refused text leaves the caller's value alone. Random texts compare st_parse_double() with
  * a second check of the form of a number. Every char has its value as a hexadecimal digit.
  *
- * @return int
- *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_number_read_unit_tests(void);
+size_t run_number_read_unit_tests(void);
 
 #endif // NUMBER_READ_UNIT_TESTS_H

@@ -23,7 +23,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
 #include <allocator_counter.h>
@@ -138,12 +137,12 @@ struct expected_text {
  * @param const char *expected
  *   The text; NULL when there must be none.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_finished_text(const char *name, struct st_buffer *buffer, const char *expected) {
+static size_t check_finished_text(const char *name, struct st_buffer *buffer, const char *expected) {
   char *text = st_buffer_finish(&buffer);
-  int failure_count = unit_test_text(name, text, expected);
+  size_t failure_count = unit_test_text(name, text, expected);
   allocator_free(text);
   return failure_count;
 }
@@ -164,13 +163,13 @@ static void append_sentence(struct st_buffer *buffer) {
 /**
  * Check that a buffer builds the same text, whatever room it has at first.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_capacities(void) {
+static size_t check_capacities(void) {
   size_t length = strlen(SENTENCE);
   const size_t capacities[] = {0, 1, 4, length - 1, length, length + 1, 1000};
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(capacities) / sizeof(capacities[0]); i++) {
     struct st_buffer *buffer = st_buffer_create(capacities[i]);
     append_sentence(buffer);
@@ -184,10 +183,10 @@ static int check_capacities(void) {
 /**
  * Check that room which is large enough needs no second block.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_exact_room(void) {
+static size_t check_exact_room(void) {
   const struct allocator_counter *counter = allocator_counter_of_program();
   size_t length = strlen(SENTENCE);
   struct st_buffer *buffer = st_buffer_create(length);
@@ -197,16 +196,16 @@ static int check_exact_room(void) {
   size_t call_count = allocator_counter_calls(counter) - earlier_count;
   bool is_right = text != NULL && strcmp(text, SENTENCE) == 0;
   allocator_free(text);
-  return unit_test_report("st_buffer_create()", is_right && call_count == 0, "a text of the length that was asked for needs no other block, up to its end");
+  return unit_test_report("st_buffer_create()", "a text of the length that was asked for needs no other block, up to its end", is_right && call_count == 0);
 }
 
 /**
  * Check numbers, up to the one with the longest text.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_numbers(void) {
+static size_t check_numbers(void) {
   static const struct number_case cases[] = {
     {"0", 0.0},
     {"0.10000000000000001", 0.1},
@@ -217,7 +216,7 @@ static int check_numbers(void) {
     {"inf", INFINITY},
     {"nan", NAN},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     struct st_buffer *buffer = st_buffer_create(0);
     st_buffer_append_double(buffer, cases[i].value);
@@ -231,12 +230,12 @@ static int check_numbers(void) {
 /**
  * Check buffers that nobody appended to, and one that nobody wants any more.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_empty_buffers(void) {
+static size_t check_empty_buffers(void) {
   struct st_buffer *buffer = st_buffer_create(8);
-  int failure_count = check_finished_text("the text of a new buffer is empty", buffer, "");
+  size_t failure_count = check_finished_text("the text of a new buffer is empty", buffer, "");
   buffer = st_buffer_create(0);
   st_buffer_append(buffer, "");
   failure_count += check_finished_text("the text of a buffer that got an empty one is empty", buffer, "");
@@ -245,7 +244,7 @@ static int check_empty_buffers(void) {
   buffer = st_buffer_create(8);
   append_sentence(buffer);
   st_buffer_destroy(&buffer);
-  failure_count += unit_test_report("st_buffer_destroy()", buffer == NULL, "the pointer of the caller is NULL after its buffer was freed");
+  failure_count += unit_test_report("st_buffer_destroy()", "the pointer of the caller is NULL after its buffer was freed", buffer == NULL);
 
   // A second call finds that pointer, and frees nothing twice.
   st_buffer_destroy(&buffer);
@@ -256,44 +255,44 @@ static int check_empty_buffers(void) {
  * Check that a finished buffer is gone for its caller: what comes after the finish does nothing.
  * The counter would see a block that is freed twice.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_finished_buffers(void) {
+static size_t check_finished_buffers(void) {
   struct st_buffer *buffer = st_buffer_create(8);
   append_sentence(buffer);
   char *text = st_buffer_finish(&buffer);
-  int failure_count = unit_test_report("st_buffer_finish()", buffer == NULL, "the pointer of the caller is NULL after its buffer was finished");
+  size_t failure_count = unit_test_report("st_buffer_finish()", "the pointer of the caller is NULL after its buffer was finished", buffer == NULL);
   failure_count += unit_test_text("st_buffer_finish() gives the text when it takes the pointer away", text, SENTENCE);
   allocator_free(text);
 
   // An append finds no buffer, and makes none.
   append_sentence(buffer);
-  failure_count += unit_test_report("st_buffer_append() after the finish", buffer == NULL, "it makes no new buffer");
+  failure_count += unit_test_report("st_buffer_append() after the finish", "it makes no new buffer", buffer == NULL);
 
   // Neither a second finish nor a destroy finds a buffer there.
   const char *second_text = st_buffer_finish(&buffer);
-  failure_count += unit_test_report("a second st_buffer_finish()", second_text == NULL, "it gives no text, and frees nothing twice");
+  failure_count += unit_test_report("a second st_buffer_finish()", "it gives no text, and frees nothing twice", second_text == NULL);
   st_buffer_destroy(&buffer);
-  failure_count += unit_test_report("st_buffer_destroy() after the finish", buffer == NULL, "it frees nothing twice, and the pointer stays NULL");
+  failure_count += unit_test_report("st_buffer_destroy() after the finish", "it frees nothing twice, and the pointer stays NULL", buffer == NULL);
   return failure_count;
 }
 
 /**
  * Check what comes of a call without a buffer or without a text.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_missing_arguments(void) {
+static size_t check_missing_arguments(void) {
   // It may not crash.
   st_buffer_destroy(NULL);
   struct st_buffer *no_buffer = NULL;
   st_buffer_destroy(&no_buffer);
   const char *no_text = st_buffer_finish(NULL);
   append_sentence(NULL);
-  int failure_count = check_finished_text("there is no text without a buffer", NULL, NULL);
-  failure_count += unit_test_report("st_buffer_finish() without the address of a pointer", no_text == NULL, "it gives no text");
+  size_t failure_count = check_finished_text("there is no text without a buffer", NULL, NULL);
+  failure_count += unit_test_report("st_buffer_finish() without the address of a pointer", "it gives no text", no_text == NULL);
 
   // The missing piece is the only one, the first one, the last one, and one in the middle.
   struct st_buffer *buffer = st_buffer_create(8);
@@ -317,10 +316,10 @@ static int check_missing_arguments(void) {
 /**
  * Check characters with zero bytes among them, and the length that the buffer tells.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_characters(void) {
+static size_t check_characters(void) {
   static const char expected[] = "ab\0cd\0\0e";
   struct st_buffer *buffer = st_buffer_create(0);
   size_t first_length = st_buffer_length(buffer);
@@ -332,11 +331,11 @@ static int check_characters(void) {
   st_buffer_append_characters(buffer, "\0e", 2);
   size_t length = st_buffer_length(buffer);
   char *text = st_buffer_finish(&buffer);
-  int failure_count = unit_test_report("st_buffer_length()", first_length == 0 && middle_length == 4 && length == 8, "it counts each character, also a zero byte, and none for a length of 0");
+  size_t failure_count = unit_test_report("st_buffer_length()", "it counts each character, also a zero byte, and none for a length of 0", first_length == 0 && middle_length == 4 && length == 8);
 
   // The closing zero byte is the ninth one of both.
   bool is_same = text != NULL && memcmp(text, expected, sizeof(expected)) == 0;
-  failure_count += unit_test_report("st_buffer_append_characters()", is_same, "zero bytes among the characters are copied like any other, and one closes the text");
+  failure_count += unit_test_report("st_buffer_append_characters()", "zero bytes among the characters are copied like any other, and one closes the text", is_same);
   allocator_free(text);
   return failure_count;
 }
@@ -345,13 +344,13 @@ static int check_characters(void) {
  * Check characters that stand in a block of exactly their size, without a closing zero byte. The
  * memory checks that run the tests see a read behind it.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_characters_in_block(void) {
+static size_t check_characters_in_block(void) {
   char *block = allocator_allocate(3, sizeof(char));
   if (block == NULL) {
-    return unit_test_report("st_buffer_append_characters()", 0, "there is memory for a block of three bytes");
+    return unit_test_report("st_buffer_append_characters()", "there is memory for a block of three bytes", false);
   }
   memcpy(block, "xyz", 3);
   struct st_buffer *buffer = st_buffer_create(1);
@@ -364,14 +363,14 @@ static int check_characters_in_block(void) {
 /**
  * Check the characters that a buffer can't take, and what it tells about its length then.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_refused_characters(void) {
+static size_t check_refused_characters(void) {
   // It may not crash, and nothing is read.
   st_buffer_append_characters(NULL, "a", 1);
   size_t length = st_buffer_length(NULL);
-  int failure_count = unit_test_report("st_buffer_length()", length == 0, "no buffer has no characters");
+  size_t failure_count = unit_test_report("st_buffer_length()", "no buffer has no characters", length == 0);
   struct st_buffer *buffer = st_buffer_create(8);
   st_buffer_append_characters(buffer, NULL, 0);
   failure_count += check_finished_text("there is no text when no characters at all are a piece", buffer, NULL);
@@ -388,7 +387,7 @@ static int check_refused_characters(void) {
     length = st_buffer_length(buffer);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "behind a piece of %zu characters, the length is still the one before it", lengths[i]);
-    failure_count += unit_test_report("st_buffer_length()", length == 3, name);
+    failure_count += unit_test_report("st_buffer_length()", name, length == 3);
     (void)snprintf(name, sizeof(name), "there is no text with a piece of %zu characters", lengths[i]);
     failure_count += check_finished_text(name, buffer, NULL);
   }
@@ -402,18 +401,18 @@ static int check_refused_characters(void) {
  * this doesn't show that the buffer looks at the size itself: only a text of nearly SIZE_MAX
  * characters could show it.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_largest_capacities(void) {
+static size_t check_largest_capacities(void) {
   static const struct refused_room cases[] = {
     {"room for SIZE_MAX characters, without a size for the closing zero byte, is refused", SIZE_MAX},
     {"room that is too large for a block is refused", SIZE_MAX - 1},
   };
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     struct st_buffer *buffer = st_buffer_create(cases[i].capacity);
-    failure_count += unit_test_report("st_buffer_create()", buffer == NULL, cases[i].name);
+    failure_count += unit_test_report("st_buffer_create()", cases[i].name, buffer == NULL);
     st_buffer_destroy(&buffer);
   }
   return failure_count;
@@ -426,10 +425,10 @@ static int check_largest_capacities(void) {
  * @param size_t request
  *   Which request fails, from 1. There is memory again after it.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_failed_request(size_t request) {
+static size_t check_failed_request(size_t request) {
   struct allocator_counter *counter = allocator_counter_of_program();
   allocator_counter_fail_once(counter, request);
   struct st_buffer *buffer = st_buffer_create(0);
@@ -447,17 +446,17 @@ static int check_failed_request(size_t request) {
  * Check every request of a sentence. It has one for the buffer, one for its first room,
  * and one for each time when the room gets larger.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_failed_requests(void) {
+static size_t check_failed_requests(void) {
   const struct allocator_counter *counter = allocator_counter_of_program();
   size_t earlier_count = allocator_counter_calls(counter);
   struct st_buffer *buffer = st_buffer_create(0);
   append_sentence(buffer);
   st_buffer_destroy(&buffer);
   size_t request_count = allocator_counter_calls(counter) - earlier_count;
-  int failure_count = unit_test_report("st_buffer_append()", request_count > 3, "a sentence needs more than one larger room");
+  size_t failure_count = unit_test_report("st_buffer_append()", "a sentence needs more than one larger room", request_count > 3);
   for (size_t i = 1; i <= request_count; i++) {
     failure_count += check_failed_request(i);
   }
@@ -467,10 +466,10 @@ static int check_failed_requests(void) {
 /**
  * Check that many small pieces need few blocks.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_growth(void) {
+static size_t check_growth(void) {
   const struct allocator_counter *counter = allocator_counter_of_program();
   size_t earlier_count = allocator_counter_calls(counter);
   struct st_buffer *buffer = st_buffer_create(0);
@@ -483,8 +482,8 @@ static int check_growth(void) {
   allocator_free(text);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%d pieces of one character ask for memory %d times at most (%zu)", SMALL_PIECE_COUNT, MOST_REQUESTS, request_count);
-  int failure_count = unit_test_report("st_buffer_append()", request_count <= MOST_REQUESTS, name);
-  failure_count += unit_test_report("st_buffer_append()", length == SMALL_PIECE_COUNT, "all of them are in the text");
+  size_t failure_count = unit_test_report("st_buffer_append()", name, request_count <= MOST_REQUESTS);
+  failure_count += unit_test_report("st_buffer_append()", "all of them are in the text", length == SMALL_PIECE_COUNT);
   return failure_count;
 }
 
@@ -560,29 +559,25 @@ static bool is_random_text_right(struct prng *prng) {
 /**
  * Check random texts of random pieces.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_random_texts(void) {
-  struct prng *prng = prng_create(RANDOM_SEED);
-  if (prng == NULL) {
-    return unit_test_report("prng_create()", 0, "there is a generator");
-  }
+static size_t check_random_texts(void) {
+  struct prng prng = prng_start(RANDOM_SEED);
   int wrong_count = 0;
   for (int i = 0; i < RANDOM_TEXT_COUNT; i++) {
-    if (!is_random_text_right(prng)) {
+    if (!is_random_text_right(&prng)) {
       wrong_count++;
     }
   }
-  prng_destroy(prng);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%d random texts are the sum of their pieces (%d are not)", RANDOM_TEXT_COUNT, wrong_count);
-  return unit_test_report("st_buffer_append()", wrong_count == 0, name);
+  return unit_test_report("st_buffer_append()", name, wrong_count == 0);
 }
 
 /** {@inheritdoc} */
-int run_buffer_unit_tests(void) {
-  int failure_count = check_capacities();
+size_t run_buffer_unit_tests(void) {
+  size_t failure_count = check_capacities();
   failure_count += check_exact_room();
   failure_count += check_numbers();
   failure_count += check_empty_buffers();
@@ -595,5 +590,5 @@ int run_buffer_unit_tests(void) {
   failure_count += check_failed_requests();
   failure_count += check_growth();
   failure_count += check_random_texts();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

@@ -22,6 +22,8 @@
 #ifndef CHARACTER_UNIT_TESTS_H
 #define CHARACTER_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests for st_write_utf8(), st_count_characters(), st_text_end(),
  * st_text_start(), st_copy_text_into(), st_copy_characters_into(), st_end_cut_text(),
@@ -32,9 +34,9 @@
  * are no characters, the end and the start of a text for each length, a copy of it with
  * each size, and every character with one byte or two as a control character.
  *
- * @return int
+ * @return size_t
  *   Returns EXIT_SUCCESS if all tests pass, otherwise returns EXIT_FAILURE.
  */
-int run_character_unit_tests(void);
+size_t run_character_unit_tests(void);
 
 #endif // CHARACTER_UNIT_TESTS_H

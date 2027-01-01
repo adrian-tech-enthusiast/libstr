@@ -21,6 +21,8 @@
 #ifndef NUMBER_LANGUAGE_UNIT_TESTS_H
 #define NUMBER_LANGUAGE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests for st_write_double(), st_write_short_double(), st_write_long_double(),
  * st_buffer_append_double(), st_parse_double(), st_parse_long_double() and
@@ -32,9 +34,9 @@
  * number. A language that the machine doesn't have is a failure: .github/build.sh makes
  * each of them. At the end the program has the language "C" again.
  *
- * @return int
- *   EXIT_SUCCESS if all tests pass, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_number_language_unit_tests(void);
+size_t run_number_language_unit_tests(void);
 
 #endif // NUMBER_LANGUAGE_UNIT_TESTS_H

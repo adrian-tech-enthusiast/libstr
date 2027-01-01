@@ -20,7 +20,6 @@
 
 #include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/str_reader.h"
@@ -94,49 +93,49 @@ static const struct line_case line_cases[] = {
  * @param const struct line_case *known
  *   The text with its lines.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_lines(const struct line_case *known) {
+static size_t check_lines(const struct line_case *known) {
   char text[TEXT_SIZE];
   memcpy(text, known->text, sizeof(text));
   char *rest = text;
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < known->line_count; i++) {
     const char *expected_place = rest;
     const char *line = st_take_line(&rest);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "st_take_line(): %s, line %zu", known->name, i + 1);
     failure_count += unit_test_text(name, line, known->lines[i]);
-    failure_count += unit_test_report(name, line == expected_place, "it stands where it stood in the text");
+    failure_count += unit_test_report(name, "it stands where it stood in the text", line == expected_place);
   }
   const char *place_before = rest;
   const char *no_line = st_take_line(&rest);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "st_take_line(): %s, behind the lines", known->name);
-  failure_count += unit_test_report(name, no_line == NULL && rest == place_before, "there is no line, and the rest stays where it is");
+  failure_count += unit_test_report(name, "there is no line, and the rest stays where it is", no_line == NULL && rest == place_before);
   return failure_count + unit_test_text(name, rest, known->rest);
 }
 
 /**
  * Check the calls without a text.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_missing_text(void) {
+static size_t check_missing_text(void) {
   char *rest = NULL;
   const char *without_place = st_take_line(NULL);
   const char *without_text = st_take_line(&rest);
-  int failure_count = unit_test_report("st_take_line()", without_place == NULL, "no place for the rest");
-  return failure_count + unit_test_report("st_take_line()", without_text == NULL && rest == NULL, "no text");
+  size_t failure_count = unit_test_report("st_take_line()", "no place for the rest", without_place == NULL);
+  return failure_count + unit_test_report("st_take_line()", "no text", without_text == NULL && rest == NULL);
 }
 
 /** {@inheritdoc} */
-int run_line_unit_tests(void) {
-  int failure_count = check_missing_text();
+size_t run_line_unit_tests(void) {
+  size_t failure_count = check_missing_text();
   for (size_t i = 0; i < sizeof(line_cases) / sizeof(line_cases[0]); i++) {
     failure_count += check_lines(&line_cases[i]);
   }
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }
