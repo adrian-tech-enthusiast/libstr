@@ -584,10 +584,17 @@ static size_t check_short_doubles(const char *language) {
     {"0.1", 0.1}, {"-1.5", -1.5}, {"100.5", 100.5}, {"1e-05", 0.00001},
     {"0.3333333333333333", 1.0 / 3.0}, {"0.30000000000000004", 0.1 + 0.2}, {"1.5e+300", 1.5e300},
     {"1.7976931348623157e+308", DBL_MAX}, {"2.2250738585072014e-308", DBL_MIN}, {"-5e-324", -DBL_TRUE_MIN},
+    // Just below DBL_MIN, where a double begins to have fewer digits, and far below it.
+    {"2.225073858507201e-308", DBL_MIN - DBL_TRUE_MIN}, {"1e-308", 1e-308}, {"-1.5e-310", -1.5e-310}, {"3e-323", 3e-323},
     // Whole numbers up to 2^53, and larger ones.
     {"0", 0.0}, {"-0", -0.0}, {"7", 7.0}, {"20000", 20000.0}, {"-123456789", -123456789.0},
     {"9007199254740992", LARGEST_FULL_NUMBER}, {"-9007199254740992", -LARGEST_FULL_NUMBER},
     {"9007199254740994", LARGEST_FULL_NUMBER + 2.0}, {"1e+16", 1e16}, {"-1e+22", -1e22},
+    // Round ones, for which the number of digits decides whether printf() writes an exponent.
+    {"100000", 1e5}, {"-100000", -1e5}, {"10000000000", 1e10}, {"-10000000000", -1e10},
+    {"100000000000000", 1e14}, {"-100000000000000", -1e14}, {"1000000000000000", 1e15}, {"-1000000000000000", -1e15},
+    {"1234560000000000", 123456e10}, {"-1234560000000000", -123456e10}, {"-9007199254740994", -LARGEST_FULL_NUMBER - 2.0},
+    {"-1e+16", -1e16}, {"1e+17", 1e17}, {"-1e+17", -1e17}, {"1e+22", 1e22},
     // What is no number, with both signs.
     {"inf", INFINITY}, {"-inf", -INFINITY}, {"nan", NAN}, {"nan", -NAN},
     // This is 2^-44. 5.684341886080802e-14 is the same double and one digit shorter, but
@@ -924,8 +931,8 @@ static int check_any_double(double value) {
 }
 
 /**
- * Write random numbers with str_write_short_double(): of every size, with three decimals,
- * and whole ones.
+ * Write random numbers with str_write_short_double(): of every size, below the smallest one of 53
+ * bits, with three decimals, and whole ones.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -941,6 +948,12 @@ static size_t check_random_short_doubles(const char *language, struct prng *prng
     uint64_t bits = prng_next(prng);
     double value = make_double(bits);
     wrong_count += check_any_double(value);
+
+    // From 1 to 52 bits, with the exponent 0, and with the sign.
+    uint64_t sign = bits & 0x8000000000000000U;
+    uint64_t few_bits = (bits & 0x000fffffffffffffU) >> (prng_next(prng) % 52);
+    double tiny_value = make_double(sign | few_bits);
+    wrong_count += check_any_double(tiny_value);
 
     // Up to 8 digits. The last of the three decimals is never 0.
     uint64_t thousandths = 10 * (bits % 10000000) + 1 + bits % 9;
