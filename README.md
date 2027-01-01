@@ -173,7 +173,8 @@ comma. With `"3.5,-20,1e999,8"`, it prints
 ### Example 3: read an argument
 
 `str_text_after()` gives `NULL` when a text begins with something else, and each function takes that
-`NULL`. So only the last answer has to be looked at:
+`NULL`. So only the last answer has to be looked at. The list of colors ends with `NULL`, as `argv`
+does, so the program counts it itself:
 
 ```c
 #include <stdbool.h>
@@ -183,10 +184,11 @@ comma. With `"3.5,-20,1e999,8"`, it prints
 
 /** Read an argument such as "--count=12". */
 static void read_argument(const char *argument) {
-  static const char *const colors[] = {"red", "green", "blue"};
+  static const char *const colors[] = {"red", "green", "blue", NULL};
   const char *name = str_text_after(argument, "--color=");
+  size_t color_count = str_count_texts(colors);
   size_t color = 0;
-  if (str_has_text(name, colors, &color, 3)) {
+  if (str_has_text(name, colors, &color, color_count)) {
     printf("The color is number %zu.\n", color);
     return;
   }
@@ -381,6 +383,7 @@ that needs one subject can include that header alone.
 | `str_is_same_text()` | tells whether some characters are the same as a whole other text |
 | `str_text_after()` | gives what follows the beginning of a text |
 | `str_has_text()` | tells whether a text is in an array of texts, and where |
+| `str_count_texts()` | counts the texts of a list that ends with `NULL` |
 | `str_count_different_texts()` | counts the different texts of an array |
 | `str_count_edits()` | counts the edits that turn one text into another, to find the word that a user probably meant |
 

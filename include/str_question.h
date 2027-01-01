@@ -99,6 +99,20 @@ bool str_are_given(const char *const *texts, size_t count);
 bool str_has_text(const char *text, const char *const *texts, size_t *place_out, size_t count);
 
 /**
+ * Count the texts of a list that ends with NULL, as argv does.
+ *
+ * The NULL has to be there. Without one, the count goes on behind the list, and no compiler finds
+ * that mistake. AddressSanitizer finds it when the program runs.
+ *
+ * @param const char *const *texts
+ *   The list. An empty text is one, too.
+ *
+ * @return size_t
+ *   How many texts stand in front of the first NULL; 0 when the list itself is NULL.
+ */
+size_t str_count_texts(const char *const *texts);
+
+/**
  * Count the different texts of an array: 2 for "red", "blue" and "red".
  *
  * Each text is compared with the ones before it, up to the first that is the same. So a long array

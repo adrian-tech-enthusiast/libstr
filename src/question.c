@@ -80,6 +80,18 @@ bool str_has_text(const char *text, const char *const *texts, size_t *place_out,
 }
 
 /** {@inheritdoc} */
+size_t str_count_texts(const char *const *texts) {
+  if (texts == NULL) {
+    return 0;
+  }
+  size_t count = 0;
+  while (texts[count] != NULL) {
+    count++;
+  }
+  return count;
+}
+
+/** {@inheritdoc} */
 size_t str_count_different_texts(const char *const *texts, size_t count) {
   if (texts == NULL) {
     return 0;
