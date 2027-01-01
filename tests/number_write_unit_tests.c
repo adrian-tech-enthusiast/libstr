@@ -197,6 +197,91 @@ static int check_largest_long_doubles(void) {
 }
 
 /**
+ * Count the bytes behind a text that are no longer the '#' that the test put there.
+ *
+ * @param const char *place
+ *   The place of the text, which was full of '#' before the text was written.
+ * @param size_t size
+ *   The size of the place.
+ *
+ * @return size_t
+ *   The number of changed bytes behind the closing zero byte of the text; size when the text has
+ *   no end in the place.
+ */
+static size_t count_written_behind(const char *place, size_t size) {
+  const char *end = memchr(place, '\0', size);
+  if (end == NULL) {
+    return size;
+  }
+  size_t count = 0;
+  size_t first = (size_t)(end - place) + 1;
+  for (size_t i = first; i < size; i++) {
+    count += (place[i] != '#') ? 1 : 0;
+  }
+  return count;
+}
+
+/**
+ * Check that st_write_int() writes the end of its text, and nothing behind it. The place is full
+ * of another byte before the call: a place of zeros has the end already, and hides a text that
+ * was written without it.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_int_place(void) {
+  // One byte more holds an end for the comparison, whatever the function writes.
+  char text[ST_INT_TEXT_SIZE + 1];
+  memset(text, '#', ST_INT_TEXT_SIZE);
+  text[ST_INT_TEXT_SIZE] = '\0';
+  st_write_int(-15, text);
+  size_t changed_count = count_written_behind(text, ST_INT_TEXT_SIZE);
+  int failure_count = unit_test_text("st_write_int(): -15 in a place that was full of another byte", text, "-15");
+  return failure_count + unit_test_report("st_write_int()", changed_count == 0, "nothing behind the text is written");
+}
+
+/**
+ * Check that st_write_long_double() writes the end of its text, and nothing behind it, in the
+ * same way.
+ *
+ * @param long double value
+ *   The number.
+ * @param const char *expected_text
+ *   The text that is right.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_long_double_place(long double value, const char *expected_text) {
+  // One byte more holds an end for the comparison, whatever the function writes.
+  char text[ST_LONG_DOUBLE_TEXT_SIZE + 1];
+  memset(text, '#', ST_LONG_DOUBLE_TEXT_SIZE);
+  text[ST_LONG_DOUBLE_TEXT_SIZE] = '\0';
+  enum st_status status = st_write_long_double(value, text);
+  size_t changed_count = count_written_behind(text, ST_LONG_DOUBLE_TEXT_SIZE);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "st_write_long_double(): %s in a place that was full of another byte", expected_text);
+  int failure_count = unit_test_text(name, text, expected_text);
+  (void)snprintf(name, sizeof(name), "nothing behind %s is written, and the status says that it is there", expected_text);
+  return failure_count + unit_test_report("st_write_long_double()", status == ST_OK && changed_count == 0, name);
+}
+
+/**
+ * Check the places of st_write_int() and st_write_long_double(). number_language_unit_tests.c
+ * does it for the two functions that write a double.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_places(void) {
+  int failure_count = check_int_place();
+  failure_count += check_long_double_place(-1.5L, "-1.5000000000000");
+
+  // "Not a number" has a way of its own through the function.
+  return failure_count + check_long_double_place((long double)NAN, "nan");
+}
+
+/**
  * Check a call without a place for the text.
  *
  * @return int
@@ -215,6 +300,7 @@ int run_number_write_unit_tests(void) {
   failure_count += check_long_doubles();
   failure_count += check_small_long_doubles();
   failure_count += check_largest_long_doubles();
+  failure_count += check_places();
   failure_count += check_no_place();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

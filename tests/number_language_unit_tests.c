@@ -670,10 +670,12 @@ static int check_appended_double(const char *language) {
  */
 static int check_written_long_double(const char *language, long double value, const char *expected_text) {
   char text[ST_LONG_DOUBLE_TEXT_SIZE] = "";
-  (void)st_write_long_double(value, text); // After a refusal, the text is still empty.
+  enum st_status status = st_write_long_double(value, text); // After a refusal, the text is still empty.
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%s: st_write_long_double() writes %s", language, expected_text);
-  return unit_test_text(name, text, expected_text);
+  int failure_count = unit_test_text(name, text, expected_text);
+  (void)snprintf(name, sizeof(name), "st_write_long_double() says that %s is written", expected_text);
+  return failure_count + unit_test_report(language, status == ST_OK, name);
 }
 
 /**
