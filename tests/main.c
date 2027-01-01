@@ -29,7 +29,6 @@
 #include "number_read_unit_tests.h"
 #include "number_write_unit_tests.h"
 #include "question_unit_tests.h"
-#include "reader_unit_tests.h"
 #include "status_unit_tests.h"
 #include "string_copy_unit_tests.h"
 
@@ -41,7 +40,6 @@
  */
 int main(void) {
   static const struct unit_test_group groups[] = {
-    {"the reader", run_reader_unit_tests},
     {"the buffer", run_buffer_unit_tests},
     {"numbers as texts", run_number_write_unit_tests},
     {"texts as numbers", run_number_read_unit_tests},

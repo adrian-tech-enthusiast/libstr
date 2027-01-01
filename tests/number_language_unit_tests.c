@@ -412,15 +412,19 @@ static int check_errno(const char *language) {
     errno = EDOM;
     (void)st_parse_long_double(texts[i], &long_value);
     int long_error = errno;
+    errno = EDOM;
+    size_t length = strlen(texts[i]);
+    (void)st_parse_double_characters(texts[i], length, &value);
+    int part_error = errno;
     char name[NAME_SIZE];
-    (void)snprintf(name, sizeof(name), "reading \"%s\" leaves errno as it was (%d, %d)", texts[i], error, long_error);
-    failure_count += unit_test_report(language, error == EDOM && long_error == EDOM, name);
+    (void)snprintf(name, sizeof(name), "reading \"%s\" leaves errno as it was (%d, %d, %d)", texts[i], error, long_error, part_error);
+    failure_count += unit_test_report(language, error == EDOM && long_error == EDOM && part_error == EDOM, name);
   }
   return failure_count;
 }
 
 /**
- * Take a number out of a longer text with st_reader_take_double().
+ * Read a number out of a longer text with st_parse_double_characters().
  *
  * @param const char *language
  *   The language that the program has now.
@@ -428,14 +432,15 @@ static int check_errno(const char *language) {
  * @return int
  *   The number of failed checks.
  */
-static int check_taken_double(const char *language) {
-  struct st_reader reader;
-  (void)st_reader_start(&reader, "2.25,7");
+static int check_double_in_text(const char *language) {
   double value = UNTOUCHED_DOUBLE;
-  enum st_status status = st_reader_take_double(&reader, &value);
-  char next = st_reader_character(&reader);
+  enum st_status status = st_parse_double_characters("2.25,7", 4, &value);
   bool is_same = unit_test_is_same_number(value, 2.25);
-  return unit_test_report(language, status == ST_OK && is_same && next == ',', "st_reader_take_double() takes the number up to the comma");
+  int failure_count = unit_test_report(language, status == ST_OK && is_same, "st_parse_double_characters() reads the number in front of the comma");
+  value = UNTOUCHED_DOUBLE;
+  status = st_parse_double_characters("2,25", 4, &value);
+  is_same = unit_test_is_same_number(value, UNTOUCHED_DOUBLE);
+  return failure_count + unit_test_report(language, status == ST_WRONG_FORM && is_same, "st_parse_double_characters() takes no comma for a decimal sign");
 }
 
 /**
@@ -476,9 +481,13 @@ static int check_long_text(const char *language) {
   enum st_status status = st_parse_double(text, &value);
   long double long_value = UNTOUCHED_DOUBLE;
   enum st_status long_status = st_parse_long_double(text, &long_value);
+  double part_value = UNTOUCHED_DOUBLE;
+  enum st_status part_status = st_parse_double_characters(text, LONG_TEXT_DIGIT_COUNT - 1, &part_value);
   allocator_free(text);
   bool is_one = unit_test_is_same_number(value, 1.0);
   int failure_count = unit_test_report(language, status == ST_OK && is_one, "st_parse_double() reads a number with 100,000 characters");
+  is_one = unit_test_is_same_number(part_value, 1.0);
+  failure_count += unit_test_report(language, part_status == ST_OK && is_one, "st_parse_double_characters() reads a number with 99,999 characters");
   failure_count += unit_test_report(language, long_status == ST_OK && long_value == 1.0L, "st_parse_long_double() reads a number with 100,000 characters");
   return failure_count;
 }
@@ -973,7 +982,7 @@ static int (*const checks[])(const char *language) = {
   check_largest_long_double,
   check_too_large_long_doubles,
   check_errno,
-  check_taken_double,
+  check_double_in_text,
   check_long_text,
   check_written_doubles,
   check_short_doubles,

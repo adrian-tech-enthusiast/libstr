@@ -24,7 +24,7 @@
 /**
  * Run the unit tests for st_write_double(), st_write_short_double(), st_write_long_double(),
  * st_buffer_append_double(), st_parse_double(), st_parse_long_double() and
- * st_reader_take_double() in several languages.
+ * st_parse_double_characters() in several languages.
  *
  * The program is set to one language after the other, some of them with another
  * decimal sign than a point. In each one the functions must read the same number from

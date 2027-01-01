@@ -24,7 +24,7 @@
  * 3. str_number.h converts between numbers and texts.
  * 4. str_copy.h copies texts, to new memory or into an array.
  * 5. str_buffer.h builds a text that grows.
- * 6. str_reader.h reads a text piece by piece, or line by line.
+ * 6. str_reader.h reads a text line by line.
  * 7. str_character.h writes the characters of UTF-8, and looks at them.
  *
  * str_long_double.h is for a program that asks for it.
