@@ -75,12 +75,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
-version 6.1.1:
+version 6.2.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.1.1
+   VERSION=v6.2.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so.6 -o /usr/local/lib/libstr.so.6
    sudo ln -sf libstr.so.6 /usr/local/lib/libstr.so
    for header in str str_buffer str_copy str_long_double str_number str_question str_reader str_status_codes; do
