@@ -29,6 +29,9 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
   `str_end_cut_text()` repairs a text that `snprintf()` has cut in the middle of a character. Both
   leave a text that fits as it is, also when it isn't UTF-8. `str_end_text()` ends a text that
   somebody else wrote into an array of yours: one without a closing zero byte gets it.
+- **Sentences with values:** `str_format_text()` writes a sentence as `printf()` does into an array
+  of yours, and ends it with a whole character. It is one call in place of `snprintf()` and
+  `str_end_cut_text()`.
 - **Questions:** `str_is_empty()`, `str_is_same_text()` and `str_has_text()` compare, and
   `str_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
   text that may be missing needs no question of its own before. `str_count_edits()` helps to find
@@ -59,14 +62,14 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.1.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.0) or later | gives the memory, and lets your program replace where it comes from |
 
 The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
 that uses libstr doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.1.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.1.0) or later | compares two sizes, and tells whether a number is finite, or between two others |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | compares two sizes, and tells whether a number is finite, or between two others |
 | [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.0.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.0.1) or later | finds the last whole character of a text that is cut |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
@@ -76,15 +79,15 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
-version 6.3.0:
+version 6.4.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.3.0
+   VERSION=v6.4.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so.6 -o /usr/local/lib/libstr.so.6
    sudo ln -sf libstr.so.6 /usr/local/lib/libstr.so
-   for header in str str_buffer str_copy str_long_double str_number str_question str_reader str_status_codes; do
+   for header in str str_buffer str_copy str_long_double str_number str_question str_reader str_rule_exceptions str_status_codes; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstr/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
    ```
@@ -305,6 +308,36 @@ A long double: 0.1000000000000
 
 gcc and clang warn about an array that is too small. Behind a plain `char *` they can't see it.
 
+### Example 6: write a sentence with values
+
+An array for a message has an end. A sentence that is too long loses whole characters there, and
+never half of one:
+
+```c
+#include <stdio.h>
+#include <str_rule_exceptions.h>
+
+int main(void) {
+  char reason[40];
+  str_format_text(reason, sizeof(reason), "the city '%s' has %d rows", "Bonn", 12);
+  printf("%s\n", reason);
+  char short_reason[13];
+  str_format_text(short_reason, sizeof(short_reason), "the city '%s' has %d rows", "K\xC3\xB6ln", 7);
+  printf("%s\n", short_reason);
+  return 0;
+}
+```
+
+It prints:
+
+```text
+the city 'Bonn' has 12 rows
+the city 'K
+```
+
+Nothing says that the end is missing. So it is for a sentence that a person reads, and a path or a
+command takes the buffer of example 1.
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with both libraries:
@@ -409,6 +442,16 @@ that needs one subject can include that header alone.
 |---|---|
 | `str_write_long_double()`, `str_parse_long_double()` | write a `long double` into an array of yours, for a person to read, and read one |
 
+### A sentence with values
+
+[`include/str_rule_exceptions.h`](include/str_rule_exceptions.h). `str.h` doesn't include this one,
+because its function breaks two rules of the library on purpose: it takes any number of values, and
+has an attribute that isn't C11. The header says why:
+
+| Function | What it does |
+|---|---|
+| `str_format_text()` | writes a sentence with values into an array, as `printf()` does, without cutting a character |
+
 ## How it is built
 
 Each file of `src/` is one part. The parts call each other only through the functions of
@@ -417,6 +460,7 @@ Each file of `src/` is one part. The parts call each other only through the func
 | File | Header | What it does |
 |---|---|---|
 | `string_copy.c` | `str_copy.h` | copies a text, or its first characters, to a new block or into an array, ends a text that was cut, and frees an array of texts |
+| `format_text.c` | `str_rule_exceptions.h` | writes a sentence with values into an array |
 | `number_read.c` | `str_number.h`, `str_long_double.h` | reads a number from a text |
 | `number_write.c` | `str_number.h`, `str_long_double.h` | writes a number as a text, with all digits or with as few as it needs |
 | `buffer.c` | `str_buffer.h` | builds a text that grows at its end |
@@ -426,7 +470,8 @@ Each file of `src/` is one part. The parts call each other only through the func
 | `status_codes.c` | `str_status_codes.h` | has a sentence for each answer |
 
 `string_copy.c`, `number_read.c`, `number_write.c`, `question.c`, `line.c`, `edits.c` and
-`status_codes.c` need none of the others. `buffer.c` needs `number_write.c`.
+`status_codes.c` need none of the others. `buffer.c` needs `number_write.c`, and `format_text.c`
+needs `string_copy.c`.
 
 `str_parse_double_characters()` first looks whether its characters have the form of a number. Then
 it copies them, because `strtod()`, which reads the number, needs a closing zero byte behind them.

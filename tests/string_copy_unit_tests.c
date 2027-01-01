@@ -117,7 +117,7 @@ static size_t check_own_block(void) {
  *   The number of failed checks.
  */
 static size_t check_first_characters(const char *characters, size_t size, size_t length) {
-  char *block = allocator_allocate(size, sizeof(char));
+  char *block = allocator_allocate(size, sizeof(*block));
   if (block == NULL) {
     return unit_test_report("allocator_allocate()", "there is memory for the characters", false);
   }

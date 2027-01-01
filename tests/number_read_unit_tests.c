@@ -399,7 +399,7 @@ static size_t check_wrong_characters(void) {
  *   The number of failed checks.
  */
 static size_t check_size_without_closing_nul(void) {
-  char *digits = allocator_allocate(3, sizeof(char));
+  char *digits = allocator_allocate(3, sizeof(*digits));
   if (digits == NULL) {
     return unit_test_report("allocator_allocate()", "there is memory for the digits", false);
   }
@@ -539,7 +539,7 @@ static size_t check_double(const struct double_case *expected) {
  */
 static enum str_status read_from_block(const char *text, size_t length, double *value_out) {
   // One byte in front of them, because no block has 0 bytes.
-  char *block = allocator_allocate(length + 1, sizeof(char));
+  char *block = allocator_allocate(length + 1, sizeof(*block));
   if (block == NULL) {
     return STR_NO_MEMORY;
   }
@@ -1133,7 +1133,7 @@ static size_t check_digit_counts(void) {
  *   The number of failed checks.
  */
 static size_t check_end_at_wrong_character(void) {
-  char *block = allocator_allocate(2, sizeof(char));
+  char *block = allocator_allocate(2, sizeof(*block));
   if (block == NULL) {
     return unit_test_report("str_parse_size()", "there is memory for a block of two bytes", false);
   }
@@ -1216,7 +1216,7 @@ static size_t check_double_characters_limits(void) {
   int wrong_count = 0;
   for (size_t i = 0; i < sizeof(starts) / sizeof(starts[0]); i++) {
     size_t length = strlen(starts[i]);
-    char *block = allocator_allocate(length, sizeof(char));
+    char *block = allocator_allocate(length, sizeof(*block));
     if (block != NULL) {
       memcpy(block, starts[i], length);
       status = str_parse_double_characters(block, SIZE_MAX, &value);
