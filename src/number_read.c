@@ -34,6 +34,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <allocator.h>
+#include <num_long_double.h>
 #include "../include/str_long_double.h"
 #include "../include/str_number.h"
 #include "../include/str_status_codes.h"
@@ -335,9 +336,8 @@ static enum st_status read_long_double(const char *text, long double *value_out)
     return ST_WRONG_FORM;
   }
 
-  // A number that is too large gives infinity, which minus itself is no number. isfinite()
-  // is wrong for a long double under Valgrind, which calculates it with 64 bits.
-  if (value - value != 0.0L) {
+  // A number that is too large gives infinity. isfinite() is wrong here under Valgrind.
+  if (!num_is_finitel(value)) {
     return ST_TOO_LARGE;
   }
   *value_out = value;
