@@ -117,26 +117,30 @@ static void put_point(char *number) {
 }
 
 /**
- * Write a double with a number of digits, and a point as its decimal sign.
+ * Write a double with printf(), and with the decimal sign of the program's language.
  *
  * @param double value
  *   The number.
  * @param int digit_count
  *   The number of significant digits, from 1 to 17. Zeros at the end of the decimals are left out.
+ * @param char number_out[static WRITTEN_DOUBLE_SIZE]
+ *   Receives the text with its closing zero byte.
+ */
+static void write_digits(double value, int digit_count, char number_out[static WRITTEN_DOUBLE_SIZE]) {
+  // The array has room for every double, and a text this short needs no memory. So snprintf()
+  // can't fail.
+  (void)snprintf(number_out, WRITTEN_DOUBLE_SIZE, "%.*g", digit_count, value);
+}
+
+/**
+ * Give the caller a number that printf() wrote, with a point as its decimal sign.
+ *
+ * @param char *number
+ *   What write_digits() wrote. It is changed.
  * @param char *text_out
  *   Receives the text with its closing zero byte. It has room for STR_DOUBLE_TEXT_SIZE bytes.
  */
-static void write_digits(double value, int digit_count, char *text_out) {
-  // printf() writes the sign of a "nan" too, which says nothing.
-  if (isnan(value)) {
-    memcpy(text_out, "nan", sizeof("nan"));
-    return;
-  }
-  char number[WRITTEN_DOUBLE_SIZE];
-
-  // The array has room for every double, and a text this short needs no memory. So snprintf()
-  // can't fail.
-  (void)snprintf(number, sizeof(number), "%.*g", digit_count, value);
+static void copy_number(char *number, char *text_out) {
   put_point(number);
   size_t number_size = strlen(number) + 1;
   memcpy(text_out, number, number_size);
@@ -161,8 +165,7 @@ static bool is_full_number(double value) {
 }
 
 /**
- * Tell whether printf() writes a text with so many digits that reads back as the same
- * double.
+ * Write a double with a number of digits, and tell whether the text reads back as the same double.
  *
  * Both functions have the decimal sign of the program's language here, so the text
  * needs no change before it is read, and no memory.
@@ -171,22 +174,20 @@ static bool is_full_number(double value) {
  *   The number.
  * @param int digit_count
  *   The number of significant digits.
+ * @param char number_out[WRITTEN_DOUBLE_SIZE]
+ *   Receives the text, in both cases.
  *
  * @return bool
  *   True when it does.
  */
-static bool is_read_back(double value, int digit_count) {
-  char number[WRITTEN_DOUBLE_SIZE];
-
-  // The array has room for every double, and a text this short needs no memory. So snprintf()
-  // can't fail.
-  (void)snprintf(number, sizeof(number), "%.*g", digit_count, value);
-  double value_back = strtod(number, NULL);
+static bool is_written_exactly(double value, int digit_count, char number_out[WRITTEN_DOUBLE_SIZE]) {
+  write_digits(value, digit_count, number_out);
+  double value_back = strtod(number_out, NULL);
   return value_back == value;
 }
 
 /**
- * Find the fewest digits with which printf() writes a text that reads back as the
+ * Write a double with the fewest digits with which printf() writes a text that reads back as the
  * same double.
  *
  * printf() gives the nearest text of each length. For a few powers of two, another
@@ -195,20 +196,27 @@ static bool is_read_back(double value, int digit_count) {
  *
  * @param double value
  *   The number.
- *
- * @return int
- *   The number of significant digits, from 1 to 17.
+ * @param char number_out[static WRITTEN_DOUBLE_SIZE]
+ *   Receives the text, with the decimal sign of the program's language.
  */
-static int count_needed_digits(double value) {
+static void write_fewest_digits(double value, char number_out[static WRITTEN_DOUBLE_SIZE]) {
+  // A double keeps each number of up to DBL_DIG digits (C11, section 5.2.4.2.2). So when fewer
+  // digits are enough, the nearest text of DBL_DIG digits is the same one with zeros at its end,
+  // and printf() leaves them out. Below DBL_MIN a double has fewer bits, and each length is tried.
+  int digit_count = (fabs(value) < DBL_MIN) ? 1 : DBL_DIG;
+
   // strtod() sets errno for the largest and the smallest numbers. Nothing is wrong
   // with them here, so the caller finds its errno as it was.
   int error = errno;
-  int digit_count = 1;
-  while (digit_count < DBL_DECIMAL_DIG && !is_read_back(value, digit_count)) {
+  while (digit_count < DBL_DECIMAL_DIG && !is_written_exactly(value, digit_count, number_out)) {
     digit_count++;
   }
   errno = error;
-  return digit_count;
+
+  // So many digits always read back as the same value (C11, section 5.2.4.2.2).
+  if (digit_count == DBL_DECIMAL_DIG) {
+    write_digits(value, digit_count, number_out);
+  }
 }
 
 /** {@inheritdoc} */
@@ -245,13 +253,28 @@ enum str_status str_write_long_double(long double value, char text_out[STR_LONG_
 
 /** {@inheritdoc} */
 void str_write_double(double value, char text_out[static STR_DOUBLE_TEXT_SIZE]) {
-  // So many digits always read back as the same value (C11, section 5.2.4.2.2).
-  write_digits(value, DBL_DECIMAL_DIG, text_out);
+  // printf() writes the sign of a "nan" too, which says nothing.
+  if (isnan(value)) {
+    memcpy(text_out, "nan", sizeof("nan"));
+    return;
+  }
+
+  char number[WRITTEN_DOUBLE_SIZE];
+  write_digits(value, DBL_DECIMAL_DIG, number);
+  copy_number(number, text_out);
 }
 
 /** {@inheritdoc} */
 void str_write_short_double(double value, char text_out[static STR_DOUBLE_TEXT_SIZE]) {
-  // With all the digits, printf() writes a whole number without an exponent.
-  int digit_count = is_full_number(value) ? DBL_DECIMAL_DIG : count_needed_digits(value);
-  write_digits(value, digit_count, text_out);
+  // With all the digits, printf() writes a whole number without an exponent. These numbers have to
+  // be gone before the search below: its texts of 1e5 to 1e14 would depend on where it begins,
+  // because printf() writes 1e+10 with 1 digit, and 10000000000 with 15.
+  if (isnan(value) || is_full_number(value)) {
+    str_write_double(value, text_out);
+    return;
+  }
+
+  char number[WRITTEN_DOUBLE_SIZE];
+  write_fewest_digits(value, number);
+  copy_number(number, text_out);
 }
