@@ -15,15 +15,16 @@
 
 /**
  * @file number_write_unit_tests.c
- * @brief The tests of str_write_int() and str_write_long_double(). number_language_unit_tests.c
- *   has those of str_write_double() and str_write_short_double(), and runs each in several
- *   languages.
+ * @brief The tests of str_write_int(), str_write_size() and str_write_long_double().
+ *   number_language_unit_tests.c has those of str_write_double() and str_write_short_double(),
+ *   and runs each in several languages.
  */
 
 #include <float.h>
 #include <limits.h>
 #include <math.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <test.h>
@@ -100,6 +101,59 @@ static size_t check_ints(void) {
     failure_count += unit_test_text(name, text, cases[i].text);
   }
   return failure_count;
+}
+
+/**
+ * Write a size and compare its text. str_parse_plain_size() reads the text back.
+ *
+ * @param size_t value
+ *   The number.
+ * @param const char *expected_text
+ *   The text that is right.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_size(size_t value, const char *expected_text) {
+  char text[STR_SIZE_TEXT_SIZE] = "";
+  str_write_size(value, text);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "str_write_size(): %s is written", expected_text);
+  size_t failure_count = unit_test_text(name, text, expected_text);
+  size_t length = strlen(text);
+  size_t value_back = (value == 0) ? 1 : 0;
+  enum str_status status = str_parse_plain_size(text, length, &value_back);
+  (void)snprintf(name, sizeof(name), "%s is read back as the same number", expected_text);
+  return failure_count + unit_test_report("str_write_size()", name, status == STR_OK && value_back == value);
+}
+
+/**
+ * Check the texts of str_write_size(): 0, the largest one, and both numbers at each place where the
+ * text gets one digit longer.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_sizes(void) {
+  size_t failure_count = check_size(0, "0");
+  failure_count += check_size(1, "1");
+
+  // The nines have one digit less than the power of ten behind them.
+  char nines[STR_SIZE_TEXT_SIZE] = "";
+  char power_text[STR_SIZE_TEXT_SIZE] = "1";
+  size_t power = 1;
+  for (size_t digit_count = 1; power <= SIZE_MAX / 10; digit_count++) {
+    power *= 10;
+    nines[digit_count - 1] = '9';
+    power_text[digit_count] = '0';
+    failure_count += check_size(power - 1, nines);
+    failure_count += check_size(power, power_text);
+  }
+
+  // printf() writes the same number through another type.
+  char largest_text[NAME_SIZE];
+  (void)snprintf(largest_text, sizeof(largest_text), "%ju", (uintmax_t)SIZE_MAX);
+  return failure_count + check_size(SIZE_MAX, largest_text);
 }
 
 /**
@@ -241,6 +295,23 @@ static size_t check_int_place(void) {
 }
 
 /**
+ * Check that str_write_size() writes the end of its text, and nothing behind it, in the same way.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_size_place(void) {
+  // One byte more holds an end for the comparison, whatever the function writes.
+  char text[STR_SIZE_TEXT_SIZE + 1];
+  memset(text, '#', STR_SIZE_TEXT_SIZE);
+  text[STR_SIZE_TEXT_SIZE] = '\0';
+  str_write_size(15, text);
+  size_t changed_count = count_written_behind(text, STR_SIZE_TEXT_SIZE);
+  size_t failure_count = unit_test_text("str_write_size(): 15 in a place that was full of another byte", text, "15");
+  return failure_count + unit_test_report("str_write_size()", "nothing behind the text is written", changed_count == 0);
+}
+
+/**
  * Check that str_write_long_double() writes the end of its text, and nothing behind it, in the
  * same way.
  *
@@ -267,14 +338,15 @@ static size_t check_long_double_place(long double value, const char *expected_te
 }
 
 /**
- * Check the places of str_write_int() and str_write_long_double(). number_language_unit_tests.c
- * does it for the two functions that write a double.
+ * Check the places of str_write_int(), str_write_size() and str_write_long_double().
+ * number_language_unit_tests.c does it for the two functions that write a double.
  *
  * @return size_t
  *   The number of failed checks.
  */
 static size_t check_places(void) {
   size_t failure_count = check_int_place();
+  failure_count += check_size_place();
   failure_count += check_long_double_place(-1.5L, "-1.5000000000000");
 
   // "Not a number" has a way of its own through the function.
@@ -297,6 +369,7 @@ static size_t check_no_place(void) {
 /** {@inheritdoc} */
 size_t run_number_write_unit_tests(void) {
   size_t failure_count = check_ints();
+  failure_count += check_sizes();
   failure_count += check_long_doubles();
   failure_count += check_small_long_doubles();
   failure_count += check_largest_long_doubles();

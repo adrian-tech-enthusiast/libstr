@@ -40,6 +40,11 @@
 #define STR_INT_TEXT_SIZE 12
 
 /**
+ * Room for the text of any size_t of up to 64 bits: 20 digits and the closing zero byte.
+ */
+#define STR_SIZE_TEXT_SIZE 21
+
+/**
  * Room for the text of any double that str_write_double() or str_write_short_double() writes: the
  * sign, 17 digits, the point, an exponent such as e-308, and the closing zero byte.
  */
@@ -55,6 +60,17 @@
  *   a plain char *.
  */
 void str_write_int(int value, char text_out[static STR_INT_TEXT_SIZE]);
+
+/**
+ * Write a count or a size as a text. str_parse_size() and str_parse_plain_size() read it back.
+ *
+ * @param size_t value
+ *   The number.
+ * @param char text_out[static STR_SIZE_TEXT_SIZE]
+ *   Receives the text with its closing zero byte. The compiler can't see how much room is behind
+ *   a plain char *.
+ */
+void str_write_size(size_t value, char text_out[static STR_SIZE_TEXT_SIZE]);
 
 /**
  * Write a double as a text that gives the same double when it is read.

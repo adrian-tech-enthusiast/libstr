@@ -41,6 +41,7 @@
  */
 _Static_assert(CHAR_BIT == 8, "libstr needs bytes of 8 bits: it reads and writes UTF-8, and the sizes of its numbers are counted in them");
 _Static_assert(INT_MAX == 2147483647, "libstr needs an int of 32 bits: STR_INT_TEXT_SIZE has room for 10 digits");
+_Static_assert(SIZE_MAX <= UINT64_MAX, "libstr needs a size_t of 64 bits at most: STR_SIZE_TEXT_SIZE has room for 20 digits");
 _Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libstr needs the usual double of 64 bits (IEEE 754): STR_DOUBLE_TEXT_SIZE has room for its exponents");
 _Static_assert(DBL_DECIMAL_DIG == 17, "libstr needs a double of 17 digits: STR_DOUBLE_TEXT_SIZE has room for them");
 
@@ -225,6 +226,12 @@ void str_write_int(int value, char text_out[static STR_INT_TEXT_SIZE]) {
   // fail. A check of its result would do nothing, because gcc counts on that too and leaves the
   // check out.
   (void)snprintf(text_out, STR_INT_TEXT_SIZE, "%d", value);
+}
+
+/** {@inheritdoc} */
+void str_write_size(size_t value, char text_out[static STR_SIZE_TEXT_SIZE]) {
+  // snprintf() can't fail here, as for an int.
+  (void)snprintf(text_out, STR_SIZE_TEXT_SIZE, "%zu", value);
 }
 
 /** {@inheritdoc} */
