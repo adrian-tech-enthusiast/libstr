@@ -24,7 +24,8 @@
 
 /**
  * Run the unit tests for st_write_utf8(), st_count_characters(), st_text_end(),
- * st_text_start(), st_copy_start(), st_end_cut_text(), st_control_length(),
+ * st_text_start(), st_copy_text_into(), st_copy_characters_into(), st_end_cut_text(),
+ * st_control_length(),
  * st_replace_controls() and st_byte_order_mark_length().
  *
  * They check the bytes on both sides of each limit of UTF-8, the numbers that
