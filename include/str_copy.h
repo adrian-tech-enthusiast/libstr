@@ -85,7 +85,7 @@ enum str_status str_copy_optional_text(const char *text, char **copy_out);
  *   Receives the text or its start, with a closing zero byte. NULL does nothing.
  * @param size_t size
  *   The number of bytes of the array, with the one for the closing zero byte. With 0, nothing is
- *   written.
+ *   written. sizeof gives it for an array, and not for a pointer.
  */
 void str_copy_text_into(const char *text, char *copy_out, size_t size);
 
@@ -100,7 +100,8 @@ void str_copy_text_into(const char *text, char *copy_out, size_t size);
  * @param char *copy_out
  *   Receives the characters, with a closing zero byte.
  * @param size_t size
- *   The number of bytes of the array, with the one for the closing zero byte.
+ *   The number of bytes of the array, with the one for the closing zero byte. sizeof gives it for
+ *   an array, and not for a pointer.
  */
 void str_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size);
 
@@ -121,7 +122,8 @@ void str_copy_characters_into(const char *text, size_t length, char *copy_out, s
  *   The array. It holds a text with a closing zero byte, an empty one at first. It keeps that text,
  *   and the new one follows.
  * @param size_t size
- *   The number of bytes of the array, with the one for the closing zero byte.
+ *   The number of bytes of the array, with the one for the closing zero byte. sizeof gives it for
+ *   an array, and not for a pointer.
  *
  * @return enum str_status
  *   STR_OK when the whole text is there. STR_TOO_LARGE when it was cut, maybe to nothing.
@@ -143,7 +145,8 @@ enum str_status str_append_text_into(const char *text, char *line, size_t size);
  * @param char *text
  *   What snprintf() wrote. A whole text stays as it is. NULL does nothing.
  * @param size_t size
- *   The size that snprintf() got. With 0, nothing is written.
+ *   The size that snprintf() got. With 0, nothing is written. sizeof gives it for an array, and not
+ *   for a pointer.
  * @param int length
  *   What snprintf() returned: the length of the whole text, or a number below 0 after an error.
  */
@@ -166,7 +169,8 @@ void str_end_cut_text(char *text, size_t size, int length);
  *   The array. At least its first byte has to be set; nothing is read behind a zero byte. NULL does
  *   nothing.
  * @param size_t size
- *   The number of bytes of the array. With 0, nothing is read or written.
+ *   The number of bytes of the array. With 0, nothing is read or written. sizeof gives it for an
+ *   array, and not for a pointer.
  *
  * @return size_t
  *   The length of the text now, without its zero byte. It is 0 for an empty one, and for NULL or a

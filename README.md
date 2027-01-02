@@ -17,14 +17,14 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
   `str_buffer_finish()` gives the text, frees the buffer and sets the pointer to `NULL`.
   `str_buffer_append_characters()` takes any bytes with their length, also zero bytes.
 - **Numbers:** `str_write_double()` writes a number that `str_parse_double()` reads back bit for
-  bit, and `str_write_short_double()` does it with as few digits as `printf()` needs for that. They
-  write into an array of yours whose size is a name, so they need no memory and can't fail.
-  `str_parse_size()`, `str_parse_double()` and `str_parse_long_double()` read a number, or say why
-  not: the text isn't one, it is too large for its type, or there is no memory. `str_status_text()`
-  has a sentence for each answer. The decimal sign is always a point, also in a program that is set
-  to a language with a comma. `str_parse_double_characters()` reads a number from the middle of a
-  text: it takes the count of its characters, and needs no closing zero byte behind them.
-  `str_parse_hexadecimal_size()` reads the digits of an escape such as `\u00e9`.
+  bit, and `str_write_short_double()` does it with the shortest text that `printf()` writes for
+  that. They write into an array of yours whose size is a name, so they need no memory and can't
+  fail. `str_parse_size()`, `str_parse_double()` and `str_parse_long_double()` read a number, or say
+  why not: the text isn't one, it is too large for its type, or there is no memory.
+  `str_status_text()` has a sentence for each answer. The decimal sign is always a point, also in a
+  program that is set to a language with a comma. `str_parse_double_characters()` reads a number
+  from the middle of a text: it takes the count of its characters, and needs no closing zero byte
+  behind them. `str_parse_hexadecimal_size()` reads the digits of an escape such as `\u00e9`.
 - **Cutting:** `str_copy_text_into()` copies as much of a text as fits into an array of yours,
   `str_append_text_into()` puts a further one behind it, and `str_end_cut_text()` repairs a text
   that `snprintf()` has cut in the middle of a character. All three leave a text that fits as it is,
@@ -43,7 +43,8 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
 - **Clear ownership:** a text that a function reads is yours, and nothing changes it. A function
   that makes a new text gives you a block, which you free with `allocator_free()`.
   `str_text_after()` makes none: it gives a place in your own text. And `str_take_line()` cuts your
-  text in the place where it stands.
+  text in the place where it stands, and moves your pointer behind each line, so keep the
+  start of the text in another one.
 
 ## Standards and papers
 
@@ -264,6 +265,10 @@ A line: "third line"
 Without a line end: "four"
 ```
 
+`rest` moves behind each line, and `text` stays at the start. When the text came from the allocator,
+free `text`: `rest` stands in the middle of the block after the first line. A text ends at its first
+zero byte, so the lines behind one are not found.
+
 ### Example 5: write numbers
 
 Each size has a name, so an array has room for every number of its type:
@@ -431,7 +436,7 @@ that needs one subject can include that header alone.
 | `str_parse_hexadecimal_size()` | reads a whole number in hexadecimal digits, in capitals or not |
 | `str_write_int()`, `str_write_size()` | write a whole number into an array of yours: an `int`, or a count of the type `size_t` |
 | `str_write_double()` | writes a decimal number in the same way, with up to 17 significant digits |
-| `str_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
+| `str_write_short_double()` | the same with the shortest text that `printf()` writes, for a person to read: `0.1` |
 | `str_is_digit()` | tells whether a character is one of the digits 0 to 9 |
 | `str_digits_length()` | tells how many digits a text begins with |
 
