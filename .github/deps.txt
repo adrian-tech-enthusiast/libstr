@@ -1,6 +1,6 @@
 # The libraries this one needs, in dependency order: name, tag, and public or private.
 libnum v2.2.0 public
-libutf8 v1.1.0 public
+libutf8 v1.1.1 public
 liballocator v4.2.2 public
-libprng v4.0.0 public tests
+libprng v4.1.0 public tests
 libtest v4.0.2 public tests

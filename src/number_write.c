@@ -220,6 +220,31 @@ static void write_fewest_digits(double value, char number_out[static WRITTEN_DOU
   }
 }
 
+/**
+ * Take the text with all 17 digits for a whole number above 2^53 when it is the shorter one: it
+ * needs no exponent, as "90071992547409920" in place of "9.007199254740992e+16". Every other number
+ * is shortest with the fewest digits.
+ *
+ * @param double value
+ *   The number.
+ * @param char number[static WRITTEN_DOUBLE_SIZE]
+ *   Its text with the fewest digits. It can have the decimal sign of the program's language.
+ */
+static void take_shorter_text(double value, char number[static WRITTEN_DOUBLE_SIZE]) {
+  if (fabs(value) <= LARGEST_FULL_NUMBER) {
+    return;
+  }
+
+  // A sign of several bytes would count as several characters, so it becomes a point first.
+  put_point(number);
+  char all_digits[WRITTEN_DOUBLE_SIZE];
+  write_digits(value, DBL_DECIMAL_DIG, all_digits);
+  size_t length = strlen(all_digits);
+  if (length < strlen(number)) {
+    memcpy(number, all_digits, length + 1);
+  }
+}
+
 /** {@inheritdoc} */
 void str_write_int(int value, char text_out[static STR_INT_TEXT_SIZE]) {
   // The array has room for every int, and a text this short needs no memory. So snprintf() can't
@@ -273,9 +298,8 @@ void str_write_double(double value, char text_out[static STR_DOUBLE_TEXT_SIZE]) 
 
 /** {@inheritdoc} */
 void str_write_short_double(double value, char text_out[static STR_DOUBLE_TEXT_SIZE]) {
-  // With all the digits, printf() writes a whole number without an exponent. These numbers have to
-  // be gone before the search below: its texts of 1e5 to 1e14 would depend on where it begins,
-  // because printf() writes 1e+10 with 1 digit, and 10000000000 with 15.
+  // Whole numbers up to 2^53 stand in full, also when a text with an exponent would be shorter: a
+  // person reads 100000 more easily than 1e+05.
   if (isnan(value) || is_full_number(value)) {
     str_write_double(value, text_out);
     return;
@@ -283,5 +307,6 @@ void str_write_short_double(double value, char text_out[static STR_DOUBLE_TEXT_S
 
   char number[WRITTEN_DOUBLE_SIZE];
   write_fewest_digits(value, number);
+  take_shorter_text(value, number);
   copy_number(number, text_out);
 }
