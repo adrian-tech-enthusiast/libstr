@@ -75,7 +75,7 @@ that uses libstr doesn't need them:
 | Library | Version | What it does here |
 |---|---|---|
 | [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.1](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.1) or later | compares two sizes, and tells whether a number is finite, or between two others |
-| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.1) or later | finds the last whole character of a text that is cut |
+| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.2](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.2) or later | finds the last whole character of a text that is cut |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
@@ -84,12 +84,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
-version 6.7.1:
+version 6.8.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.7.1
+   VERSION=v6.8.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so.6 -o /usr/local/lib/libstr.so.6
    sudo ln -sf libstr.so.6 /usr/local/lib/libstr.so
    for header in str str_buffer str_copy str_long_double str_number str_question str_reader str_rule_exceptions str_status_codes; do
