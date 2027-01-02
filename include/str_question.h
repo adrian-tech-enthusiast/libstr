@@ -15,7 +15,7 @@
 
 /**
  * @file str_question.h
- * @brief Short questions about a text, and about a list of texts.
+ * @brief Short questions about a text, and about a list of texts, and the word behind a number.
  *
  * No array has more than PTRDIFF_MAX bytes. A count that went below 0, as in
  * argument_count - option_count, is above that, and no text is read then. The answer is the one for
@@ -88,6 +88,27 @@ bool str_is_same_in_any_case(const char *text, size_t length, const char *expect
  *   result can be the text of the next call, and only the last one has to be looked at.
  */
 const char* str_text_after(const char *text, const char *beginning);
+
+/**
+ * Choose the word that stands behind a number: "1 row", but "0 rows" and "2 rows".
+ *
+ * It also takes two endings, such as "" and "s", or two verbs, such as "is" and "are". Neither text
+ * is read or copied, so the answer is one of the two pointers, also when that one is NULL.
+ *
+ * @param size_t count
+ *   The number.
+ * @param const char *one
+ *   The word for 1.
+ * @param const char *many
+ *   The word for every other number, also for 0.
+ *
+ * @return const char*
+ *   One of the two. There is nothing to free.
+ *
+ * @see https://pubs.opengroup.org/onlinepubs/9799919799/functions/gettext.html
+ *   ngettext() of POSIX.1-2024, which also looks for the words of another language.
+ */
+const char* str_choose_plural(size_t count, const char *one, const char *many);
 
 /**
  * Tell whether an array has a text at each of its places. An empty text is one.
