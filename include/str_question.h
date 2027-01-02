@@ -167,9 +167,8 @@ size_t str_count_different_texts(const char *const *texts, size_t count);
  * @param size_t *workspace
  *   Room for the numbers in between. What stands there afterwards means nothing.
  * @param size_t room
- *   How many numbers fit. It takes one more than the other text has characters. Take sizeof() of
- *   the array for it, not of a pointer to it: sizeof() of a pointer gives the size of the pointer,
- *   not of the array behind it.
+ *   How many numbers fit. It takes one more than the other text has characters. For an
+ *   array, it is sizeof(array) / sizeof(array[0]), and a pointer doesn't know it.
  *
  * @return size_t
  *   The smallest number of edits, which is 0 for the same text. SIZE_MAX when there is too little

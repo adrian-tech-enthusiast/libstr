@@ -639,7 +639,9 @@ static size_t check_short_form_place(const char *language, const struct double_c
 }
 
 /**
- * Write numbers that a form with more digits writes shorter, without an exponent.
+ * Write whole numbers above 2^53: those that are shorter with all their digits, one that is shorter
+ * with an exponent, and one that is as long in both forms. Its decimal sign has two bytes in one of
+ * the languages, and that must not count.
  *
  * @param const char *language
  *   The language that the program has now.
@@ -654,6 +656,7 @@ static size_t check_short_forms(const char *language) {
     {"36028797018963968", 0x1p55},
     {"72057594037927936", 0x1p56},
     {"1.5e+16", 1.5e16},
+    {"1.23456789012e+16", 1.23456789012e16},
   };
   size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {

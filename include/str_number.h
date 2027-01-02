@@ -92,16 +92,15 @@ void str_write_double(double value, char text_out[static STR_DOUBLE_TEXT_SIZE]);
 /**
  * Write a double short, for a person to read: "0.1", and not "0.10000000000000001".
  *
- * It writes the shortest text that printf() writes with %g and that gives the same double when it
- * is read: the fixed form or the exponent form, whichever is shorter. A form with more digits can
- * be shorter, when it stands without an exponent: "90071992547409920" is shorter than
- * "9.007199254740992e+16". When two forms have the same length, the one with fewer digits is
- * written. For a few powers of two, such as 2^-44, there is another text that is one digit
- * shorter, but printf() gives only the nearest text of each length.
+ * It is the shortest text that printf() writes for the number and that gives the same double when
+ * it is read. Sometimes that is the one with more digits, because it needs no exponent:
+ * "90071992547409920", and not "9.007199254740992e+16". Of two texts that are as long as each
+ * other, it takes the one with fewer digits. For a few powers of two, such as 2^-44, there is
+ * another text that is one digit shorter.
  *
- * A whole number from -2^53 to 2^53 stands in full, such as "20000", even when an exponent form
- * would be shorter. Every other number has 1 to 17 significant digits, and an exponent when the
- * shorter form has one, such as "1e+22". In everything else it is like str_write_double():
+ * A whole number from -2^53 to 2^53 stands in full, such as "20000", also when a text with an
+ * exponent would be shorter. Every other number has 1 to 17 significant digits, and an exponent
+ * when it needs one, such as "1e+22". In everything else it is like str_write_double():
  * str_parse_double() reads the text back bit for bit, and infinity and "not a number" become
  * "inf" and "nan", the second one always without a sign.
  *
