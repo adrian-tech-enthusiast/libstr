@@ -25,7 +25,7 @@
 #define STR_STATUS_CODES_H
 
 /**
- * How a call ended. Only after the first answer it has given a result.
+ * How a call ended. Only after the first answer it has given its whole result.
  */
 enum str_status {
 
@@ -35,7 +35,7 @@ enum str_status {
   STR_OK = 0,
 
   /**
-   * The call is wrong: a pointer is NULL.
+   * The call is wrong: a pointer is NULL, or an array has no closing zero byte.
    */
   STR_BAD_ARGUMENT = 1,
 
@@ -45,7 +45,8 @@ enum str_status {
   STR_NO_MEMORY = 2,
 
   /**
-   * The text is a number, but its type can't hold one this large, such as "1e999" for a double.
+   * The text is a number, but its type can't hold one this large, such as "1e999" for a double. Or
+   * the text is too long for its array.
    */
   STR_TOO_LARGE = 3,
 

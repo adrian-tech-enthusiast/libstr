@@ -25,10 +25,11 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
   to a language with a comma. `str_parse_double_characters()` reads a number from the middle of a
   text: it takes the count of its characters, and needs no closing zero byte behind them.
   `str_parse_hexadecimal_size()` reads the digits of an escape such as `\u00e9`.
-- **Cutting:** `str_copy_text_into()` copies as much of a text as fits into an array of yours, and
-  `str_end_cut_text()` repairs a text that `snprintf()` has cut in the middle of a character. Both
-  leave a text that fits as it is, also when it isn't UTF-8. `str_end_text()` ends a text that
-  somebody else wrote into an array of yours: one without a closing zero byte gets it.
+- **Cutting:** `str_copy_text_into()` copies as much of a text as fits into an array of yours,
+  `str_append_text_into()` puts a further one behind it, and `str_end_cut_text()` repairs a text
+  that `snprintf()` has cut in the middle of a character. All three leave a text that fits as it is,
+  also when it isn't UTF-8. `str_end_text()` ends a text that somebody else wrote into an array of
+  yours: one without a closing zero byte gets it.
 - **Sentences with values:** `str_format_text()` writes a sentence as `printf()` does into an array
   of yours, and ends it with a whole character. It is one call in place of `snprintf()` and
   `str_end_cut_text()`.
@@ -48,7 +49,7 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
 
 | Source | What the library takes from it | Where |
 |---|---|---|
-| [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | the marks of the bytes of a character, through libutf8: a text that is too long ends with a whole character | `str_copy_text_into()`, `str_copy_characters_into()`, `str_end_cut_text()` |
+| [RFC 3629, UTF-8, a transformation format of ISO 10646](https://www.rfc-editor.org/rfc/rfc3629) (IETF, 2003, STD 63), section 3 | the marks of the bytes of a character, through libutf8: a text that is too long ends with a whole character | `str_copy_text_into()`, `str_copy_characters_into()`, `str_append_text_into()`, `str_end_cut_text()` |
 | [C11, its last public draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) (ISO/IEC 9899, 2011), section 7.22.1.3 | the first of the forms of a number that `strtod()` reads: a sign or none, decimal digits with one point or none, and an exponent or none | `str_parse_double()`, `str_parse_double_characters()`, `str_parse_long_double()` |
 | [Wagner and Fischer, The String-to-String Correction Problem](https://doi.org/10.1145/321796.321811) (Journal of the ACM, 1974) | a table of the edits between all beginnings of two texts; one row of it is kept | `str_count_edits()` |
 | C11, section 5.2.4.2.2 | `DBL_DECIMAL_DIG`: with 17 digits, every `double` reads back without a change | `str_write_double()` |
@@ -80,12 +81,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
-version 6.5.1:
+version 6.6.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.5.1
+   VERSION=v6.6.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so.6 -o /usr/local/lib/libstr.so.6
    sudo ln -sf libstr.so.6 /usr/local/lib/libstr.so
    for header in str str_buffer str_copy str_long_double str_number str_question str_reader str_rule_exceptions str_status_codes; do
@@ -173,7 +174,8 @@ int main(void) {
 It prints `The sum is -8.5.` With `"3.5,-20,"`, it prints no sum, but
 `No sum, because of "". The text doesn't have the right form.`: nothing stands behind the last
 comma. With `"3.5,-20,1e999,8"`, it prints
-`No sum, because of "1e999,8". The number is too large for its type.`: a `double` can't hold it.
+`No sum, because of "1e999,8". The number is too large for its type, or the text for its array.`: a
+`double` can't hold it.
 
 ### Example 3: read an argument
 
@@ -339,6 +341,39 @@ the city 'K
 Nothing says that the end is missing. So it is for a sentence that a person reads, and a path or a
 command takes the buffer of example 1.
 
+### Example 7: a line of several pieces, without memory
+
+Each piece goes behind the others. The answer says when one didn't fit:
+
+```c
+#include <stdio.h>
+#include <str.h>
+
+static void print_names(const char *const *names, size_t count) {
+  char line[24] = "Found: ";
+  enum str_status status = STR_OK;
+  for (size_t i = 0; i < count && status == STR_OK; i++) {
+    status = str_append_text_into(names[i], line, sizeof(line));
+  }
+  printf("%s%s\n", line, (status == STR_TOO_LARGE) ? "..." : "");
+}
+
+int main(void) {
+  const char *const names[] = {"Bonn", " and ", "K\xC3\xB6ln"};
+  print_names(names, 3);
+  const char *const long_names[] = {"Bonn", " and ", "D\xC3\xBCsseldorf"};
+  print_names(long_names, 3);
+  return 0;
+}
+```
+
+It prints:
+
+```text
+Found: Bonn and Köln
+Found: Bonn and Düssel...
+```
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with both libraries:
@@ -409,6 +444,7 @@ that needs one subject can include that header alone.
 | `str_copy_text()`, `str_copy_characters()` | copy a whole text, or its first characters, to new memory |
 | `str_copy_optional_text()` | copies a text that may be missing, and tells no text from no memory |
 | `str_copy_text_into()`, `str_copy_characters_into()` | copy as much of a text, or of its first characters, as fits into an array, without cutting a character |
+| `str_append_text_into()` | appends a text, or as much of it as fits, to the one that an array holds, and tells whether it was cut |
 | `str_end_cut_text()` | ends a text that `snprintf()` has cut with a whole character |
 | `str_end_text()` | ends a text that somebody else wrote into an array, and gives its length |
 | `str_free_texts()` | frees the texts of an array, and the array itself |

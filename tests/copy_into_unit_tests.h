@@ -24,11 +24,11 @@
 #include <stddef.h>
 
 /**
- * Run the unit tests for str_copy_text_into(), str_copy_characters_into(), str_end_cut_text() and
- * str_end_text().
+ * Run the unit tests for str_copy_text_into(), str_copy_characters_into(), str_append_text_into(),
+ * str_end_cut_text() and str_end_text().
  *
- * They copy and cut texts whose characters have one byte to four bytes, and some that are no
- * UTF-8, with each length and each size.
+ * They copy, append and cut texts whose characters have one byte to four bytes, and some that are
+ * no UTF-8, with each length and each size.
  *
  * @return size_t
  *   The number of failed checks.
