@@ -15,8 +15,8 @@
 
 /**
  * @file string_copy.c
- * @brief Copy a text, or its first characters, to a new block or into an array, end a text that was
- *   cut, and free an array of texts. Only programs call it.
+ * @brief Copy a text, or its first characters, to a new block or into an array, append one there,
+ *   end a text that was cut, and free an array of texts. Only programs call it.
  *
  * A text that is too long for its array is cut between two characters of UTF-8. libutf8 has the
  * rules for that.
@@ -119,6 +119,23 @@ void str_copy_characters_into(const char *text, size_t length, char *copy_out, s
 /** {@inheritdoc} */
 void str_copy_text_into(const char *text, char *copy_out, size_t size) {
   str_copy_characters_into(text, SIZE_MAX, copy_out, size);
+}
+
+/** {@inheritdoc} */
+enum str_status str_append_text_into(const char *text, char *line, size_t size) {
+  if (text == NULL || line == NULL) {
+    return STR_BAD_ARGUMENT;
+  }
+  size_t length = find_length(line, size);
+  if (length == size) {
+    return STR_BAD_ARGUMENT;
+  }
+
+  // The text can stand in the array itself, so it is measured before anything is written.
+  size_t room = size - length;
+  size_t text_length = find_length(text, room);
+  str_copy_characters_into(text, text_length, &line[length], room);
+  return (text_length < room) ? STR_OK : STR_TOO_LARGE;
 }
 
 /** {@inheritdoc} */

@@ -26,6 +26,7 @@
 #include <num.h>
 #include <test.h>
 #include "../include/str_copy.h"
+#include "../include/str_status_codes.h"
 #include "copy_into_unit_tests.h"
 
 /**
@@ -247,6 +248,162 @@ static size_t check_question_before_copy(void) {
 }
 
 /**
+ * The most bytes that a line has before a text is appended to it.
+ */
+#define LINE_LENGTH_LIMIT 3
+
+/**
+ * Fill an array with a line and what follows it.
+ *
+ * @param char *array
+ *   The array.
+ * @param size_t size
+ *   Its size. Each byte behind the closing zero byte is UNTOUCHED_BYTE.
+ * @param size_t line_length
+ *   How many bytes the line has.
+ * @param const char *text
+ *   What follows.
+ * @param size_t length
+ *   How many of its bytes follow. The array has room for them.
+ */
+static void fill_line(char *array, size_t size, size_t line_length, const char *text, size_t length) {
+  memset(array, UNTOUCHED_BYTE, size);
+  memset(array, '-', line_length);
+  memcpy(&array[line_length], text, length);
+  array[line_length + length] = '\0';
+}
+
+/**
+ * Tell whether a text is appended right, from a block that ends with its closing zero byte to a
+ * line in a block that ends with the last byte of the array.
+ *
+ * @param const struct cut_case *expected
+ *   The text, and how long each start is.
+ * @param size_t line_length
+ *   How many bytes the line has before, at most LINE_LENGTH_LIMIT.
+ * @param size_t size
+ *   The size of the array, above line_length.
+ *
+ * @return bool
+ *   True when the answer is right, and each byte of the array.
+ */
+static bool is_text_appended(const struct cut_case *expected, size_t line_length, size_t size) {
+  size_t text_length = strlen(expected->text);
+  size_t room = size - line_length;
+  bool is_whole = (text_length < room);
+  size_t added_length = is_whole ? text_length : expected->places[room - 1];
+  enum str_status expected_status = is_whole ? STR_OK : STR_TOO_LARGE;
+  char expected_line[ROOM_SIZE];
+  fill_line(expected_line, size, line_length, expected->text, added_length);
+  char *text = str_copy_text(expected->text);
+  char *line = allocator_allocate(size, sizeof(*line));
+  bool is_right = false;
+  if (text != NULL && line != NULL) {
+    fill_line(line, size, line_length, "", 0);
+    enum str_status status = str_append_text_into(text, line, size);
+    is_right = status == expected_status && memcmp(line, expected_line, size) == 0;
+  }
+  allocator_free(text);
+  allocator_free(line);
+  return is_right;
+}
+
+/**
+ * Count the wrong ways in which one text is appended, to lines of several lengths and in arrays of
+ * each size.
+ *
+ * @param const struct cut_case *expected
+ *   The text, and how long each start is.
+ *
+ * @return size_t
+ *   How many calls were wrong. Each one has a line of its own.
+ */
+static size_t count_wrong_appends(const struct cut_case *expected) {
+  size_t text_length = strlen(expected->text);
+  size_t wrong_count = 0;
+  for (size_t line_length = 0; line_length <= LINE_LENGTH_LIMIT; line_length++) {
+    for (size_t room = 1; room <= text_length + 2; room++) {
+      if (!is_text_appended(expected, line_length, line_length + room)) {
+        printf("  Behind %zu bytes, with room for %zu, it is appended in the wrong way.\n", line_length, room);
+        wrong_count++;
+      }
+    }
+  }
+  return wrong_count;
+}
+
+/**
+ * Check what is appended of each text.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_appended_texts(void) {
+  size_t failure_count = 0;
+  for (size_t i = 0; i < sizeof(start_cases) / sizeof(start_cases[0]); i++) {
+    size_t wrong_count = count_wrong_appends(&start_cases[i]);
+    failure_count += unit_test_report("str_append_text_into()", start_cases[i].name, wrong_count == 0);
+  }
+  return failure_count;
+}
+
+/**
+ * Check the calls that are refused: a pointer that is NULL, and an array without a closing zero
+ * byte.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_refused_appends(void) {
+  char line[] = "ab";
+  enum str_status status = str_append_text_into(NULL, line, sizeof(line));
+  size_t failure_count = unit_test_report("str_append_text_into()", "no text is refused", status == STR_BAD_ARGUMENT);
+  failure_count += unit_test_text("str_append_text_into(): the line after a call without a text", line, "ab");
+  status = str_append_text_into("c", NULL, 4);
+  failure_count += unit_test_report("str_append_text_into()", "no array is refused", status == STR_BAD_ARGUMENT);
+  char empty[] = "";
+  status = str_append_text_into("c", empty, 0);
+  failure_count += unit_test_report("str_append_text_into()", "a size of 0 is refused, and nothing is written", status == STR_BAD_ARGUMENT && empty[0] == '\0');
+
+  // The zero byte stands behind the size that the call names.
+  status = str_append_text_into("", line, 2);
+  failure_count += unit_test_report("str_append_text_into()", "an array without an end is refused", status == STR_BAD_ARGUMENT);
+  return failure_count + unit_test_text("str_append_text_into(): an array without an end stays as it is", line, "ab");
+}
+
+/**
+ * Check a line of several pieces, the ways of a caller when one is too long, and a text that stands
+ * in the array itself.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_lines_of_pieces(void) {
+  char line[12] = "";
+  enum str_status status = str_append_text_into("caf\xC3\xA9", line, sizeof(line));
+  status = (status == STR_OK) ? str_append_text_into(" au", line, sizeof(line)) : status;
+  size_t failure_count = unit_test_report("str_append_text_into()", "two pieces that fit", status == STR_OK);
+  failure_count += unit_test_text("str_append_text_into(): a line of two pieces", line, "caf\xC3\xA9 au");
+
+  // A caller that wants a whole text or none ends the line where it ended before.
+  size_t length = strlen(line);
+  status = str_append_text_into(" lait", line, sizeof(line));
+  failure_count += unit_test_report("str_append_text_into()", "a third piece that is too long", status == STR_TOO_LARGE);
+  failure_count += unit_test_text("str_append_text_into(): what fits of the third piece", line, "caf\xC3\xA9 au la");
+  line[length] = '\0';
+  failure_count += unit_test_text("str_append_text_into(): the line without the third piece", line, "caf\xC3\xA9 au");
+
+  char twice[8] = "one";
+  status = str_append_text_into(twice, twice, sizeof(twice));
+  failure_count += unit_test_report("str_append_text_into()", "a line that is appended to itself fits", status == STR_OK);
+  failure_count += unit_test_text("str_append_text_into(): a line behind itself", twice, "oneone");
+  char parts[] = "one\0two";
+  status = str_append_text_into(&parts[4], parts, sizeof(parts));
+  failure_count += unit_test_report("str_append_text_into()", "a text that stands behind the line in the array fits", status == STR_OK);
+  return failure_count + unit_test_text("str_append_text_into(): a text that stands behind the line in the array", parts, "onetwo");
+}
+
+/**
  * Print a text into a block of its size, and let str_end_cut_text() end it.
  *
  * @param const struct cut_case *expected
@@ -408,6 +565,9 @@ size_t run_copy_into_unit_tests(void) {
   size_t failure_count = check_copied_starts();
   failure_count += check_special_starts();
   failure_count += check_question_before_copy();
+  failure_count += check_appended_texts();
+  failure_count += check_refused_appends();
+  failure_count += check_lines_of_pieces();
   failure_count += check_cut_texts();
   failure_count += check_ended_texts();
   failure_count += check_unset_bytes();
