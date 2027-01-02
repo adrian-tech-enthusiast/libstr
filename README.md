@@ -63,7 +63,7 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.2](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.2) or later | gives the memory, and lets your program replace where it comes from |
 
 The build also needs these two, which are only headers. `.github/build.sh` fetches them. A program
 that uses libstr doesn't need them:
@@ -71,7 +71,7 @@ that uses libstr doesn't need them:
 | Library | Version | What it does here |
 |---|---|---|
 | [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | compares two sizes, and tells whether a number is finite, or between two others |
-| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.0.2](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.0.2) or later | finds the last whole character of a text that is cut |
+| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.0](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.0) or later | finds the last whole character of a text that is cut |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
@@ -80,12 +80,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
-version 6.5.0:
+version 6.5.1:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.5.0
+   VERSION=v6.5.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so.6 -o /usr/local/lib/libstr.so.6
    sudo ln -sf libstr.so.6 /usr/local/lib/libstr.so
    for header in str str_buffer str_copy str_long_double str_number str_question str_reader str_rule_exceptions str_status_codes; do
