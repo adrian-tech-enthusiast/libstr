@@ -23,6 +23,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
+#include <allocator_size.h>
 #include "../include/str_question.h"
 
 /** {@inheritdoc} */
@@ -34,6 +35,9 @@ bool str_is_empty(const char *text) {
 bool str_are_given(const char *const *texts, size_t count) {
   if (texts == NULL) {
     return count == 0;
+  }
+  if (!allocator_is_possible(count, sizeof(*texts))) {
+    return false;
   }
   for (size_t i = 0; i < count; i++) {
     if (texts[i] == NULL) {
@@ -92,7 +96,7 @@ const char* str_text_after(const char *text, const char *beginning) {
 
 /** {@inheritdoc} */
 bool str_has_text(const char *text, const char *const *texts, size_t *place_out, size_t count) {
-  if (text == NULL || texts == NULL) {
+  if (text == NULL || texts == NULL || !allocator_is_possible(count, sizeof(*texts))) {
     return false;
   }
   for (size_t i = 0; i < count; i++) {
@@ -120,7 +124,7 @@ size_t str_count_texts(const char *const *texts) {
 
 /** {@inheritdoc} */
 size_t str_count_different_texts(const char *const *texts, size_t count) {
-  if (texts == NULL) {
+  if (texts == NULL || !allocator_is_possible(count, sizeof(*texts))) {
     return 0;
   }
   size_t different_count = 0;
