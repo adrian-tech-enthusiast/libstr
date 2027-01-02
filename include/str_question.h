@@ -16,6 +16,10 @@
 /**
  * @file str_question.h
  * @brief Short questions about a text, and about a list of texts.
+ *
+ * No array has more than PTRDIFF_MAX bytes. A count that went below 0, as in
+ * argument_count - option_count, is above that, and no text is read then. The answer is the one for
+ * an array that is NULL: false, or 0.
  */
 
 #ifndef STR_QUESTION_H
@@ -95,7 +99,7 @@ const char* str_text_after(const char *text, const char *beginning);
  *
  * @return bool
  *   True when none of them is NULL, also when it has no places. False also when the array is NULL
- *   and should have some.
+ *   and should have some, and for more places than an array can have.
  */
 bool str_are_given(const char *const *texts, size_t count);
 
@@ -113,7 +117,8 @@ bool str_are_given(const char *const *texts, size_t count);
  *   How many places the array has.
  *
  * @return bool
- *   True when it is there; false also when the text or the array is NULL.
+ *   True when it is there; false also when the text or the array is NULL, and for more places than
+ *   an array can have.
  */
 bool str_has_text(const char *text, const char *const *texts, size_t *place_out, size_t count);
 
@@ -143,7 +148,8 @@ size_t str_count_texts(const char *const *texts);
  *   How many places it has.
  *
  * @return size_t
- *   How many different texts there are; 0 when the array is NULL.
+ *   How many different texts there are; 0 when the array is NULL, and for more places than an array
+ *   can have.
  */
 size_t str_count_different_texts(const char *const *texts, size_t count);
 

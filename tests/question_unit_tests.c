@@ -20,6 +20,8 @@
 
 #include <limits.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 #include <allocator.h>
 #include <test.h>
@@ -31,6 +33,11 @@
  * What a place holds before a call, so that one that isn't written is seen.
  */
 #define UNTOUCHED_PLACE 99
+
+/**
+ * The most places that an array of texts can have.
+ */
+#define MOST_PLACES ((size_t)PTRDIFF_MAX / sizeof(const char*))
 
 /**
  * A function that compares characters with another text: str_is_same_text() or
@@ -384,6 +391,28 @@ static size_t check_different_texts(void) {
   return failure_count + unit_test_report("str_count_different_texts()", "no array", count == 0);
 }
 
+/**
+ * Give counts that no array can have, and the largest one that it can. Behind the two places stands
+ * somebody else's memory, and AddressSanitizer sees when it is read.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_impossible_counts(void) {
+  static const char *const texts[] = {"red", "blue"};
+  bool is_given_below = str_are_given(texts, (size_t)(3 - 4));
+  bool is_given_above = str_are_given(texts, MOST_PLACES + 1);
+  size_t failure_count = unit_test_report("str_are_given()", "a count that went below 0", !is_given_below);
+  failure_count += unit_test_report("str_are_given()", "one place more than an array can have", !is_given_above);
+  failure_count += check_place("red", texts, (size_t)(3 - 4), UNTOUCHED_PLACE, "a count that went below 0");
+  failure_count += check_place("red", texts, MOST_PLACES + 1, UNTOUCHED_PLACE, "one place more than an array can have");
+  failure_count += check_place("blue", texts, MOST_PLACES, 1, "the most places that an array can have");
+  size_t count_below = str_count_different_texts(texts, (size_t)(3 - 4));
+  size_t count_above = str_count_different_texts(texts, MOST_PLACES + 1);
+  failure_count += unit_test_report("str_count_different_texts()", "a count that went below 0", count_below == 0);
+  return failure_count + unit_test_report("str_count_different_texts()", "one place more than an array can have", count_above == 0);
+}
+
 /** {@inheritdoc} */
 size_t run_question_unit_tests(void) {
   const char *name = "str_is_same_in_any_case(): wrong answers for two bytes";
@@ -398,5 +427,6 @@ size_t run_question_unit_tests(void) {
   failure_count += check_found_texts();
   failure_count += check_counted_texts();
   failure_count += check_different_texts();
+  failure_count += check_impossible_counts();
   return failure_count;
 }
