@@ -16,8 +16,8 @@
 /**
  * @file question.c
  * @brief Answer the short questions about a text: is it empty, is it the same as another
- *   one, what does it begin with, where does it stand in a list, and how many different ones
- *   does a list have. Only programs call it.
+ *   one, what does it begin with, where does it stand in a list, how many different ones does
+ *   a list have, and which word stands behind a number. Only programs call it.
  */
 
 #include <stdbool.h>
@@ -92,6 +92,11 @@ const char* str_text_after(const char *text, const char *beginning) {
   }
   size_t length = strlen(beginning);
   return (strncmp(text, beginning, length) == 0) ? &text[length] : NULL;
+}
+
+/** {@inheritdoc} */
+const char* str_choose_plural(size_t count, const char *one, const char *many) {
+  return (count == 1) ? one : many;
 }
 
 /** {@inheritdoc} */

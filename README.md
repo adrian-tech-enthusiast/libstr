@@ -32,7 +32,7 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
   yours: one without a closing zero byte gets it.
 - **Sentences with values:** `str_format_text()` writes a sentence as `printf()` does into an array
   of yours, and ends it with a whole character. It is one call in place of `snprintf()` and
-  `str_end_cut_text()`.
+  `str_end_cut_text()`. `str_choose_plural()` gives the word behind a number: "1 row", and "2 rows".
 - **Questions:** `str_is_empty()`, `str_is_same_text()` and `str_has_text()` compare, and
   `str_text_after()` gives what follows a beginning such as `--count=`. Each one takes `NULL`, so a
   text that may be missing needs no question of its own before. `str_is_same_in_any_case()` takes
@@ -75,7 +75,7 @@ that uses libstr doesn't need them:
 | Library | Version | What it does here |
 |---|---|---|
 | [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.1](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.1) or later | compares two sizes, and tells whether a number is finite, or between two others |
-| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.1) or later | finds the last whole character of a text that is cut |
+| [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.1.2](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.1.2) or later | finds the last whole character of a text that is cut |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
@@ -84,12 +84,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstr/releases). These commands install
-version 6.7.1:
+version 6.8.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v6.7.1
+   VERSION=v6.8.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstr/releases/download/$VERSION/libstr.so.6 -o /usr/local/lib/libstr.so.6
    sudo ln -sf libstr.so.6 /usr/local/lib/libstr.so
    for header in str str_buffer str_copy str_long_double str_number str_question str_reader str_rule_exceptions str_status_codes; do
@@ -325,11 +325,14 @@ never half of one:
 
 ```c
 #include <stdio.h>
+#include <str.h>
 #include <str_rule_exceptions.h>
 
 int main(void) {
   char reason[40];
-  str_format_text(reason, sizeof(reason), "the city '%s' has %d rows", "Bonn", 12);
+  size_t row_count = 1;
+  const char *word = str_choose_plural(row_count, "row", "rows");
+  str_format_text(reason, sizeof(reason), "the city '%s' has %zu %s", "Bonn", row_count, word);
   printf("%s\n", reason);
   char short_reason[13];
   str_format_text(short_reason, sizeof(short_reason), "the city '%s' has %d rows", "K\xC3\xB6ln", 7);
@@ -341,9 +344,11 @@ int main(void) {
 It prints:
 
 ```text
-the city 'Bonn' has 12 rows
+the city 'Bonn' has 1 row
 the city 'K
 ```
+
+`str_choose_plural()` gives `rows` for every number but 1, also for 0.
 
 Nothing says that the end is missing. So it is for a sentence that a person reads, and a path or a
 command takes the buffer of example 1.
@@ -466,6 +471,7 @@ that needs one subject can include that header alone.
 | `str_is_same_text()` | tells whether some characters are the same as a whole other text |
 | `str_is_same_in_any_case()` | tells the same without regard to capitals, for the letters A to Z |
 | `str_text_after()` | gives what follows the beginning of a text |
+| `str_choose_plural()` | gives the word behind a number: one for 1, and another one for every other number |
 | `str_has_text()` | tells whether a text is in an array of texts, and where |
 | `str_count_texts()` | counts the texts of a list that ends with `NULL` |
 | `str_count_different_texts()` | counts the different texts of an array |
@@ -509,7 +515,7 @@ Each file of `src/` is one part. The parts call each other only through the func
 | `number_read.c` | `str_number.h`, `str_long_double.h` | reads a number from a text |
 | `number_write.c` | `str_number.h`, `str_long_double.h` | writes a number as a text, with all digits or with as few as it needs |
 | `buffer.c` | `str_buffer.h` | builds a text that grows at its end |
-| `question.c` | `str_question.h` | answers the short questions: is a text empty, is it the same as another one, what follows its beginning, where does it stand in an array, and how many different ones does an array have |
+| `question.c` | `str_question.h` | answers the short questions: is a text empty, is it the same as another one, what follows its beginning, where does it stand in an array, how many different ones does an array have, and which word stands behind a number |
 | `line.c` | `str_reader.h` | takes a text apart line by line, in the place where it stands |
 | `edits.c` | `str_question.h` | counts the edits between two texts |
 | `status_codes.c` | `str_status_codes.h` | has a sentence for each answer |
