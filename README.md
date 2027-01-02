@@ -45,6 +45,8 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
   `str_text_after()` makes none: it gives a place in your own text. And `str_take_line()` cuts your
   text in the place where it stands, and moves your pointer behind each line, so keep the
   start of the text in another one.
+- **Several threads** can use it at the same time, each with texts, buffers and readers of its own:
+  the library keeps nothing between two calls.
 
 ## Standards and papers
 
