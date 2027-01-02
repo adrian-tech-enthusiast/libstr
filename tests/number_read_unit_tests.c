@@ -785,7 +785,7 @@ static enum character_kind kind_of(char character) {
  *   The text to check.
  *
  * @return bool
- *   True when the whole text is one number, otherwise 0.
+ *   True when the whole text is one number; otherwise false.
  */
 static bool is_number_by_table(const char *text) {
   // The columns: a digit, a sign, a point, an exponent, any other character.
