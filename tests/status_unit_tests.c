@@ -55,9 +55,9 @@ struct status_case {
  */
 static const struct status_case status_cases[] = {
   {"the sentence of STR_OK", STR_OK, "It worked."},
-  {"the sentence of STR_BAD_ARGUMENT", STR_BAD_ARGUMENT, "The call is wrong: a pointer is NULL."},
+  {"the sentence of STR_BAD_ARGUMENT", STR_BAD_ARGUMENT, "The call is wrong: a pointer is NULL, or an array has no closing zero byte."},
   {"the sentence of STR_NO_MEMORY", STR_NO_MEMORY, "There is not enough memory."},
-  {"the sentence of STR_TOO_LARGE", STR_TOO_LARGE, "The number is too large for its type."},
+  {"the sentence of STR_TOO_LARGE", STR_TOO_LARGE, "The number is too large for its type, or the text for its array."},
   {"the sentence of STR_WRONG_FORM", STR_WRONG_FORM, "The text doesn't have the right form."},
   {"the sentence of the number behind the last status", (enum str_status)5, "This number is no status of libstr."},
   {"the sentence of -1", (enum str_status)-1, "This number is no status of libstr."},

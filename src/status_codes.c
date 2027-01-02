@@ -26,11 +26,11 @@ const char* str_status_text(enum str_status status) {
     case STR_OK:
       return "It worked.";
     case STR_BAD_ARGUMENT:
-      return "The call is wrong: a pointer is NULL.";
+      return "The call is wrong: a pointer is NULL, or an array has no closing zero byte.";
     case STR_NO_MEMORY:
       return "There is not enough memory.";
     case STR_TOO_LARGE:
-      return "The number is too large for its type.";
+      return "The number is too large for its type, or the text for its array.";
     case STR_WRONG_FORM:
       return "The text doesn't have the right form.";
     default:

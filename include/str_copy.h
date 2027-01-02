@@ -105,6 +105,32 @@ void str_copy_text_into(const char *text, char *copy_out, size_t size);
 void str_copy_characters_into(const char *text, size_t length, char *copy_out, size_t size);
 
 /**
+ * Append a text to the one that an array holds, or as much of its start as fits: a line of several
+ * pieces, for example, in a program that may not ask for memory there.
+ *
+ * A text that fits is appended whole, whatever its bytes are. Only a text that is too long is cut,
+ * and then no character of UTF-8 is cut in the middle: the whole character is left away.
+ *
+ * A shorter text can still fit behind one that was cut. So who wants no gap in the line stops at
+ * the first answer that isn't STR_OK. Who wants all of a text or nothing of it takes strlen(line)
+ * before the call, and ends the line there again after STR_TOO_LARGE.
+ *
+ * @param const char *text
+ *   The text. It may stand in the array itself.
+ * @param char *line
+ *   The array. It holds a text with a closing zero byte, an empty one at first. It keeps that text,
+ *   and the new one follows.
+ * @param size_t size
+ *   The number of bytes of the array, with the one for the closing zero byte.
+ *
+ * @return enum str_status
+ *   STR_OK when the whole text is there. STR_TOO_LARGE when it was cut, maybe to nothing.
+ *   STR_BAD_ARGUMENT when a pointer is NULL, or no zero byte is among the bytes of the array, as
+ *   with a size of 0: nothing is written then.
+ */
+enum str_status str_append_text_into(const char *text, char *line, size_t size);
+
+/**
  * End a text that snprintf() may have cut with a whole character.
  *
  * snprintf() cuts between any two bytes, so what is left of the last character can be no UTF-8 any
