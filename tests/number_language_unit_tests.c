@@ -878,28 +878,8 @@ static size_t check_random_doubles(const char *language, struct prng *prng) {
 }
 
 /**
- * Count the significant digits of a number's text.
- *
- * @param const char *text
- *   The text, such as "-0.025" with 2 of them, or "1.5e+300" with 2.
- *
- * @return int
- *   The digits before the exponent, without the zeros at the start.
- */
-static int count_significant_digits(const char *text) {
-  size_t start = strspn(text, "-0.");
-  int digit_count = 0;
-  for (size_t i = start; text[i] != '\0' && text[i] != 'e'; i++) {
-    if (text[i] != '.') {
-      digit_count++;
-    }
-  }
-  return digit_count;
-}
-
-/**
- * Tell whether a number needs as many digits as its text has: with one digit less,
- * printf() writes another number.
+ * Tell whether another number of significant digits writes a shorter text that reads back as the
+ * same double.
  *
  * @param const char *text
  *   The text.
@@ -909,23 +889,21 @@ static int count_significant_digits(const char *text) {
  * @return bool
  *   True when it does.
  */
-static bool has_fewest_digits(const char *text, double value) {
-  int digit_count = count_significant_digits(text);
-
-  // One digit can't be less, and a whole number that stands in full can have more than 17.
-  if (digit_count <= 1 || digit_count > DBL_DECIMAL_DIG) {
-    return true;
+static bool has_shorter_form(const char *text, double value) {
+  size_t text_length = strlen(text);
+  for (int digit_count = 1; digit_count <= DBL_DECIMAL_DIG; digit_count++) {
+    // Both functions have the language's own decimal sign here.
+    char other_text[TEXT_SIZE];
+    (void)snprintf(other_text, sizeof(other_text), "%.*g", digit_count, value);
+    if (strlen(other_text) < text_length && strtod(other_text, NULL) == value) {
+      return true;
+    }
   }
-
-  // Both functions have the language's own decimal sign here.
-  char shorter_text[TEXT_SIZE];
-  (void)snprintf(shorter_text, sizeof(shorter_text), "%.*g", digit_count - 1, value);
-  double shorter_value = strtod(shorter_text, NULL);
-  return shorter_value != value;
+  return false;
 }
 
 /**
- * Check that str_write_short_double() writes a number with the fewest digits.
+ * Check that str_write_short_double() writes the shortest text that reads back as the same double.
  *
  * @param double value
  *   The number.
@@ -933,10 +911,10 @@ static bool has_fewest_digits(const char *text, double value) {
  * @return int
  *   0 when it does; otherwise 1.
  */
-static int check_fewest_digits(double value) {
+static int check_shortest_text(double value) {
   char text[STR_DOUBLE_TEXT_SIZE] = "";
   str_write_short_double(value, text);
-  if (is_read_back(text, value) && has_fewest_digits(text, value)) {
+  if (is_read_back(text, value) && !has_shorter_form(text, value)) {
     return 0;
   }
   printf("  str_write_short_double(%.17g): \"%s\"\n", value, text);
@@ -981,7 +959,7 @@ static int check_any_double(double value) {
   if (fabs(value) <= LARGEST_FULL_NUMBER && (double)(int64_t)value == value) {
     return check_full_number((int64_t)value);
   }
-  return check_fewest_digits(value);
+  return check_shortest_text(value);
 }
 
 /**
@@ -1011,7 +989,7 @@ static size_t check_random_short_doubles(const char *language, struct prng *prng
 
     // Up to 8 digits. The last of the three decimals is never 0.
     uint64_t thousandths = 10 * (bits % 10000000) + 1 + bits % 9;
-    wrong_count += check_fewest_digits((double)thousandths / 1000.0);
+    wrong_count += check_shortest_text((double)thousandths / 1000.0);
 
     // From 1 to 53 of the bits, so up to 16 digits.
     uint64_t whole = bits >> (11 + bits % 53);

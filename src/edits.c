@@ -56,21 +56,21 @@ static void count_with_character(size_t *counts, char character, const char *exp
 }
 
 /** {@inheritdoc} */
-size_t str_count_edits(const char *text, size_t length, const char *expected, size_t *counts, size_t count_room) {
-  if (text == NULL || expected == NULL || counts == NULL) {
+size_t str_count_edits(const char *text, size_t length, const char *expected, size_t *workspace, size_t room) {
+  if (text == NULL || expected == NULL || workspace == NULL) {
     return SIZE_MAX;
   }
   size_t expected_length = strlen(expected);
-  if (count_room <= expected_length) {
+  if (room <= expected_length) {
     return SIZE_MAX;
   }
 
   // From no characters at all, each one of the other text has to be added.
   for (size_t i = 0; i <= expected_length; i++) {
-    counts[i] = i;
+    workspace[i] = i;
   }
   for (size_t i = 0; i < length; i++) {
-    count_with_character(counts, text[i], expected);
+    count_with_character(workspace, text[i], expected);
   }
-  return counts[expected_length];
+  return workspace[expected_length];
 }

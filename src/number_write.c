@@ -188,36 +188,57 @@ static bool is_written_exactly(double value, int digit_count, char number_out[WR
 }
 
 /**
- * Write a double with the fewest digits with which printf() writes a text that reads back as the
+ * Find the shortest text that printf() writes with %g and that reads back as the same double.
+ *
+ * Each number of digits from 1 to DBL_DECIMAL_DIG is tried, and the first text of the shortest
+ * length that reads back wins. When two texts have the same length, the first one tried wins,
+ * which is the one with fewer digits.
+ *
+ * @param double value
+ *   The number.
+ * @param char best_out[WRITTEN_DOUBLE_SIZE]
+ *   Receives the shortest text, with its closing zero byte. DBL_DECIMAL_DIG digits always read
+ *   back as the same value (C11, section 5.2.4.2.2), so one is always found.
+ */
+static void find_shortest_text(double value, char best_out[WRITTEN_DOUBLE_SIZE]) {
+  char candidate[WRITTEN_DOUBLE_SIZE];
+  best_out[0] = '\0';
+  size_t shortest_length = SIZE_MAX;
+
+  // strtod() sets errno for the largest and the smallest numbers. Nothing is wrong
+  // with them here, so the caller finds its errno as it was.
+  int error = errno;
+  for (int digit_count = 1; digit_count <= DBL_DECIMAL_DIG; digit_count++) {
+    if (!is_written_exactly(value, digit_count, candidate)) {
+      continue;
+    }
+    size_t candidate_length = strlen(candidate);
+    if (candidate_length < shortest_length) {
+      shortest_length = candidate_length;
+      memcpy(best_out, candidate, candidate_length + 1);
+    }
+  }
+  errno = error;
+}
+
+/**
+ * Write a double with the shortest text that printf() writes with %g and that reads back as the
  * same double.
  *
- * printf() gives the nearest text of each length. For a few powers of two, another
- * text of one digit less reads back too. A search for it would cost more than it
- * gives.
+ * %g writes a fixed form or an exponent form, by the number of digits. A form with more digits can
+ * be shorter, when it stands without an exponent: "90071992547409920" is shorter than
+ * "9.007199254740992e+16".
  *
  * @param double value
  *   The number.
  * @param char number_out[static WRITTEN_DOUBLE_SIZE]
  *   Receives the text, with the decimal sign of the program's language.
  */
-static void write_fewest_digits(double value, char number_out[static WRITTEN_DOUBLE_SIZE]) {
-  // A double keeps each number of up to DBL_DIG digits (C11, section 5.2.4.2.2). So when fewer
-  // digits are enough, the nearest text of DBL_DIG digits is the same one with zeros at its end,
-  // and printf() leaves them out. Below DBL_MIN a double has fewer bits, and each length is tried.
-  int digit_count = (fabs(value) < DBL_MIN) ? 1 : DBL_DIG;
-
-  // strtod() sets errno for the largest and the smallest numbers. Nothing is wrong
-  // with them here, so the caller finds its errno as it was.
-  int error = errno;
-  while (digit_count < DBL_DECIMAL_DIG && !is_written_exactly(value, digit_count, number_out)) {
-    digit_count++;
-  }
-  errno = error;
-
-  // So many digits always read back as the same value (C11, section 5.2.4.2.2).
-  if (digit_count == DBL_DECIMAL_DIG) {
-    write_digits(value, digit_count, number_out);
-  }
+static void write_shortest_text(double value, char number_out[static WRITTEN_DOUBLE_SIZE]) {
+  char best[WRITTEN_DOUBLE_SIZE];
+  find_shortest_text(value, best);
+  size_t best_size = strlen(best) + 1;
+  memcpy(number_out, best, best_size);
 }
 
 /** {@inheritdoc} */
@@ -273,15 +294,14 @@ void str_write_double(double value, char text_out[static STR_DOUBLE_TEXT_SIZE]) 
 
 /** {@inheritdoc} */
 void str_write_short_double(double value, char text_out[static STR_DOUBLE_TEXT_SIZE]) {
-  // With all the digits, printf() writes a whole number without an exponent. These numbers have to
-  // be gone before the search below: its texts of 1e5 to 1e14 would depend on where it begins,
-  // because printf() writes 1e+10 with 1 digit, and 10000000000 with 15.
+  // Whole numbers up to 2^53 stand in full, even when an exponent form is shorter. They have to be
+  // gone before the search below, which would write 1e+05 for 100000.
   if (isnan(value) || is_full_number(value)) {
     str_write_double(value, text_out);
     return;
   }
 
   char number[WRITTEN_DOUBLE_SIZE];
-  write_fewest_digits(value, number);
+  write_shortest_text(value, number);
   copy_number(number, text_out);
 }

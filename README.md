@@ -17,7 +17,8 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
   `str_buffer_finish()` gives the text, frees the buffer and sets the pointer to `NULL`.
   `str_buffer_append_characters()` takes any bytes with their length, also zero bytes.
 - **Numbers:** `str_write_double()` writes a number that `str_parse_double()` reads back bit for
-  bit, and `str_write_short_double()` does it with as few digits as `printf()` needs for that. They
+  bit, and `str_write_short_double()` does it with the shortest text that `printf()` writes for
+  that. They
   write into an array of yours whose size is a name, so they need no memory and can't fail.
   `str_parse_size()`, `str_parse_double()` and `str_parse_long_double()` read a number, or say why
   not: the text isn't one, it is too large for its type, or there is no memory. `str_status_text()`
@@ -43,7 +44,8 @@ of UTF-8 is in [libutf8](https://github.com/adrian-tech-enthusiast/libutf8).
 - **Clear ownership:** a text that a function reads is yours, and nothing changes it. A function
   that makes a new text gives you a block, which you free with `allocator_free()`.
   `str_text_after()` makes none: it gives a place in your own text. And `str_take_line()` cuts your
-  text in the place where it stands.
+  text in the place where it stands, and moves the pointer you give it behind each line, so the
+  start of the text has to stay in another pointer.
 
 ## Standards and papers
 
@@ -264,6 +266,11 @@ A line: "third line"
 Without a line end: "four"
 ```
 
+`text` stays where the text begins, and `rest` moves behind each line. When the text came from the
+allocator, free `text`, not `rest`: `rest` stands in the middle of the block, and freeing it frees
+no block. A text ends at its first zero byte, and so do its lines: a line behind a zero byte is not
+taken.
+
 ### Example 5: write numbers
 
 Each size has a name, so an array has room for every number of its type:
@@ -431,7 +438,7 @@ that needs one subject can include that header alone.
 | `str_parse_hexadecimal_size()` | reads a whole number in hexadecimal digits, in capitals or not |
 | `str_write_int()`, `str_write_size()` | write a whole number into an array of yours: an `int`, or a count of the type `size_t` |
 | `str_write_double()` | writes a decimal number in the same way, with up to 17 significant digits |
-| `str_write_short_double()` | the same with as few digits as `printf()` needs, for a person to read: `0.1` |
+| `str_write_short_double()` | the same with the shortest text that `printf()` writes, for a person to read: `0.1` |
 | `str_is_digit()` | tells whether a character is one of the digits 0 to 9 |
 | `str_digits_length()` | tells how many digits a text begins with |
 

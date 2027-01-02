@@ -60,7 +60,9 @@
  * @param char *text_out
  *   Receives the sentence, with a closing zero byte. NULL does nothing.
  * @param size_t size
- *   The number of bytes of the array, with the one for the closing zero byte. 0 does nothing.
+ *   The number of bytes of the array, with the one for the closing zero byte. 0 does nothing. Take
+ *   sizeof() of the array for it, not of a pointer to it: sizeof() of a pointer gives the size of
+ *   the pointer, not of the array behind it.
  * @param const char *format
  *   The sentence, with a place for each value, as printf() takes it. NULL gives the empty text.
  * @param ...
