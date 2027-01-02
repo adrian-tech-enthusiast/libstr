@@ -609,6 +609,60 @@ static size_t check_short_doubles(const char *language) {
 }
 
 /**
+ * Check that str_write_short_double() writes the shorter of the fixed and exponent forms, in a
+ * place full of another byte: a place of zeros has the end already, and hides a text that was
+ * written without it.
+ *
+ * @param const char *language
+ *   The language that the program has now.
+ * @param const struct double_case *expected
+ *   The number and its text.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_short_form_place(const char *language, const struct double_case *expected) {
+  // One byte more holds an end for the comparison, whatever the function writes.
+  char text[STR_DOUBLE_TEXT_SIZE + 1];
+  memset(text, '#', STR_DOUBLE_TEXT_SIZE); // A byte that no expected text holds, so a missing end or a byte left unwritten shows.
+  text[STR_DOUBLE_TEXT_SIZE] = '\0';
+  str_write_short_double(expected->value, text);
+  size_t text_size = strlen(expected->text) + 1;
+  size_t untouched_count = 0;
+  for (size_t i = text_size; i < STR_DOUBLE_TEXT_SIZE; i++) {
+    untouched_count += (text[i] == '#') ? 1 : 0;
+  }
+  bool is_right = strcmp(text, expected->text) == 0 && untouched_count == STR_DOUBLE_TEXT_SIZE - text_size;
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "str_write_short_double() writes the shorter form %s (\"%s\")", expected->text, text);
+  return unit_test_report(language, name, is_right);
+}
+
+/**
+ * Write numbers that a form with more digits writes shorter, without an exponent.
+ *
+ * @param const char *language
+ *   The language that the program has now.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_short_forms(const char *language) {
+  static const struct double_case cases[] = {
+    {"90071992547409920", 90071992547409920.0},
+    {"-90071992547409920", -90071992547409920.0},
+    {"36028797018963968", 0x1p55},
+    {"72057594037927936", 0x1p56},
+    {"1.5e+16", 1.5e16},
+  };
+  size_t failure_count = 0;
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    failure_count += check_short_form_place(language, &cases[i]);
+  }
+  return failure_count;
+}
+
+/**
  * A function that writes a double, and its name.
  */
 struct named_writer {
@@ -997,6 +1051,7 @@ static size_t (*const checks[])(const char *language) = {
   check_long_text,
   check_written_doubles,
   check_short_doubles,
+  check_short_forms,
   check_places,
   check_appended_double,
   check_written_long_doubles,

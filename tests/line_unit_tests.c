@@ -83,6 +83,7 @@ static const struct line_case line_cases[] = {
   {"a carriage return stays in the line", "abc\r\n\r\n", 2, {"abc\r", "\r"}, ""},
   {"a carriage return alone ends no line", "abc\rdef", 0, {NULL}, "abc\rdef"},
   {"a last line without a line end", "abc\nde", 1, {"abc"}, "de"},
+  {"a zero byte ends the text", "abc\nde\0fgh\n", 1, {"abc"}, "de"},
   {"no line end at all", "abc", 0, {NULL}, "abc"},
   {"the empty text", "", 0, {NULL}, ""},
 };
