@@ -300,6 +300,30 @@ static size_t check_text_after(void) {
 }
 
 /**
+ * Check the word behind a number. The answer has to be the very text that was given, so the
+ * pointers are compared.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_plurals(void) {
+  static const char one[] = "row";
+  static const char many[] = "rows";
+  const char *word = str_choose_plural(1, one, many);
+  size_t failure_count = unit_test_report("str_choose_plural()", "1 row", word == one);
+  word = str_choose_plural(0, one, many);
+  failure_count += unit_test_report("str_choose_plural()", "0 rows", word == many);
+  word = str_choose_plural(2, one, many);
+  failure_count += unit_test_report("str_choose_plural()", "2 rows", word == many);
+  word = str_choose_plural(SIZE_MAX, one, many);
+  failure_count += unit_test_report("str_choose_plural()", "the largest number of rows", word == many);
+  word = str_choose_plural(1, NULL, many);
+  failure_count += unit_test_report("str_choose_plural()", "no word for 1", word == NULL);
+  word = str_choose_plural(2, one, NULL);
+  return failure_count + unit_test_report("str_choose_plural()", "no word for 2", word == NULL);
+}
+
+/**
  * Look for a text in an array, and compare the place.
  *
  * @param const char *text
@@ -424,6 +448,7 @@ size_t run_question_unit_tests(void) {
   failure_count += check_empty_texts();
   failure_count += check_given_texts();
   failure_count += check_text_after();
+  failure_count += check_plurals();
   failure_count += check_found_texts();
   failure_count += check_counted_texts();
   failure_count += check_different_texts();
