@@ -30,6 +30,9 @@
  *
  * Every block that these functions give comes from liballocator. The caller gives it back with
  * allocator_free(), and never with free().
+ *
+ * The library keeps nothing between two calls, so several threads can use it at the same time, each
+ * with texts, buffers and readers of its own.
  */
 
 #ifndef STR_H
